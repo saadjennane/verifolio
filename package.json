@@ -17,7 +17,9 @@
     "test:llm:safety": "vitest run tests/llm/safety",
     "test:llm:integration": "npx tsx scripts/test-llm-integration.ts",
     "db:check": "node scripts/db/run-sql.mjs scripts/db/check-security.sql",
-    "db:push": "supabase db push --linked"
+    "db:push": "supabase db push --linked",
+    "db:seed:demo": "node scripts/db/run-sql.mjs supabase/seeds/demo.sql --local-only",
+    "backup": "node scripts/backup.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
