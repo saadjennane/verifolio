@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { generatePDF } from '@/lib/pdf/generator';
 import { sendEmail, generateEmailHTML, textToEmailHtml } from '@/lib/email/sender';
+import { archivePdf } from '@/lib/storage/files';
 
 const EMAIL_RE = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
 
@@ -109,6 +110,15 @@ export async function sendDocumentEmail(params: {
   if (!result.success) {
     return { success: false, message: `Échec de l’envoi : ${result.error || 'erreur inconnue'}` };
   }
+
+  // Keep the exact PDF that was sent (private bucket "documents")
+  await archivePdf(supabase, {
+    userId,
+    kind: docType === 'invoice' ? 'invoices' : 'quotes',
+    documentId,
+    filename: pdfFilename(doc.numero),
+    pdf,
+  });
 
   if (doc.status === 'brouillon') {
     await supabase

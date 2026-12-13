@@ -140,7 +140,7 @@ export async function POST(
     // Generate unique filename
     const ext = file.name.split('.').pop()?.toLowerCase() || 'png';
     const filename = `client-logo-${userId}-${clientId}-${Date.now()}.${ext}`;
-    const filePath = `client-logos/${filename}`;
+    const filePath = `${userId}/client-logos/${filename}`;
 
     // Upload to Supabase Storage
     const { error: uploadError } = await supabase.storage

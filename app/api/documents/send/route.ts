@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { generatePDF } from '@/lib/pdf/generator';
 import { sendEmail, generateEmailHTML } from '@/lib/email/sender';
 import { pdfFilename } from '@/lib/email/agentEmail';
+import { archivePdf } from '@/lib/storage/files';
 import type { QuoteWithClientAndItems, InvoiceWithClientAndItems } from '@/lib/supabase/types';
 
 interface SendDocumentBody {
@@ -212,6 +213,17 @@ export async function POST(request: Request) {
         { error: result.error || 'Erreur envoi email' },
         { status: 500 }
       );
+    }
+
+    // Keep the exact PDF that was sent (private bucket "documents")
+    if (pdfBuffer && (docType === 'quote' || docType === 'invoice')) {
+      await archivePdf(supabase, {
+        userId: user.id,
+        kind: docType === 'invoice' ? 'invoices' : 'quotes',
+        documentId,
+        filename: pdfFilename(document?.numero),
+        pdf: pdfBuffer,
+      });
     }
 
     // Mettre à jour le statut du document si c'est un devis ou facture

@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { fileProxyUrl } from '@/lib/storage/files';
 import type {
   OcrDocumentType,
   OcrExtractedData,
@@ -337,12 +338,8 @@ export async function uploadDocumentImage(
       return { success: false, error: 'Erreur lors de l\'upload' };
     }
 
-    // Get public URL
-    const { data: urlData } = supabase.storage
-      .from('documents')
-      .getPublicUrl(data.path);
-
-    return { success: true, url: urlData.publicUrl };
+    // Private bucket: the app URL checks ownership and redirects to a short-lived signed URL
+    return { success: true, url: fileProxyUrl('documents', data.path) };
   } catch (error) {
     console.error('uploadDocumentImage error:', error);
     return { success: false, error: 'Erreur serveur' };

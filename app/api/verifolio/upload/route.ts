@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
     // Generate unique filename
     const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
     const filename = `${type || 'image'}-${userId}-${Date.now()}.${ext}`;
-    const filePath = `verifolio/${filename}`;
+    const filePath = `${userId}/verifolio/${filename}`;
 
     // Upload to Supabase Storage
     const { error: uploadError } = await supabase.storage

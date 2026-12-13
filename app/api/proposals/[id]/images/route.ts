@@ -64,7 +64,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
     // Generate unique filename
     const ext = file.name.split('.').pop()?.toLowerCase() || 'png';
     const filename = `proposal-${proposalId}-${Date.now()}.${ext}`;
-    const filePath = `proposal-images/${filename}`;
+    const filePath = `${userId}/proposal-images/${filename}`;
 
     // Upload to Supabase Storage
     const { error: uploadError } = await supabase.storage
