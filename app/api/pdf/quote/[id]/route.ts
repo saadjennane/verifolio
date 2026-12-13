@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { generatePDF } from '@/lib/pdf/generator';
-import type { QuoteWithClientAndItems } from '@/lib/supabase/types';
 
 export async function GET(
   request: Request,
@@ -34,18 +33,13 @@ export async function GET(
       return NextResponse.json({ error: 'Devis non trouvé' }, { status: 404 });
     }
 
-    // Récupérer les infos de l'entreprise
-    const { data: company } = await supabase
-      .from('companies')
-      .select('*')
-      .eq('user_id', user.id)
-      .single();
 
     // Générer le PDF
     const pdfBuffer = await generatePDF({
+      supabase,
+      userId: user.id,
       type: 'quote',
-      document: quote as QuoteWithClientAndItems,
-      company,
+      documentId: quote.id,
     });
 
     // Retourner le PDF

@@ -23,7 +23,7 @@ export interface TemplatePreset {
 /**
  * Preset IDs
  */
-export type PresetId = 'classic' | 'modern' | 'minimal' | 'elegant' | 'professional' | 'creative';
+export type PresetId = 'classic' | 'modern' | 'minimal' | 'elegant' | 'professional' | 'creative' | 'reference';
 
 /**
  * Default preset colors

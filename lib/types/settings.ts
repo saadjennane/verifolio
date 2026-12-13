@@ -63,7 +63,7 @@ export interface Company {
 }
 
 // Preset layout IDs
-export type PresetLayoutId = 'classic' | 'modern' | 'minimal' | 'elegant' | 'professional' | 'creative';
+export type PresetLayoutId = 'classic' | 'modern' | 'minimal' | 'elegant' | 'professional' | 'creative' | 'reference';
 
 // Template configuration for rendering
 export interface TemplateConfig {

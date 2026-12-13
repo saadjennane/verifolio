@@ -10,6 +10,7 @@ import {
   getFontStack,
   hexToRgba,
   renderDynamicFields,
+  renderClientIdentity,
   wrapDocument,
   getResetStyles,
   getZoneInteractiveStyles,
@@ -119,31 +120,15 @@ function renderDocInfo(context: RenderContext, docTitle: string, currency: Curre
 // ============================================================================
 
 function renderClient(context: RenderContext, colors: PresetColors): string {
-  const { client } = context;
-
-  if (!client) {
-    return `
-      <div class="zone zone-client card" data-zone="client">
-        <div class="card-header">
-          <span class="card-title">Client</span>
-        </div>
-        <div class="card-body">
-          <div class="client-empty">Client non défini</div>
-        </div>
-      </div>
-    `;
-  }
+  const body = context.client
+    ? renderClientIdentity(context, { name: 'client-name', detail: 'client-detail' })
+    : `<div class="client-empty">Client non défini</div>`;
 
   return `
     <div class="zone zone-client card" data-zone="client">
-      <div class="card-header">
-        <span class="card-title">Client</span>
-      </div>
-      <div class="card-body">
-        <div class="client-name">${escapeHtml(client.nom)}</div>
-        ${client.address ? `<div class="client-detail">${escapeHtml(client.address).replace(/\n/g, '<br>')}</div>` : ''}
-        ${client.email ? `<div class="client-detail">${escapeHtml(client.email)}</div>` : ''}
-        ${client.phone ? `<div class="client-detail">${escapeHtml(client.phone)}</div>` : ''}
+      <div class="card-header"><span class="card-title">Client</span></div><div class="card-body">
+        
+        ${body}
       </div>
     </div>
   `;

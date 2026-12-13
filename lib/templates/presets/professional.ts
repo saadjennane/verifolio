@@ -9,7 +9,7 @@ import {
   numberToWords,
   getFontStack,
   hexToRgba,
-  renderDynamicFields,
+  renderClientIdentity,
   wrapDocument,
   getResetStyles,
   getZoneInteractiveStyles,
@@ -133,37 +133,15 @@ function renderDocHeader(context: RenderContext, docTitle: string, colors: Prese
 // ============================================================================
 
 function renderClient(context: RenderContext, colors: PresetColors): string {
-  const { client } = context;
-
-  if (!client) {
-    return `
-      <div class="zone zone-client" data-zone="client">
-        <div class="client-section">
-          <div class="section-header">Informations client</div>
-          <div class="client-empty">Client non défini</div>
-        </div>
-      </div>
-    `;
-  }
-
-  const clientFields = renderDynamicFields(context, 'client');
+  const body = context.client
+    ? renderClientIdentity(context, { name: 'client-name', detail: 'client-address' })
+    : `<div class="client-empty">Client non défini</div>`;
 
   return `
     <div class="zone zone-client" data-zone="client">
       <div class="client-section">
-        <div class="section-header">Informations client</div>
-        <div class="client-grid">
-          <div class="client-main">
-            <div class="client-name">${escapeHtml(client.nom)}</div>
-            ${client.address ? `<div class="client-address">${escapeHtml(client.address).replace(/\n/g, '<br>')}</div>` : ''}
-          </div>
-          <div class="client-contact">
-            ${client.email ? `<div><strong>Email:</strong> ${escapeHtml(client.email)}</div>` : ''}
-            ${client.phone ? `<div><strong>Tél:</strong> ${escapeHtml(client.phone)}</div>` : ''}
-            ${client.type ? `<div><strong>Type:</strong> ${client.type === 'entreprise' ? 'Entreprise' : 'Particulier'}</div>` : ''}
-          </div>
-        </div>
-        ${clientFields ? `<div class="client-fields">${clientFields}</div>` : ''}
+        <div class="section-header">Client</div>
+        ${body}
       </div>
     </div>
   `;

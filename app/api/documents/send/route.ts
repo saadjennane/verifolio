@@ -89,7 +89,7 @@ export async function POST(request: Request) {
       }
 
       document = quote as QuoteWithClientAndItems;
-      pdfBuffer = await generatePDF({ type: 'quote', document, company });
+      pdfBuffer = await generatePDF({ supabase, userId: user.id, type: 'quote', documentId: quote.id });
       subject = `Devis ${quote.numero} - ${companyName}`;
 
     } else if (docType === 'invoice') {
@@ -106,7 +106,7 @@ export async function POST(request: Request) {
       }
 
       document = invoice as InvoiceWithClientAndItems;
-      pdfBuffer = await generatePDF({ type: 'invoice', document, company });
+      pdfBuffer = await generatePDF({ supabase, userId: user.id, type: 'invoice', documentId: invoice.id });
       subject = `Facture ${invoice.numero} - ${companyName}`;
 
     } else if (docType === 'proposal') {

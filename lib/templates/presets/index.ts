@@ -7,6 +7,7 @@ import { renderMinimal } from './minimal';
 import { renderElegant } from './elegant';
 import { renderProfessional } from './professional';
 import { renderCreative } from './creative';
+import { renderReference } from './reference';
 
 /**
  * All available template presets
@@ -47,6 +48,12 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     name: 'Créatif',
     description: 'Layout audacieux avec bande latérale colorée et typographie bold',
     render: renderCreative,
+  },
+  {
+    id: 'reference',
+    name: 'Référence',
+    description: 'Inspiré de la facture historique : logo, date et numéro à gauche, client à droite, en-tête de tableau coloré',
+    render: renderReference,
   },
 ];
 

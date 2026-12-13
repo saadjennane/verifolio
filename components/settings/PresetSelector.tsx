@@ -76,6 +76,23 @@ const PRESET_THUMBNAILS: Record<PresetLayoutId, ReactElement> = {
       <rect x="0" y="133" width="100" height="7" fill="currentColor" opacity="0.7" />
     </svg>
   ),
+  reference: (
+    <svg viewBox="0 0 100 140" className="w-full h-full">
+      <circle cx="10" cy="10" r="5" fill="none" stroke="currentColor" strokeWidth="0.8" opacity="0.6" />
+      <rect x="17" y="7" width="22" height="6" rx="1" fill="currentColor" opacity="0.35" />
+      <rect x="5" y="22" width="20" height="3" rx="0.5" fill="currentColor" opacity="0.5" />
+      <rect x="5" y="28" width="28" height="2.5" rx="0.5" fill="currentColor" opacity="0.3" />
+      <rect x="5" y="33" width="22" height="2.5" rx="0.5" fill="currentColor" opacity="0.3" />
+      <rect x="67" y="22" width="28" height="3" rx="0.5" fill="currentColor" opacity="0.5" />
+      <rect x="73" y="28" width="22" height="2.5" rx="0.5" fill="currentColor" opacity="0.3" />
+      <rect x="5" y="45" width="90" height="6" fill="#0073ea" opacity="0.85" />
+      <rect x="5" y="51" width="90" height="22" fill="none" stroke="currentColor" strokeWidth="0.5" opacity="0.3" />
+      <rect x="5" y="80" width="40" height="28" fill="none" stroke="currentColor" strokeWidth="0.5" opacity="0.35" />
+      <rect x="5" y="98" width="40" height="5" fill="#0073ea" opacity="0.15" />
+      <rect x="52" y="80" width="43" height="28" rx="2" fill="#0073ea" opacity="0.1" />
+      <line x1="5" y1="130" x2="95" y2="130" stroke="#0073ea" strokeWidth="0.8" opacity="0.7" />
+    </svg>
+  ),
   creative: (
     <svg viewBox="0 0 100 140" className="w-full h-full">
       <rect x="0" y="0" width="12" height="140" fill="currentColor" opacity="0.8" />

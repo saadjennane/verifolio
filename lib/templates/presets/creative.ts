@@ -10,6 +10,7 @@ import {
   getFontStack,
   hexToRgba,
   renderDynamicFields,
+  renderClientIdentity,
   wrapDocument,
   getResetStyles,
   getZoneInteractiveStyles,
@@ -93,23 +94,16 @@ function renderHeader(context: RenderContext, colors: PresetColors): string {
 // ============================================================================
 
 function renderClient(context: RenderContext, colors: PresetColors): string {
-  const { client } = context;
-
-  if (!client) {
-    return `
-      <div class="zone zone-client" data-zone="client">
-        <div class="block-label">Pour</div>
-        <div class="client-empty">Client non renseigné</div>
-      </div>
-    `;
-  }
+  const body = context.client
+    ? renderClientIdentity(context, { name: 'client-name', detail: 'client-detail' })
+    : `<div class="client-empty">Client non défini</div>`;
 
   return `
     <div class="zone zone-client" data-zone="client">
-      <div class="block-label">Pour</div>
-      <div class="client-name">${escapeHtml(client.nom)}</div>
-      ${client.address ? `<div class="client-detail">${escapeHtml(client.address).replace(/\n/g, '<br>')}</div>` : ''}
-      ${client.email ? `<div class="client-detail">${escapeHtml(client.email)}</div>` : ''}
+      
+        <div class="block-label">Client</div>
+        ${body}
+      
     </div>
   `;
 }

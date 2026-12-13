@@ -250,9 +250,10 @@ export async function POST(request: Request) {
         // Fallback : generer PDF frais si pas de document cachete
         if (!pdfBuffer) {
           pdfBuffer = await generatePDF({
+            supabase,
+            userId: user.id,
             type: resource_type,
-            document: resource,
-            company,
+            documentId: resource_id,
           });
         }
 

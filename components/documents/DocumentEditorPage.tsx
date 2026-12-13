@@ -383,7 +383,7 @@ function LineItemsTable({
         <table className="w-full border-collapse table-fixed">
           <colgroup>
             <col style={{ width: '50%' }} />
-            <col style={{ width: '50px' }} />
+            <col style={{ width: '90px' }} />
             <col style={{ width: '120px' }} />
             <col style={{ width: '120px' }} />
             <col style={{ width: '50px' }} />
@@ -467,6 +467,16 @@ function LineItemsTable({
                       step="0.01"
                       className="w-full bg-transparent border-0 focus:ring-0 text-[10pt] text-gray-900 text-center focus:bg-blue-50 rounded px-1 py-1"
                       autoFocus={focusedCell?.row === index && focusedCell?.col === 'quantite'}
+                    />
+                    {/* Unité (optionnelle) : imprimée seulement si renseignée */}
+                    <input
+                      type="text"
+                      value={item.unite || ''}
+                      onChange={(e) => onUpdateItem(index, 'unite', e.target.value)}
+                      placeholder="unité"
+                      aria-label="Unité (optionnelle)"
+                      maxLength={20}
+                      className="w-full bg-transparent border-0 focus:ring-0 text-[8.5pt] text-gray-500 text-center placeholder:text-gray-300 focus:bg-blue-50 rounded px-1 py-0.5"
                     />
                   </td>
 
@@ -783,6 +793,20 @@ export function DocumentEditorPage({
                   />
                 </div>
               )}
+
+              {/* Bon de commande (optionnel) : imprimé sous le numéro seulement s'il est renseigné */}
+              <div className="flex justify-between items-center text-[9pt]">
+                <label htmlFor="doc-bc-number" className="text-gray-500">BC</label>
+                <input
+                  id="doc-bc-number"
+                  type="text"
+                  value={document.bc_number || ''}
+                  onChange={(e) => onUpdateDocument({ bc_number: e.target.value })}
+                  placeholder="facultatif"
+                  maxLength={40}
+                  className="bg-transparent border-0 focus:ring-0 p-0 text-right text-gray-900 font-medium placeholder:text-gray-300 hover:text-blue-600 text-[9pt] w-32"
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -840,9 +864,33 @@ export function DocumentEditorPage({
             <div className="flex justify-between px-4 py-2 border-b border-gray-200">
               <span className="text-gray-500 text-[10pt]">Total HT</span>
               <span className="font-semibold text-gray-900 text-[10pt]">
-                {formatCurrency(document.total_ht, currencySymbol)}
+                {formatCurrency(document.total_ht + (document.discount_amount || 0), currencySymbol)}
               </span>
             </div>
+
+            {/* Remise HT (optionnelle) : imprimée seulement si > 0 */}
+            <div className="flex justify-between items-center px-4 py-2 border-b border-gray-200">
+              <label htmlFor="doc-discount" className="text-gray-500 text-[10pt]">Remise</label>
+              <input
+                id="doc-discount"
+                type="number"
+                min={0}
+                step="0.01"
+                value={document.discount_amount ? document.discount_amount : ''}
+                onChange={(e) => onUpdateDocument({ discount_amount: Math.max(0, parseFloat(e.target.value) || 0) })}
+                placeholder="0"
+                className="w-24 bg-transparent border-0 focus:ring-0 p-0 text-right font-semibold text-gray-900 placeholder:text-gray-300 text-[10pt] focus:bg-blue-50 rounded"
+              />
+            </div>
+
+            {(document.discount_amount || 0) > 0 && (
+              <div className="flex justify-between px-4 py-2 border-b border-gray-200">
+                <span className="text-gray-500 text-[10pt]">Total net HT</span>
+                <span className="font-semibold text-gray-900 text-[10pt]">
+                  {formatCurrency(document.total_ht, currencySymbol)}
+                </span>
+              </div>
+            )}
 
             {settings.showTva && (
               <div className="flex justify-between px-4 py-2 border-b border-gray-200">

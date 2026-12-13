@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { generatePDF } from '@/lib/pdf/generator';
 import { sendEmail, generateEmailHTML } from '@/lib/email/sender';
-import type { QuoteWithClientAndItems, InvoiceWithClientAndItems } from '@/lib/supabase/types';
 
 export async function POST(request: Request) {
   try {
@@ -61,9 +60,10 @@ export async function POST(request: Request) {
 
     // Générer le PDF
     const pdfBuffer = await generatePDF({
+      supabase,
+      userId: user.id,
       type,
-      document: document as QuoteWithClientAndItems | InvoiceWithClientAndItems,
-      company,
+      documentId: document.id,
     });
 
     // Générer l'email

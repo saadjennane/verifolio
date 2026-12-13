@@ -215,6 +215,9 @@ export function DocumentActions({
           total_tva: quote.total_tva,
           total_ttc: quote.total_ttc,
           notes: quote.notes,
+          // Optional columns (migration 103), copied only when set
+          ...(quote.bc_number ? { bc_number: quote.bc_number } : {}),
+          ...(Number(quote.discount_amount) > 0 ? { discount_amount: quote.discount_amount } : {}),
         })
         .select()
         .single();
@@ -224,7 +227,7 @@ export function DocumentActions({
       // Copier les lignes
       const items = quote.items || [];
       if (items.length > 0) {
-        const invoiceItems = items.map((item: { description: string; quantite: number; prix_unitaire: number; tva_rate: number; montant_ht: number; montant_tva: number; montant_ttc: number; ordre: number }) => ({
+        const invoiceItems = items.map((item: { description: string; quantite: number; prix_unitaire: number; tva_rate: number; montant_ht: number; montant_tva: number; montant_ttc: number; ordre: number; unite?: string | null }) => ({
           invoice_id: invoice.id,
           description: item.description,
           quantite: item.quantite,
@@ -234,6 +237,7 @@ export function DocumentActions({
           montant_tva: item.montant_tva,
           montant_ttc: item.montant_ttc,
           ordre: item.ordre,
+          ...(item.unite ? { unite: item.unite } : {}),
         }));
 
         await supabase.from('invoice_line_items').insert(invoiceItems);

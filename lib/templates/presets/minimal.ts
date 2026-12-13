@@ -9,6 +9,7 @@ import {
   numberToWords,
   getFontStack,
   renderDynamicFields,
+  renderClientIdentity,
   wrapDocument,
   getResetStyles,
   getZoneInteractiveStyles,
@@ -92,28 +93,15 @@ function renderDocTitle(context: RenderContext, docTitle: string, colors: Preset
 // ============================================================================
 
 function renderClient(context: RenderContext): string {
-  const { client } = context;
-
-  if (!client) {
-    return `
-      <div class="zone zone-client" data-zone="client">
-        <div class="info-block">
-          <div class="info-label">Client</div>
-          <div class="info-empty">—</div>
-        </div>
-      </div>
-    `;
-  }
-
-  const lines: string[] = [client.nom];
-  if (client.address) lines.push(client.address.split('\n')[0]);
-  if (client.email) lines.push(client.email);
+  const body = context.client
+    ? renderClientIdentity(context, { name: 'info-content', detail: 'info-content' })
+    : `<div class="info-empty">Client non défini</div>`;
 
   return `
     <div class="zone zone-client" data-zone="client">
       <div class="info-block">
         <div class="info-label">Client</div>
-        <div class="info-content">${lines.map(l => escapeHtml(l)).join('<br>')}</div>
+        ${body}
       </div>
     </div>
   `;

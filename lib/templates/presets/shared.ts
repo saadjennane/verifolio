@@ -42,15 +42,27 @@ export function escapeHtml(text: string): string {
 }
 
 export function formatCurrency(amount: number, currency: CurrencyConfig): string {
-  return new Intl.NumberFormat(currency.locale, {
+  // French-style grouping for MAD/EUR: "25 000,00" (fr-MA would give "25.000,00").
+  // Non-breaking spaces keep an amount on one line.
+  const locale = currency.locale.startsWith('fr') ? 'fr-FR' : currency.locale;
+  const n = new Intl.NumberFormat(locale, {
     style: 'decimal',
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(amount) + ' ' + currency.symbol;
+  }).format(amount).replace(/[\u202f\u00a0 ]/g, '\u00a0');
+  return n + '\u00a0' + currency.symbol;
 }
 
 export function formatNumber(num: number): string {
   return new Intl.NumberFormat('fr-FR').format(num);
+}
+
+/** "13 mai 2026" */
+export function formatDateLong(dateStr: string): string {
+  if (!dateStr) return '';
+  const d = new Date(dateStr.length === 10 ? dateStr + 'T12:00:00' : dateStr);
+  if (Number.isNaN(d.getTime())) return dateStr;
+  return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).format(d);
 }
 
 export function formatDate(dateStr: string): string {
@@ -223,6 +235,37 @@ export function renderDynamicFields(
   }
 
   return fields.join('\n');
+}
+
+/**
+ * Client ICE (Identifiant Commun de l'Entreprise), read from the client's
+ * custom fields: first field whose key or label is "ICE" / "ICE client".
+ */
+export function getClientIce(context: RenderContext): string | null {
+  const values = context.fields.client || {};
+  const definitions = context.fieldDefinitions.client || {};
+  for (const [key, value] of Object.entries(values)) {
+    if (!value) continue;
+    const label = definitions[key]?.label || '';
+    if (/(^|[^a-z])ice([^a-z]|$)/i.test(key) || /\bICE\b/i.test(label)) {
+      return value;
+    }
+  }
+  return null;
+}
+
+/** Client identity block content: name + ICE only (no address, no contact). */
+export function renderClientIdentity(
+  context: RenderContext,
+  classes: { name: string; detail: string }
+): string {
+  const { client } = context;
+  if (!client) return '';
+  const ice = getClientIce(context);
+  return `
+    <div class="${classes.name}">${escapeHtml(client.nom)}</div>
+    ${ice ? `<div class="${classes.detail}">ICE : ${escapeHtml(ice)}</div>` : ''}
+  `;
 }
 
 // ============================================================================

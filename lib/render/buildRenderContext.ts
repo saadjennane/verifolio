@@ -24,6 +24,8 @@ export interface LineItem {
   unit_price: number;
   tva_rate: number;
   total_ht: number;
+  /** Optional unit (jour, forfait…) */
+  unit?: string;
 }
 
 export interface DocumentData {
@@ -37,6 +39,12 @@ export interface DocumentData {
   total_ttc: number;
   notes?: string;
   conditions?: string;
+  /** Purchase order number (bon de commande), shown only when set */
+  bc_number?: string;
+  /** Discount amount (HT), shown only when > 0 */
+  discount?: number;
+  /** Amount already paid (invoices), shown only when > 0 */
+  amount_paid?: number;
 }
 
 export interface ClientData {
@@ -169,7 +177,7 @@ export async function buildRenderContext(
     context.document = {
       id: String(doc.id || ''),
       numero: String(doc.numero || ''),
-      date: String(doc.date || ''),
+      date: String(doc.date || doc.date_emission || ''),
       date_echeance: doc.date_echeance ? String(doc.date_echeance) : undefined,
       status: String(doc.status || doc.statut || ''),
       total_ht: Number(doc.total_ht) || 0,
@@ -177,6 +185,8 @@ export async function buildRenderContext(
       total_ttc: Number(doc.total_ttc) || 0,
       notes: doc.notes ? String(doc.notes) : undefined,
       conditions: doc.conditions ? String(doc.conditions) : undefined,
+      bc_number: firstString(doc, ['bc_number', 'purchase_order_number', 'numero_bc']),
+      discount: firstNumber(doc, ['discount_amount', 'remise', 'discount']),
     };
 
     // Fetch client
@@ -199,6 +209,28 @@ export async function buildRenderContext(
   context.fields.company = mapFieldValues(companyValues, companyFields);
   context.fields.client = mapFieldValues(clientValues, clientFields);
   context.fields.document = mapFieldValues(documentValues, documentFields);
+
+  // BC number may also live in a document custom field ("BC", "Bon de commande")
+  if (context.document && !context.document.bc_number) {
+    for (const [key, value] of Object.entries(context.fields.document)) {
+      const label = context.fieldDefinitions.document[key]?.label || '';
+      if (value && (/^(bc|bon_?de_?commande|numero_bc)$/i.test(key) || /^(bc|n° ?bc|bon de commande)$/i.test(label.trim()))) {
+        context.document.bc_number = value;
+        break;
+      }
+    }
+  }
+
+  // Amount already paid (invoices only)
+  if (context.document && entityType === 'invoice') {
+    const { data: paid } = await supabase
+      .from('invoice_payment_summary')
+      .select('total_paid')
+      .eq('id', entityId)
+      .maybeSingle();
+    const totalPaid = Number(paid?.total_paid) || 0;
+    if (totalPaid > 0) context.document.amount_paid = totalPaid;
+  }
 
   // Fetch template
   let template: Template | null = null;
@@ -235,6 +267,22 @@ export async function buildRenderContext(
 // ============================================================================
 // Helper Functions
 // ============================================================================
+
+function firstString(doc: Record<string, unknown>, keys: string[]): string | undefined {
+  for (const k of keys) {
+    const v = doc[k];
+    if (typeof v === 'string' && v.trim()) return v.trim();
+  }
+  return undefined;
+}
+
+function firstNumber(doc: Record<string, unknown>, keys: string[]): number | undefined {
+  for (const k of keys) {
+    const n = Number(doc[k]);
+    if (doc[k] != null && Number.isFinite(n) && n > 0) return n;
+  }
+  return undefined;
+}
 
 async function fetchDocument(
   supabase: SupabaseClient,
@@ -288,27 +336,33 @@ async function fetchLineItems(
   entityType: 'quote' | 'invoice',
   entityId: string
 ): Promise<LineItem[]> {
+  const table = entityType === 'quote' ? 'quote_line_items' : 'invoice_line_items';
   const foreignKey = entityType === 'quote' ? 'quote_id' : 'invoice_id';
 
   const { data, error } = await supabase
-    .from('line_items')
+    .from(table)
     .select('*')
     .eq(foreignKey, entityId)
-    .order('created_at', { ascending: true });
+    .order('ordre', { ascending: true });
 
   if (error) {
     console.error('fetchLineItems error:', error);
     return [];
   }
 
-  return (data || []).map(item => ({
-    id: item.id,
-    description: item.description,
-    quantity: Number(item.quantity) || 0,
-    unit_price: Number(item.unit_price) || 0,
-    tva_rate: Number(item.tva_rate) || 0,
-    total_ht: Number(item.total_ht) || 0,
-  }));
+  return (data || []).map(item => {
+    const quantity = Number(item.quantite ?? item.quantity) || 0;
+    const unitPrice = Number(item.prix_unitaire ?? item.unit_price) || 0;
+    return {
+      id: item.id,
+      description: item.description,
+      quantity,
+      unit_price: unitPrice,
+      tva_rate: Number(item.tva_rate) || 0,
+      total_ht: Number(item.montant_ht ?? item.total_ht) || quantity * unitPrice,
+      unit: typeof item.unite === 'string' && item.unite.trim() ? item.unite.trim() : undefined,
+    };
+  });
 }
 
 function mapFieldValues(

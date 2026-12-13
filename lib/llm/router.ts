@@ -1525,6 +1525,9 @@ async function convertQuoteToInvoice(
       total_tva: quote.total_tva,
       total_ttc: quote.total_ttc,
       notes: quote.notes,
+      // Optional columns (migration 103), copied only when set
+      ...(quote.bc_number ? { bc_number: quote.bc_number } : {}),
+      ...(Number(quote.discount_amount) > 0 ? { discount_amount: quote.discount_amount } : {}),
     })
     .select()
     .single();
@@ -1545,6 +1548,7 @@ async function convertQuoteToInvoice(
       montant_tva: number;
       montant_ttc: number;
       ordre: number;
+      unite?: string | null;
     }) => ({
       invoice_id: invoice.id,
       description: item.description,
@@ -1555,6 +1559,7 @@ async function convertQuoteToInvoice(
       montant_tva: item.montant_tva,
       montant_ttc: item.montant_ttc,
       ordre: item.ordre,
+      ...(item.unite ? { unite: item.unite } : {}),
     }));
 
     await supabase.from('invoice_line_items').insert(invoiceItems);

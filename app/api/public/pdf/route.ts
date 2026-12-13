@@ -53,7 +53,6 @@ export async function GET(request: NextRequest) {
     const supabase = await createClient();
 
     // Récupérer le document
-    let document;
     let filename;
 
     let pdfBuffer: Buffer;
@@ -69,20 +68,14 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: 'Devis non trouvé' }, { status: 404 });
       }
 
-      document = quote;
       filename = `${quote.numero}.pdf`;
 
-      // Récupérer les infos de l'entreprise
-      const { data: company } = await supabase
-        .from('companies')
-        .select('*')
-        .eq('user_id', link.user_id)
-        .single();
 
       pdfBuffer = await generatePDF({
+        supabase,
+        userId: link.user_id,
         type: 'quote',
-        document,
-        company,
+        documentId: quote.id,
       });
     } else if (type === 'invoice') {
       const { data: invoice, error: invoiceError } = await supabase
@@ -95,20 +88,14 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: 'Facture non trouvée' }, { status: 404 });
       }
 
-      document = invoice;
       filename = `${invoice.numero}.pdf`;
 
-      // Récupérer les infos de l'entreprise
-      const { data: company } = await supabase
-        .from('companies')
-        .select('*')
-        .eq('user_id', link.user_id)
-        .single();
 
       pdfBuffer = await generatePDF({
+        supabase,
+        userId: link.user_id,
         type: 'invoice',
-        document,
-        company,
+        documentId: invoice.id,
       });
     } else {
       // delivery_note
@@ -131,7 +118,6 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: 'Bon de livraison non trouvé' }, { status: 404 });
       }
 
-      document = deliveryNote;
       filename = `${deliveryNote.delivery_note_number}.pdf`;
 
       // Récupérer les infos de l'entreprise

@@ -14,9 +14,10 @@ export interface ZoneClickInfo {
 interface TemplatePreviewProps {
   config: TemplateConfig;
   templateContext: TemplateContextData | null;
-  onZoneClick: (info: ZoneClickInfo | null) => void;
-  onSave: () => void;
-  saving: boolean;
+  /** Omit for a read-only preview (frozen template) */
+  onZoneClick?: (info: ZoneClickInfo | null) => void;
+  onSave?: () => void;
+  saving?: boolean;
 }
 
 const ZOOM_LEVELS = [0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 1.0];
@@ -55,14 +56,14 @@ export function TemplatePreview({ config, templateContext, onZoneClick, onSave, 
   useEffect(() => {
     const handler = (e: MessageEvent) => {
       if (e.data?.type === 'zone-click') {
-        onZoneClick({
+        onZoneClick?.({
           zone: e.data.zone,
           x: e.data.x,
           y: e.data.y,
         });
       }
       if (e.data?.type === 'zone-deselect') {
-        onZoneClick(null);
+        onZoneClick?.(null);
       }
     };
 
@@ -110,14 +111,16 @@ export function TemplatePreview({ config, templateContext, onZoneClick, onSave, 
       <div className="bg-white border-b border-gray-200 px-4 py-2 flex items-center justify-between">
         <span className="text-sm font-medium text-gray-700">Aperçu du document</span>
         <div className="flex items-center gap-3">
-          {/* Save button */}
-          <button
-            onClick={onSave}
-            disabled={saving}
-            className="px-3 py-1 bg-blue-600 text-white text-xs font-medium rounded hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            {saving ? 'Enregistrement...' : 'Enregistrer'}
-          </button>
+          {/* Save button (editable mode only) */}
+          {onSave && (
+            <button
+              onClick={onSave}
+              disabled={saving}
+              className="px-3 py-1 bg-blue-600 text-white text-xs font-medium rounded hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            >
+              {saving ? 'Enregistrement...' : 'Enregistrer'}
+            </button>
+          )}
           {/* Zoom controls */}
           <div className="flex items-center gap-1 border-l border-gray-200 pl-3">
             <button

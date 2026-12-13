@@ -33,11 +33,39 @@ export interface DocumentData {
   status: DocumentStatus;
   devise: string;
   service_type?: ServiceType | null;
+  /** Client purchase order number (BC), printed only when set */
+  bc_number?: string;
+  /** Discount amount HT, printed only when > 0 */
+  discount_amount?: number;
   total_ht: number;
   total_tva: number;
   total_ttc: number;
   notes: string;
   items: LineItemInput[];
+}
+
+interface SavedExtras {
+  bc: boolean;
+  discount: boolean;
+}
+
+function savedExtras(doc: DocumentData): SavedExtras {
+  return { bc: !!doc.bc_number?.trim(), discount: (Number(doc.discount_amount) || 0) > 0 };
+}
+
+/**
+ * Optional columns (migration 103). Sent only when they carry a value, or to clear
+ * a value saved earlier, so saving keeps working before the migration is applied.
+ */
+function extraColumns(doc: DocumentData, saved: SavedExtras | null): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const bc = doc.bc_number?.trim();
+  if (bc) out.bc_number = bc;
+  else if (saved?.bc) out.bc_number = null;
+  const discount = Number(doc.discount_amount) || 0;
+  if (discount > 0) out.discount_amount = discount;
+  else if (saved?.discount) out.discount_amount = 0;
+  return out;
 }
 
 export interface DocumentSettings {
@@ -94,6 +122,8 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
   const { openTab, closeTab, tabs, activeTabId } = useTabsStore();
   const isEditing = !!documentId;
   const autoSaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  // Which optional columns (BC, remise) hold a value in the database, so clearing them is saved
+  const loadedExtras = useRef<SavedExtras>({ bc: false, discount: false });
 
   // Internal state for entity linking (can be set from modal)
   const [internalDealId, setInternalDealId] = useState<string | undefined>(initialDealId);
@@ -245,6 +275,7 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
 
         // Find client
         const docClient = clientsData?.find(c => c.id === docData.client_id);
+        loadedExtras.current = { bc: !!docData.bc_number, discount: Number(docData.discount_amount) > 0 };
         if (docClient) setClient(docClient);
 
         setDocument({
@@ -256,6 +287,8 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
           status: docData.status,
           devise: docData.devise || companyData?.default_currency || DEFAULT_CURRENCY,
           service_type: isServiceType(docData.service_type) ? docData.service_type : null,
+          bc_number: (docData.bc_number as string) || '',
+          discount_amount: Number(docData.discount_amount) || 0,
           total_ht: Number(docData.total_ht),
           total_tva: Number(docData.total_tva),
           total_ttc: Number(docData.total_ttc),
@@ -266,6 +299,7 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
                 quantite: Number(item.quantite),
                 prix_unitaire: Number(item.prix_unitaire),
                 tva_rate: Number(item.tva_rate),
+                unite: (item.unite as string) || '',
               }))
             : [{ description: '', quantite: 1, prix_unitaire: 0, tva_rate: settings.defaultTvaRate }],
         });
@@ -440,21 +474,28 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
   // Calculations
   // ============================================================================
 
-  const recalculateTotals = useCallback((items: LineItemInput[]): { total_ht: number; total_tva: number; total_ttc: number } => {
-    let totalHT = 0;
-    let totalTVA = 0;
+  const recalculateTotals = useCallback((items: LineItemInput[], discount = 0): { total_ht: number; total_tva: number; total_ttc: number } => {
+    let grossHT = 0;
+    let grossTVA = 0;
 
     items.forEach((item) => {
       const ht = item.quantite * item.prix_unitaire;
       const tva = settings.showTva ? ht * ((item.tva_rate || settings.defaultTvaRate) / 100) : 0;
-      totalHT += ht;
-      totalTVA += tva;
+      grossHT += ht;
+      grossTVA += tva;
     });
+
+    // Discount (HT) is spread over the lines: VAT shrinks in the same ratio
+    const safeDiscount = Math.min(Math.max(discount || 0, 0), grossHT);
+    const ratio = grossHT > 0 ? (grossHT - safeDiscount) / grossHT : 1;
+    const round2 = (n: number) => Math.round(n * 100) / 100;
+    const totalHT = round2(grossHT - safeDiscount);
+    const totalTVA = round2(grossTVA * ratio);
 
     return {
       total_ht: totalHT,
       total_tva: totalTVA,
-      total_ttc: totalHT + totalTVA,
+      total_ttc: round2(totalHT + totalTVA),
     };
   }, [settings.showTva, settings.defaultTvaRate]);
 
@@ -466,9 +507,9 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
     setDocument(prev => {
       const newDoc = { ...prev, ...updates };
 
-      // Recalculate totals if items changed
-      if (updates.items) {
-        const totals = recalculateTotals(updates.items);
+      // Recalculate totals if items or discount changed
+      if (updates.items || updates.discount_amount !== undefined) {
+        const totals = recalculateTotals(newDoc.items, newDoc.discount_amount);
         return { ...newDoc, ...totals };
       }
 
@@ -481,7 +522,7 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
     setDocument(prev => {
       const newItems = [...prev.items];
       newItems[index] = { ...newItems[index], [field]: value };
-      const totals = recalculateTotals(newItems);
+      const totals = recalculateTotals(newItems, prev.discount_amount);
       return { ...prev, items: newItems, ...totals };
     });
     setHasUnsavedChanges(true);
@@ -501,7 +542,7 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
       if (newItems.length === 0) {
         newItems.push({ description: '', quantite: 1, prix_unitaire: 0, tva_rate: settings.defaultTvaRate });
       }
-      const totals = recalculateTotals(newItems);
+      const totals = recalculateTotals(newItems, prev.discount_amount);
       return { ...prev, items: newItems, ...totals };
     });
     setHasUnsavedChanges(true);
@@ -511,7 +552,7 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
     setDocument(prev => {
       const newItems = [...prev.items];
       newItems.splice(index + 1, 0, { ...prev.items[index] });
-      const totals = recalculateTotals(newItems);
+      const totals = recalculateTotals(newItems, prev.discount_amount);
       return { ...prev, items: newItems, ...totals };
     });
     setHasUnsavedChanges(true);
@@ -596,7 +637,7 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
       return false;
     }
 
-    const totals = recalculateTotals(validItems);
+    const totals = recalculateTotals(validItems, document.discount_amount);
 
     try {
       if (isEditing && document.id) {
@@ -620,6 +661,8 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
         }
 
         if (document.service_type) updateData.service_type = document.service_type;
+        Object.assign(updateData, extraColumns(document, loadedExtras.current));
+        loadedExtras.current = savedExtras(document);
 
         const { error: updateError } = await supabase
           .from(tableName)
@@ -640,6 +683,7 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
             description: item.description,
             quantite: item.quantite,
             prix_unitaire: item.prix_unitaire,
+            ...(item.unite?.trim() ? { unite: item.unite.trim() } : {}),
             tva_rate: tvaRate,
             montant_ht: ht,
             montant_tva: tva,
@@ -693,6 +737,8 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
         }
 
         if (document.service_type) insertData.service_type = document.service_type;
+        Object.assign(insertData, extraColumns(document, null));
+        loadedExtras.current = savedExtras(document);
 
         const { data: newDoc, error: insertError } = await supabase
           .from(tableName)
@@ -714,6 +760,7 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
             description: item.description,
             quantite: item.quantite,
             prix_unitaire: item.prix_unitaire,
+            ...(item.unite?.trim() ? { unite: item.unite.trim() } : {}),
             tva_rate: tvaRate,
             montant_ht: ht,
             montant_tva: tva,
@@ -809,7 +856,7 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
       return;
     }
 
-    const totals = recalculateTotals(validItems);
+    const totals = recalculateTotals(validItems, document.discount_amount);
 
     try {
       if (document.id) {
@@ -833,6 +880,8 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
         }
 
         if (document.service_type) updateData.service_type = document.service_type;
+        Object.assign(updateData, extraColumns(document, loadedExtras.current));
+        loadedExtras.current = savedExtras(document);
 
         await supabase.from(tableName).update(updateData).eq('id', document.id);
 
@@ -848,6 +897,7 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
             description: item.description,
             quantite: item.quantite,
             prix_unitaire: item.prix_unitaire,
+            ...(item.unite?.trim() ? { unite: item.unite.trim() } : {}),
             tva_rate: tvaRate,
             montant_ht: ht,
             montant_tva: tva,
@@ -901,6 +951,8 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
         }
 
         if (document.service_type) insertData.service_type = document.service_type;
+        Object.assign(insertData, extraColumns(document, null));
+        loadedExtras.current = savedExtras(document);
 
         const { data: newDoc, error: insertError } = await supabase
           .from(tableName)
@@ -920,6 +972,7 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
             description: item.description,
             quantite: item.quantite,
             prix_unitaire: item.prix_unitaire,
+            ...(item.unite?.trim() ? { unite: item.unite.trim() } : {}),
             tva_rate: tvaRate,
             montant_ht: ht,
             montant_tva: tva,

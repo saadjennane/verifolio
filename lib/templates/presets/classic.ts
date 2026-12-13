@@ -10,6 +10,7 @@ import {
   getFontStack,
   hexToRgba,
   renderDynamicFields,
+  renderClientIdentity,
   wrapDocument,
   getResetStyles,
   getZoneInteractiveStyles,
@@ -138,43 +139,15 @@ function renderDocInfo(context: RenderContext, docTitle: string, currency: Curre
 // ============================================================================
 
 function renderClient(context: RenderContext, colors: PresetColors): string {
-  const { client } = context;
-
-  if (!client) {
-    return `
-      <div class="zone zone-client" data-zone="client">
-        <div class="client-box">
-          <div class="client-label">DESTINATAIRE</div>
-          <div class="client-empty">Client non défini</div>
-        </div>
-      </div>
-    `;
-  }
-
-  const lines: string[] = [];
-  lines.push(`<div class="client-name">${escapeHtml(client.nom)}</div>`);
-
-  if (client.address) {
-    lines.push(`<div class="client-address">${escapeHtml(client.address).replace(/\n/g, '<br>')}</div>`);
-  }
-
-  const contactParts: string[] = [];
-  if (client.email) contactParts.push(escapeHtml(client.email));
-  if (client.phone) contactParts.push(escapeHtml(client.phone));
-  if (contactParts.length > 0) {
-    lines.push(`<div class="client-contact">${contactParts.join(' | ')}</div>`);
-  }
-
-  const clientFields = renderDynamicFields(context, 'client');
-  if (clientFields) {
-    lines.push(`<div class="client-fields">${clientFields}</div>`);
-  }
+  const body = context.client
+    ? renderClientIdentity(context, { name: 'client-name', detail: 'client-contact' })
+    : `<div class="client-empty">Client non défini</div>`;
 
   return `
     <div class="zone zone-client" data-zone="client">
       <div class="client-box">
-        <div class="client-label">DESTINATAIRE</div>
-        ${lines.join('\n')}
+        <div class="client-label">CLIENT</div>
+        ${body}
       </div>
     </div>
   `;

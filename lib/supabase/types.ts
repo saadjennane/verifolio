@@ -256,6 +256,8 @@ export interface LineItemInput {
   quantite: number;
   prix_unitaire: number;
   tva_rate?: number;
+  /** Optional unit (jour, forfait, séance…), printed only when set */
+  unite?: string;
 }
 
 export interface QuoteInput {
