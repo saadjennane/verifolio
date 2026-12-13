@@ -15,6 +15,7 @@ import { getCurrencySymbol } from '@/lib/utils/currency';
 import { getTagColorClass, type TagColor } from '@/lib/constants/badges-tags';
 import type { MissionWithRelations } from '@/lib/missions/types';
 import type { DeliveryNote, EntityDocument } from '@/lib/supabase/types';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface MissionDetailTabProps {
   missionId: string;
@@ -72,7 +73,7 @@ export function MissionDetailTab({ missionId }: MissionDetailTabProps) {
   const { closeTab, activeTabId, openTab } = useTabsStore();
   const [mission, setMission] = useState<MissionWithRelations | null>(null);
   const [loading, setLoading] = useState(true);
-  const [currency, setCurrency] = useState('EUR');
+  const [currency, setCurrency] = useState(DEFAULT_CURRENCY);
   const [newTag, setNewTag] = useState('');
   const [tagColor, setTagColor] = useState<TagColor>('gray');
 
@@ -356,7 +357,7 @@ export function MissionDetailTab({ missionId }: MissionDetailTabProps) {
     );
   }
 
-  function formatAmount(amount: number | null | undefined, curr: string = 'EUR') {
+  function formatAmount(amount: number | null | undefined, curr: string = DEFAULT_CURRENCY) {
     if (!amount) return '-';
     const symbol = getCurrencySymbol(curr);
     return `${Number(amount).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} ${symbol}`;

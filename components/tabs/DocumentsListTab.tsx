@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { ChevronDown, Upload, Building2, Users } from 'lucide-react';
 import { getCurrencySymbol } from '@/lib/utils/currency';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 // ================== TYPES ==================
 
@@ -191,7 +192,7 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([]);
 
   const [loading, setLoading] = useState(true);
-  const [currency, setCurrency] = useState<string>('EUR');
+  const [currency, setCurrency] = useState<string>(DEFAULT_CURRENCY);
 
   // Modal state
   const [showMissionModal, setShowMissionModal] = useState(false);

@@ -7,6 +7,7 @@ import { useTabsStore } from '@/lib/stores/tabs-store';
 import { Button, Input, Select, Textarea } from '@/components/ui';
 import { LineItemsEditor } from './LineItemsEditor';
 import type { Invoice, InvoiceLineItem, Client, LineItemInput } from '@/lib/supabase/types';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface InvoiceFormProps {
   invoice?: Invoice & { items?: InvoiceLineItem[] };
@@ -35,7 +36,7 @@ export function InvoiceForm({ invoice, clients: initialClients }: InvoiceFormPro
   const [dateEmission, setDateEmission] = useState(invoice?.date_emission || new Date().toISOString().split('T')[0]);
   const [dateEcheance, setDateEcheance] = useState(invoice?.date_echeance || '');
   const [notes, setNotes] = useState(invoice?.notes || '');
-  const [currency, setCurrency] = useState(invoice?.devise || 'EUR');
+  const [currency, setCurrency] = useState(invoice?.devise || DEFAULT_CURRENCY);
   const [vatEnabled, setVatEnabled] = useState(invoice?.vat_enabled ?? true);
   const [items, setItems] = useState<LineItemInput[]>(
     invoice?.items?.map(item => ({

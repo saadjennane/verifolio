@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getUserId } from '@/lib/supabase/auth-helper';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface OverdueInvoice {
   id: string;
@@ -217,7 +218,7 @@ export async function GET() {
       overdueInvoices: overdueInvoices.slice(0, 3),
       pendingDeals,
       actions,
-      currency: currencyRes.data?.default_currency || 'EUR',
+      currency: currencyRes.data?.default_currency || DEFAULT_CURRENCY,
     };
 
     return NextResponse.json({ success: true, data: report });

@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { PaymentSummary, PaymentsList, PaymentModal } from '@/components/payments';
 import type { Payment, PaymentWithRelations, InvoicePaymentSummary, PaymentCreate } from '@/lib/payments/types';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface InvoicePaymentsSectionProps {
   invoiceId: string;
@@ -12,7 +13,7 @@ interface InvoicePaymentsSectionProps {
   currency?: string;
 }
 
-export function InvoicePaymentsSection({ invoiceId, clientId, currency = 'EUR' }: InvoicePaymentsSectionProps) {
+export function InvoicePaymentsSection({ invoiceId, clientId, currency = DEFAULT_CURRENCY }: InvoicePaymentsSectionProps) {
   const [summary, setSummary] = useState<InvoicePaymentSummary | null>(null);
   const [payments, setPayments] = useState<PaymentWithRelations[]>([]);
   const [loading, setLoading] = useState(true);

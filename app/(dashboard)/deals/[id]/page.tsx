@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { TasksSection } from '@/components/tasks';
 import type { DealWithRelations } from '@/lib/deals';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 const statusVariants: Record<string, 'gray' | 'blue' | 'green' | 'yellow' | 'red'> = {
   new: 'blue',
@@ -243,7 +244,7 @@ export default function DealDetailPage({
     if (!amount) return '-';
     return new Intl.NumberFormat('fr-FR', {
       style: 'currency',
-      currency: 'EUR',
+      currency: DEFAULT_CURRENCY,
     }).format(amount);
   }
 

@@ -4,6 +4,7 @@ import { RefreshCw, Wallet, AlertCircle, Clock } from 'lucide-react';
 import { Card } from '@/components/ui';
 import { formatCurrency } from '@/lib/utils/currency';
 import type { SubscriptionsSummary } from '@/lib/subscriptions';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface SubscriptionSummaryCardsProps {
   summary: SubscriptionsSummary | null;
@@ -13,7 +14,7 @@ interface SubscriptionSummaryCardsProps {
 
 export function SubscriptionSummaryCards({
   summary,
-  currency = 'EUR',
+  currency = DEFAULT_CURRENCY,
   loading = false,
 }: SubscriptionSummaryCardsProps) {
   if (loading) {

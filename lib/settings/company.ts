@@ -1,4 +1,5 @@
 import { SupabaseClient } from '@supabase/supabase-js';
+import { DEFAULT_CURRENCY, DEFAULT_TAX_RATE } from '@/lib/constants/locale';
 import type { Company, CompanyPatch } from '@/lib/types/settings';
 
 type Supabase = SupabaseClient;
@@ -34,8 +35,14 @@ export async function getCompany(
 export async function upsertCompany(
   supabase: Supabase,
   userId: string,
-  patch: CompanyPatch
+  rawPatch: CompanyPatch
 ): Promise<{ success: boolean; data?: Company; error?: string }> {
+  // Contexte Maroc figé : devise et TVA par défaut non modifiables
+  const patch: CompanyPatch = {
+    ...rawPatch,
+    default_currency: DEFAULT_CURRENCY,
+    default_tax_rate: DEFAULT_TAX_RATE,
+  };
   // Check if company exists
   const existing = await getCompany(supabase, userId);
 

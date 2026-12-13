@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { getCurrencySymbol } from '@/lib/utils/currency';
 import type { MissionListItem } from '@/lib/missions';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 const statusVariants: Record<string, 'gray' | 'blue' | 'green' | 'yellow' | 'red'> = {
   in_progress: 'blue',
@@ -33,7 +34,7 @@ export default function MissionsPage() {
   const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterVerifolio, setFilterVerifolio] = useState<string>('all');
-  const [currency, setCurrency] = useState<string>('EUR');
+  const [currency, setCurrency] = useState<string>(DEFAULT_CURRENCY);
 
   useEffect(() => {
     loadCurrency();
@@ -45,7 +46,7 @@ export default function MissionsPage() {
       const res = await fetch('/api/settings/currency');
       if (res.ok) {
         const data = await res.json();
-        setCurrency(data.data?.currency || 'EUR');
+        setCurrency(data.data?.currency || DEFAULT_CURRENCY);
       }
     } catch (error) {
       console.error('Error loading currency:', error);

@@ -11,6 +11,7 @@ import { useRefreshTrigger } from '@/lib/hooks/useRefreshTrigger';
 import { MissionKanbanView } from '@/components/missions/MissionKanbanView';
 import { getCurrencySymbol } from '@/lib/utils/currency';
 import type { MissionListItem } from '@/lib/missions';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 type ViewMode = 'list' | 'kanban';
 
@@ -41,7 +42,7 @@ export function MissionsListTab() {
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterVerifolio, setFilterVerifolio] = useState<string>('all');
   const [viewMode, setViewMode] = useState<ViewMode>('list');
-  const [currency, setCurrency] = useState<string>('EUR');
+  const [currency, setCurrency] = useState<string>(DEFAULT_CURRENCY);
 
   // Load view mode from localStorage on mount
   useEffect(() => {
@@ -61,7 +62,7 @@ export function MissionsListTab() {
       const res = await fetch('/api/settings/currency');
       if (res.ok) {
         const data = await res.json();
-        setCurrency(data.data?.currency || 'EUR');
+        setCurrency(data.data?.currency || DEFAULT_CURRENCY);
       }
     } catch (error) {
       console.error('Error loading currency:', error);

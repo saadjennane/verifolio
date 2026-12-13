@@ -5,6 +5,7 @@ import { Plus, Trash2, Copy, GripVertical } from 'lucide-react';
 import type { Client, Company, LineItemInput } from '@/lib/supabase/types';
 import type { DocumentType, DocumentData, DocumentSettings } from './DocumentEditor';
 import type { TemplateConfig } from '@/lib/types/settings';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 // ============================================================================
 // Types
@@ -54,7 +55,7 @@ function formatCurrency(amount: number, symbol: string): string {
   }).format(amount) + ' ' + symbol;
 }
 
-function numberToWords(amount: number, currencyCode: string = 'EUR'): string {
+function numberToWords(amount: number, currencyCode: string = DEFAULT_CURRENCY): string {
   if (amount < 0 || amount >= 1000000000) return '';
 
   const units = ['', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf'];
@@ -67,7 +68,7 @@ function numberToWords(amount: number, currencyCode: string = 'EUR'): string {
     DH: { singular: 'dirham', plural: 'dirhams', cents: 'centimes' },
   };
 
-  const curr = currencyNames[currencyCode] || currencyNames['EUR'];
+  const curr = currencyNames[currencyCode] || currencyNames['MAD'];
 
   const intPart = Math.floor(amount);
   const decPart = Math.round((amount - intPart) * 100);

@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { RefreshCw, TrendingUp, AlertCircle, Target, ChevronRight } from 'lucide-react';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { getCurrencySymbol } from '@/lib/utils/currency';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface OverdueInvoice {
   id: string;
@@ -85,7 +86,7 @@ export function DailyReportCard() {
   };
 
   const formatCurrency = (amount: number) => {
-    const symbol = getCurrencySymbol(report?.currency || 'EUR');
+    const symbol = getCurrencySymbol(report?.currency || DEFAULT_CURRENCY);
     return `${amount.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} ${symbol}`;
   };
 

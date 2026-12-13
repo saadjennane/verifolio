@@ -19,6 +19,7 @@ import type { DealWithRelations } from '@/lib/deals';
 import type { EntityDocument } from '@/lib/supabase/types';
 import type { BriefListItem } from '@/lib/briefs/types';
 import { BRIEF_STATUS_LABELS, BRIEF_STATUS_VARIANTS } from '@/lib/briefs/types';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 const statusVariants: Record<string, 'gray' | 'blue' | 'green' | 'yellow' | 'red'> = {
   new: 'blue',
@@ -346,7 +347,7 @@ export function DealDetailTab({ dealId }: DealDetailTabProps) {
     });
   }
 
-  function formatAmount(amount: number | null | undefined, currency: string = 'EUR') {
+  function formatAmount(amount: number | null | undefined, currency: string = DEFAULT_CURRENCY) {
     if (!amount) return '-';
     const symbol = getCurrencySymbol(currency);
     return `${Number(amount).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} ${symbol}`;
@@ -483,7 +484,7 @@ export function DealDetailTab({ dealId }: DealDetailTabProps) {
               )}
               <div>
                 <div className="text-sm text-gray-500">Montant estimé HT</div>
-                <div className="font-medium text-gray-900">{formatAmount(deal.estimated_amount, deal.currency || 'EUR')}</div>
+                <div className="font-medium text-gray-900">{formatAmount(deal.estimated_amount, deal.currency || DEFAULT_CURRENCY)}</div>
               </div>
               <div>
                 <div className="text-sm text-gray-500">Date de création</div>

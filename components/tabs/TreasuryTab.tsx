@@ -21,6 +21,7 @@ import type {
 } from '@/lib/treasury/types';
 import { getPeriodDates } from '@/lib/treasury';
 import { ArrowDownCircle, ArrowUpCircle, RefreshCw } from 'lucide-react';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 export function TreasuryTab() {
   const [kpis, setKpis] = useState<TreasuryKPIs | null>(null);
@@ -31,7 +32,7 @@ export function TreasuryTab() {
   );
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [currency, setCurrency] = useState<string>('EUR');
+  const [currency, setCurrency] = useState<string>(DEFAULT_CURRENCY);
 
   const [periodPreset, setPeriodPreset] = useState<PeriodPreset>('this_month');
   const [filters, setFilters] = useState<TreasuryFiltersType>(() => {

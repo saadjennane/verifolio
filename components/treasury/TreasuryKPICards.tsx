@@ -3,6 +3,7 @@
 import { formatCurrency } from '@/lib/utils/currency';
 import type { TreasuryKPIs } from '@/lib/treasury/types';
 import { TrendingUp, Wallet, CreditCard } from 'lucide-react';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface TreasuryKPICardsProps {
   kpis: TreasuryKPIs | null;
@@ -10,7 +11,7 @@ interface TreasuryKPICardsProps {
   loading?: boolean;
 }
 
-export function TreasuryKPICards({ kpis, currency = 'EUR', loading }: TreasuryKPICardsProps) {
+export function TreasuryKPICards({ kpis, currency = DEFAULT_CURRENCY, loading }: TreasuryKPICardsProps) {
   if (loading || !kpis) {
     return (
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

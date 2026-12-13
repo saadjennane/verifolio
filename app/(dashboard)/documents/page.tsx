@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface Quote {
   id: string;
@@ -136,7 +137,7 @@ function DocumentsContent() {
     if (!amount) return '-';
     return new Intl.NumberFormat('fr-FR', {
       style: 'currency',
-      currency: 'EUR',
+      currency: DEFAULT_CURRENCY,
     }).format(amount);
   }
 

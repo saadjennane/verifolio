@@ -13,6 +13,7 @@ import { getCurrencySymbol } from '@/lib/utils/currency';
 import { previewDocNumber, generateDocNumber, DEFAULT_PATTERNS } from '@/lib/numbering/generateDocNumber';
 import type { Client, Company, LineItemInput } from '@/lib/supabase/types';
 import type { TemplateConfig } from '@/lib/types/settings';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 // ============================================================================
 // Types
@@ -75,7 +76,7 @@ const createEmptyDocument = (type: DocumentType, currency?: string): DocumentDat
   date_validite: type === 'quote' ? '' : undefined,
   date_echeance: type === 'invoice' ? '' : undefined,
   status: 'brouillon',
-  devise: currency || 'EUR',
+  devise: currency || DEFAULT_CURRENCY,
   total_ht: 0,
   total_tva: 0,
   total_ttc: 0,
@@ -251,7 +252,7 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
           date_validite: type === 'quote' ? docData.date_validite : undefined,
           date_echeance: type === 'invoice' ? docData.date_echeance : undefined,
           status: docData.status,
-          devise: docData.devise || companyData?.default_currency || 'EUR',
+          devise: docData.devise || companyData?.default_currency || DEFAULT_CURRENCY,
           total_ht: Number(docData.total_ht),
           total_tva: Number(docData.total_tva),
           total_ttc: Number(docData.total_ttc),

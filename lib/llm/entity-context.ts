@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import { type ContextType } from '@/lib/chat/context';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 // ============================================================================
 // Types
@@ -204,7 +205,7 @@ function formatAmount(amount: number | null | undefined): string {
 
   return new Intl.NumberFormat('fr-FR', {
     style: 'currency',
-    currency: 'EUR',
+    currency: DEFAULT_CURRENCY,
   }).format(amount);
 }
 

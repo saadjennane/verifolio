@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Button, PhoneInput } from '@/components/ui';
 import type { Company } from '@/lib/types/settings';
 import { useSettingsCompletionStore } from '@/lib/stores/settings-completion-store';
+import { DEFAULT_CURRENCY, DEFAULT_TAX_RATE } from '@/lib/constants/locale';
 
 // Logo constraints
 const MAX_SIZE_KB = 500;
@@ -17,8 +18,8 @@ export function CompanySettings() {
     address: '',
     email: '',
     phone: '',
-    default_currency: 'EUR',
-    default_tax_rate: 20,
+    default_currency: DEFAULT_CURRENCY,
+    default_tax_rate: DEFAULT_TAX_RATE,
     invoice_number_pattern: 'FA-{SEQ:3}-{YY}',
     quote_number_pattern: 'DEV-{SEQ:3}-{YY}',
   });
@@ -324,32 +325,24 @@ export function CompanySettings() {
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Devise
             </label>
-            <select
-              value={company.default_currency || 'EUR'}
-              onChange={e => handleChange('default_currency', e.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="EUR">EUR (€)</option>
-              <option value="USD">USD ($)</option>
-              <option value="GBP">GBP (£)</option>
-              <option value="CHF">CHF</option>
-              <option value="MAD">MAD (DH)</option>
-            </select>
+            <div className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
+              MAD (DH) — Maroc
+            </div>
+            <p className="mt-1 text-xs text-gray-500">
+              Devise de pilotage figée. Un document peut être émis dans une autre devise pour un client étranger.
+            </p>
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Taux de TVA par défaut (%)
+              Taux de TVA par défaut
             </label>
-            <input
-              type="number"
-              value={company.default_tax_rate || 20}
-              onChange={e => handleChange('default_tax_rate', parseFloat(e.target.value) || 0)}
-              min={0}
-              max={100}
-              step={0.5}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
+            <div className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
+              {DEFAULT_TAX_RATE} %
+            </div>
+            <p className="mt-1 text-xs text-gray-500">
+              Taux figé. Il reste ajustable ligne par ligne (0, 7, 10, 14, 20 %).
+            </p>
           </div>
 
           <div>

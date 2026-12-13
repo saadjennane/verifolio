@@ -6,6 +6,7 @@ import { Button, Input, Label } from '@/components/ui';
 import { createClient } from '@/lib/supabase/client';
 import type { SubscriptionWithSupplier, SubscriptionCreate, SubscriptionUpdate, SubscriptionFrequency } from '@/lib/subscriptions';
 import { FREQUENCY_LABELS } from '@/lib/subscriptions';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface SubscriptionModalProps {
   isOpen: boolean;
@@ -25,7 +26,7 @@ export function SubscriptionModal({
   onClose,
   onSuccess,
   subscription,
-  currency = 'EUR',
+  currency = DEFAULT_CURRENCY,
 }: SubscriptionModalProps) {
   const isEditing = !!subscription;
 

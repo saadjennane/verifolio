@@ -18,6 +18,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import type { InvoiceStatus, InvoiceWithClientAndItems, Company } from '@/lib/supabase/types';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface InvoiceDetailTabProps {
   invoiceId: string;
@@ -209,7 +210,7 @@ export function InvoiceDetailTab({ invoiceId }: InvoiceDetailTabProps) {
   }
 
   const config = statusConfig[invoice?.status as InvoiceStatus] || statusConfig.brouillon;
-  const currency = company?.default_currency || 'EUR';
+  const currency = company?.default_currency || DEFAULT_CURRENCY;
   const remaining = paymentSummary?.remaining ?? invoice?.total_ttc ?? 0;
   const totalPaid = paymentSummary?.total_paid ?? 0;
 

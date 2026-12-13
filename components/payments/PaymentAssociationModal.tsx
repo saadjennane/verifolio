@@ -6,6 +6,7 @@ import { Button, Badge } from '@/components/ui';
 import { formatCurrency } from '@/lib/utils/currency';
 import type { UnassociatedClientPayment, UnassociatedSupplierPayment } from '@/lib/payments/types';
 import { PAYMENT_METHOD_LABELS } from '@/lib/payments/types';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface PaymentAssociationModalProps {
   isOpen: boolean;
@@ -35,7 +36,7 @@ export function PaymentAssociationModal({
   supplierId,
   invoiceNumero,
   invoiceRemaining,
-  currency = 'EUR',
+  currency = DEFAULT_CURRENCY,
 }: PaymentAssociationModalProps) {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(false);

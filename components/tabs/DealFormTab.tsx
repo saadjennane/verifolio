@@ -8,6 +8,7 @@ import { useTabsStore } from '@/lib/stores/tabs-store';
 import { ClientFormModal } from '@/components/modals/ClientFormModal';
 import { getCurrencySymbol } from '@/lib/utils/currency';
 import type { Client } from '@/lib/supabase/types';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface DealFormTabProps {
   dealId?: string;
@@ -55,7 +56,7 @@ export function DealFormTab({ dealId, returnToProposal }: DealFormTabProps) {
   const [loading, setLoading] = useState(false);
   const [loadingDeal, setLoadingDeal] = useState(!!dealId);
   const [showClientModal, setShowClientModal] = useState(false);
-  const [currency, setCurrency] = useState('EUR');
+  const [currency, setCurrency] = useState(DEFAULT_CURRENCY);
   const [clientContacts, setClientContacts] = useState<ClientContact[]>([]);
   const [selectedContactIds, setSelectedContactIds] = useState<Set<string>>(new Set());
   const [loadingContacts, setLoadingContacts] = useState(false);

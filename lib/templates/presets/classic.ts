@@ -16,6 +16,7 @@ import {
   getPrintStyles,
   type CurrencyConfig,
 } from './shared';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 /**
  * Classic layout - Traditional invoice/quote design
@@ -110,7 +111,7 @@ function renderDocInfo(context: RenderContext, docTitle: string, currency: Curre
     `);
   }
 
-  const companyCurrency = company?.default_currency || 'EUR';
+  const companyCurrency = company?.default_currency || DEFAULT_CURRENCY;
   if (currency.code !== companyCurrency) {
     infoLines.push(`
       <div class="doc-info-row">

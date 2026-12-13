@@ -6,6 +6,7 @@ import { DocumentActions } from '@/components/documents/DocumentActions';
 import { InvoicePaymentsSection } from '@/components/invoices/InvoicePaymentsSection';
 import { Badge, Button } from '@/components/ui';
 import type { InvoiceStatus, InvoiceWithClientAndItems } from '@/lib/supabase/types';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 const statusConfig: Record<InvoiceStatus, { label: string; variant: 'gray' | 'blue' | 'green' | 'yellow' | 'red' }> = {
   brouillon: { label: 'Brouillon', variant: 'gray' },
@@ -81,7 +82,7 @@ export default async function InvoicePage({ params }: InvoicePageProps) {
           <InvoicePaymentsSection
             invoiceId={id}
             clientId={invoice.client_id || undefined}
-            currency={company?.default_currency || 'EUR'}
+            currency={company?.default_currency || DEFAULT_CURRENCY}
           />
         </div>
 

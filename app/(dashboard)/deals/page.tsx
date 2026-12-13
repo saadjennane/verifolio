@@ -8,6 +8,7 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { getCurrencySymbol } from '@/lib/utils/currency';
 import type { DealListItem } from '@/lib/deals';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 const statusVariants: Record<string, 'gray' | 'blue' | 'green' | 'yellow' | 'red'> = {
   new: 'blue',
@@ -32,7 +33,7 @@ export default function DealsPage() {
   const [deals, setDeals] = useState<DealListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState<string>('all');
-  const [currency, setCurrency] = useState<string>('EUR');
+  const [currency, setCurrency] = useState<string>(DEFAULT_CURRENCY);
 
   useEffect(() => {
     loadCurrency();
@@ -44,7 +45,7 @@ export default function DealsPage() {
       const res = await fetch('/api/settings/currency');
       if (res.ok) {
         const data = await res.json();
-        setCurrency(data.data?.currency || 'EUR');
+        setCurrency(data.data?.currency || DEFAULT_CURRENCY);
       }
     } catch (error) {
       console.error('Error loading currency:', error);

@@ -1,5 +1,6 @@
 import type { RenderContext } from '@/lib/render/buildRenderContext';
 import type { PresetColors } from './types';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 // ============================================================================
 // Currency Configuration
@@ -25,7 +26,7 @@ export const CURRENCIES: Record<string, CurrencyConfig> = {
 // ============================================================================
 
 export function getCurrency(context: RenderContext): CurrencyConfig {
-  const code = context.company?.default_currency || 'EUR';
+  const code = context.company?.default_currency || DEFAULT_CURRENCY;
   return CURRENCIES[code] || CURRENCIES.EUR;
 }
 

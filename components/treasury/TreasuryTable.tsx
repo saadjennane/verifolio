@@ -6,6 +6,7 @@ import type { TreasuryMovement } from '@/lib/treasury/types';
 import { FileText, ExternalLink } from 'lucide-react';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { useMemo } from 'react';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface TreasuryTableProps {
   movements: TreasuryMovement[];
@@ -34,7 +35,7 @@ function isPartialPayment(movement: TreasuryMovement): boolean {
   );
 }
 
-export function TreasuryTable({ movements, currency = 'EUR', loading }: TreasuryTableProps) {
+export function TreasuryTable({ movements, currency = DEFAULT_CURRENCY, loading }: TreasuryTableProps) {
   const { openTab } = useTabsStore();
 
   // Calculate totals

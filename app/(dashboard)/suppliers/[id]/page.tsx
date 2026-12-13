@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { useTabsStore } from '@/lib/stores/tabs-store';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface Supplier {
   id: string;
@@ -166,7 +167,7 @@ export default function SupplierDetailPage() {
     if (!amount) return '-';
     return new Intl.NumberFormat('fr-FR', {
       style: 'currency',
-      currency: 'EUR',
+      currency: DEFAULT_CURRENCY,
     }).format(amount);
   }
 

@@ -3,6 +3,7 @@ import type { TemplateConfig } from '@/lib/types/settings';
 import { DEFAULT_TEMPLATE_CONFIG } from '@/lib/types/settings';
 import { hexToRgba } from '@/lib/utils/color';
 import { getPreset, getDefaultPreset, type PresetColors } from '@/lib/templates/presets';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 // ============================================================================
 // Types
@@ -211,7 +212,7 @@ function renderZone2DocInfo(context: RenderContext, docTitle: string, currency: 
   }
 
   // 4. Devise (optionnel, si différente de devise entreprise)
-  const companyCurrency = company?.default_currency || 'EUR';
+  const companyCurrency = company?.default_currency || DEFAULT_CURRENCY;
   if (currency.code !== companyCurrency) {
     infoLines.push(`
       <div class="doc-info-row">
@@ -699,7 +700,7 @@ function renderDynamicFields(
 // ============================================================================
 
 function getCurrency(context: RenderContext): CurrencyConfig {
-  const code = context.company?.default_currency || 'EUR';
+  const code = context.company?.default_currency || DEFAULT_CURRENCY;
   return CURRENCIES[code] || CURRENCIES.EUR;
 }
 

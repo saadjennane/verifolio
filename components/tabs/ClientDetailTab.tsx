@@ -9,6 +9,7 @@ import { getCurrencySymbol } from '@/lib/utils/currency';
 import { Building2 } from 'lucide-react';
 import type { Client } from '@/lib/supabase/types';
 import type { CustomField } from '@/lib/types/settings';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface ClientDetailTabProps {
   clientId: string;
@@ -89,7 +90,7 @@ export function ClientDetailTab({ clientId }: ClientDetailTabProps) {
   const [clientContacts, setClientContacts] = useState<ClientContact[]>([]);
   const [deals, setDeals] = useState<DealItem[]>([]);
   const [missions, setMissions] = useState<MissionItem[]>([]);
-  const [currency, setCurrency] = useState('EUR');
+  const [currency, setCurrency] = useState(DEFAULT_CURRENCY);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [activeTab, setActiveTab] = useState<TabId>('infos');

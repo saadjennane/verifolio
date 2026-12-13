@@ -7,6 +7,7 @@ import { Button, Input, Select, Textarea } from '@/components/ui';
 import { ClientFormModal } from '@/components/modals/ClientFormModal';
 import { getCurrencySymbol } from '@/lib/utils/currency';
 import type { Client } from '@/lib/supabase/types';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface Deal {
   id: string;
@@ -49,7 +50,7 @@ export function MissionForm({ mission, onSuccess, onCancel, embedded }: MissionF
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [showClientModal, setShowClientModal] = useState(false);
-  const [currency, setCurrency] = useState('EUR');
+  const [currency, setCurrency] = useState(DEFAULT_CURRENCY);
 
   useEffect(() => {
     loadClients();

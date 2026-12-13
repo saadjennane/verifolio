@@ -7,6 +7,7 @@ import { ClientPaymentsSection } from '@/components/clients/ClientPaymentsSectio
 import { ClientDealsMissionsSection } from '@/components/clients/ClientDealsMissionsSection';
 import { TasksSection } from '@/components/tasks';
 import { Badge } from '@/components/ui';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface ClientPageProps {
   params: Promise<{ id: string }>;
@@ -34,7 +35,7 @@ export default async function ClientPage({ params }: ClientPageProps) {
     .eq('user_id', userId)
     .single();
 
-  const currency = company?.default_currency || 'EUR';
+  const currency = company?.default_currency || DEFAULT_CURRENCY;
 
   // Récupérer les contacts liés à ce client
   const { data: clientContacts } = await supabase

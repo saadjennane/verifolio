@@ -3,6 +3,7 @@
 import { Button, Input } from '@/components/ui';
 import type { LineItemInput } from '@/lib/supabase/types';
 import { getCurrencySymbol } from '@/lib/utils/currency';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface LineItemsEditorProps {
   items: LineItemInput[];
@@ -11,7 +12,7 @@ interface LineItemsEditorProps {
   currency?: string;
 }
 
-export function LineItemsEditor({ items, onChange, defaultTvaRate = 20, currency = 'EUR' }: LineItemsEditorProps) {
+export function LineItemsEditor({ items, onChange, defaultTvaRate = 20, currency = DEFAULT_CURRENCY }: LineItemsEditorProps) {
   const currencySymbol = getCurrencySymbol(currency);
   const addItem = () => {
     onChange([

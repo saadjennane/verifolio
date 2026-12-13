@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/Badge';
 import { getTagColorClass } from '@/lib/constants/badges-tags';
 import { getCurrencySymbol } from '@/lib/utils/currency';
 import type { DealListItem } from '@/lib/deals';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface DealCardProps {
   deal: DealListItem;
@@ -12,7 +13,7 @@ interface DealCardProps {
 }
 
 export function DealCard({ deal, onClick, isDragging = false }: DealCardProps) {
-  function formatAmount(amount: number | null | undefined, currency: string = 'EUR') {
+  function formatAmount(amount: number | null | undefined, currency: string = DEFAULT_CURRENCY) {
     if (!amount) return '-';
     const symbol = getCurrencySymbol(currency);
     return `${Number(amount).toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} ${symbol}`;
@@ -50,7 +51,7 @@ export function DealCard({ deal, onClick, isDragging = false }: DealCardProps) {
 
       {/* Montant */}
       <p className="text-lg font-semibold text-gray-900 mb-3">
-        {formatAmount(deal.estimated_amount, deal.currency || 'EUR')}
+        {formatAmount(deal.estimated_amount, deal.currency || DEFAULT_CURRENCY)}
       </p>
 
       {/* Tags (secondaires, en bas) */}

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getUserId } from '@/lib/supabase/auth-helper';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 /**
  * GET /api/settings/currency
@@ -33,7 +34,7 @@ export async function GET() {
 
   return NextResponse.json({
     data: {
-      currency: data?.default_currency || 'EUR',
+      currency: data?.default_currency || DEFAULT_CURRENCY,
     },
   });
 }

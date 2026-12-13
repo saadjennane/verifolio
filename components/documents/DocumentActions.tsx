@@ -8,6 +8,7 @@ import { SendDocumentModal } from '@/components/documents/SendDocumentModal';
 import { PaymentModal, PaymentAssociationModal } from '@/components/payments';
 import { useSendDocument } from '@/lib/hooks/useSendDocument';
 import type { PaymentCreate } from '@/lib/payments/types';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface DocumentActionsProps {
   type: 'quote' | 'invoice';
@@ -34,7 +35,7 @@ export function DocumentActions({
   missionId,
   documentTitle,
   remainingAmount,
-  currency = 'EUR',
+  currency = DEFAULT_CURRENCY,
   onPaymentAdded,
 }: DocumentActionsProps) {
   const router = useRouter();

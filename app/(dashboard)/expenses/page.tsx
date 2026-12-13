@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { useTabsStore } from '@/lib/stores/tabs-store';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface Expense {
   id: string;
@@ -90,7 +91,7 @@ export default function ExpensesPage() {
     if (amount === null || amount === undefined) return '-';
     return new Intl.NumberFormat('fr-FR', {
       style: 'currency',
-      currency: 'EUR',
+      currency: DEFAULT_CURRENCY,
     }).format(amount);
   }
 

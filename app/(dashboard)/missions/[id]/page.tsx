@@ -8,6 +8,7 @@ import { Switch } from '@/components/ui/switch';
 import { MissionTasksView } from '@/components/missions/MissionTasksView';
 import { PaymentsTab } from '@/components/missions/PaymentsTab';
 import type { MissionWithRelations } from '@/lib/missions';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 const statusVariants: Record<string, 'gray' | 'blue' | 'green' | 'yellow' | 'red'> = {
   in_progress: 'blue',
@@ -225,7 +226,7 @@ export default function MissionDetailPage({
     if (!amount) return '-';
     return new Intl.NumberFormat('fr-FR', {
       style: 'currency',
-      currency: 'EUR',
+      currency: DEFAULT_CURRENCY,
     }).format(amount);
   }
 

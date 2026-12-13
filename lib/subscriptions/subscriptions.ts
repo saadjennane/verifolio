@@ -7,6 +7,7 @@ import type {
   SubscriptionPayment,
   SubscriptionsSummary,
 } from './types';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 // ============================================================================
 // List Subscriptions
@@ -142,7 +143,7 @@ export async function createSubscription(
         supplier_id: supplierId,
         name: input.name,
         amount: input.amount,
-        currency: input.currency || 'EUR',
+        currency: input.currency || DEFAULT_CURRENCY,
         frequency: input.frequency,
         frequency_days: input.frequency === 'custom' ? input.frequency_days : null,
         start_date: input.start_date,

@@ -18,6 +18,7 @@ import {
   type TemplateTargetEntityType,
 } from '@/lib/tasks/templates';
 import type { TaskEntityType } from '@/lib/tasks/types';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 type Supabase = SupabaseClient;
 
@@ -795,7 +796,7 @@ async function createQuote(
 
   const pattern = company?.quote_number_pattern || DEFAULT_PATTERNS.quote;
   const defaultTva = company?.default_tax_rate || 20;
-  const currency = company?.default_currency || 'EUR';
+  const currency = company?.default_currency || DEFAULT_CURRENCY;
 
   // Générer le numéro avec le nouveau système
   let numero: string;
@@ -1066,7 +1067,7 @@ async function createInvoice(
 
   const pattern = company?.invoice_number_pattern || DEFAULT_PATTERNS.invoice;
   const defaultTva = company?.default_tax_rate || 20;
-  const currency = company?.default_currency || 'EUR';
+  const currency = company?.default_currency || DEFAULT_CURRENCY;
 
   // Générer le numéro avec le nouveau système
   let numero: string;
@@ -1997,7 +1998,7 @@ async function getCompanySettings(
     `Adresse: ${company.address || '(non définie)'}`,
     `Email: ${company.email || '(non défini)'}`,
     `Téléphone: ${company.phone || '(non défini)'}`,
-    `Devise: ${company.default_currency || 'EUR'}`,
+    `Devise: ${company.default_currency || DEFAULT_CURRENCY}`,
     `TVA par défaut: ${company.default_tax_rate || 20}%`,
     `Logo: ${company.logo_url ? 'Configuré' : 'Non configuré'}`,
   ].join('\n');

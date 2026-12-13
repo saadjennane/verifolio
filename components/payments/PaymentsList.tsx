@@ -9,6 +9,7 @@ import {
   PAYMENT_TYPE_LABELS,
 } from '@/lib/payments/types';
 import { Trash2, Edit2 } from 'lucide-react';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface PaymentsListProps {
   payments: (Payment | PaymentWithRelations)[];
@@ -23,7 +24,7 @@ interface PaymentsListProps {
 
 export function PaymentsList({
   payments,
-  currency = 'EUR',
+  currency = DEFAULT_CURRENCY,
   showInvoice = false,
   showClient = false,
   showMission = false,

@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 export const CURRENCY_SYMBOLS: Record<string, string> = {
   EUR: '€',
   USD: '$',
@@ -7,7 +8,7 @@ export const CURRENCY_SYMBOLS: Record<string, string> = {
 };
 
 export function getCurrencySymbol(currency: string | null | undefined): string {
-  return CURRENCY_SYMBOLS[currency || 'EUR'] || currency || 'EUR';
+  return CURRENCY_SYMBOLS[currency || DEFAULT_CURRENCY] || currency || DEFAULT_CURRENCY;
 }
 
 export function formatCurrency(amount: number, currency: string | null | undefined): string {

@@ -3,6 +3,7 @@
 import { Badge } from '@/components/ui/Badge';
 import { getCurrencySymbol } from '@/lib/utils/currency';
 import type { MissionListItem } from '@/lib/missions';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface MissionCardProps {
   mission: MissionListItem;
@@ -11,7 +12,7 @@ interface MissionCardProps {
 }
 
 export function MissionCard({ mission, onClick, isDragging = false }: MissionCardProps) {
-  function formatAmount(amount: number | null | undefined, currency: string = 'EUR') {
+  function formatAmount(amount: number | null | undefined, currency: string = DEFAULT_CURRENCY) {
     if (!amount) return '-';
     const symbol = getCurrencySymbol(currency);
     return `${Number(amount).toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} ${symbol}`;
@@ -56,7 +57,7 @@ export function MissionCard({ mission, onClick, isDragging = false }: MissionCar
 
       {/* Montant */}
       <p className="text-lg font-semibold text-gray-900 mb-3">
-        {formatAmount(mission.estimated_amount, 'EUR')}
+        {formatAmount(mission.estimated_amount, DEFAULT_CURRENCY)}
       </p>
 
       {/* Tags */}

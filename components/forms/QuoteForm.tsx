@@ -7,6 +7,7 @@ import { useTabsStore } from '@/lib/stores/tabs-store';
 import { Button, Input, Select, Textarea } from '@/components/ui';
 import { LineItemsEditor } from './LineItemsEditor';
 import type { Quote, QuoteLineItem, Client, LineItemInput } from '@/lib/supabase/types';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface QuoteFormProps {
   quote?: Quote & { items?: QuoteLineItem[] };
@@ -35,7 +36,7 @@ export function QuoteForm({ quote, clients: initialClients }: QuoteFormProps) {
   const [dateEmission, setDateEmission] = useState(quote?.date_emission || new Date().toISOString().split('T')[0]);
   const [dateValidite, setDateValidite] = useState(quote?.date_validite || '');
   const [notes, setNotes] = useState(quote?.notes || '');
-  const [currency, setCurrency] = useState(quote?.devise || 'EUR');
+  const [currency, setCurrency] = useState(quote?.devise || DEFAULT_CURRENCY);
   const [vatEnabled, setVatEnabled] = useState(quote?.vat_enabled ?? true);
   const [items, setItems] = useState<LineItemInput[]>(
     quote?.items?.map(item => ({

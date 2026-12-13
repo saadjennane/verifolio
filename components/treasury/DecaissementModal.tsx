@@ -7,6 +7,7 @@ import { PAYMENT_METHOD_LABELS } from '@/lib/payments/types';
 import type { PaymentMethod } from '@/lib/payments/types';
 import type { CreateDecaissementPayload, PendingSupplierInvoice } from '@/lib/treasury/types';
 import { formatCurrency } from '@/lib/utils/currency';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface Supplier {
   id: string;
@@ -36,7 +37,7 @@ export function DecaissementModal({
   onClose,
   onSubmit,
   pendingInvoices,
-  currency = 'EUR',
+  currency = DEFAULT_CURRENCY,
 }: DecaissementModalProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

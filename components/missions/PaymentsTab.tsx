@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/Badge';
 import { PaymentSummary, PaymentsList, PaymentModal } from '@/components/payments';
 import type { MissionPaymentSummary, Payment, PaymentWithRelations, PaymentCreate, InvoicePaymentStatus } from '@/lib/payments/types';
 import { formatCurrency } from '@/lib/utils/currency';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface PaymentsTabProps {
   missionId: string;
@@ -24,7 +25,7 @@ interface InvoicePayment {
   payments: PaymentWithRelations[];
 }
 
-export function PaymentsTab({ missionId, clientId, currency = 'EUR' }: PaymentsTabProps) {
+export function PaymentsTab({ missionId, clientId, currency = DEFAULT_CURRENCY }: PaymentsTabProps) {
   const [summary, setSummary] = useState<MissionPaymentSummary | null>(null);
   const [invoicePayments, setInvoicePayments] = useState<InvoicePayment[]>([]);
   const [allPayments, setAllPayments] = useState<PaymentWithRelations[]>([]);

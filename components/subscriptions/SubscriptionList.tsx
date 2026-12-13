@@ -20,6 +20,7 @@ import {
   DUE_STATUS_LABELS,
   DUE_STATUS_COLORS,
 } from '@/lib/subscriptions';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface SubscriptionListProps {
   subscriptions: SubscriptionWithSupplier[];
@@ -33,7 +34,7 @@ interface SubscriptionListProps {
 
 export function SubscriptionList({
   subscriptions,
-  currency = 'EUR',
+  currency = DEFAULT_CURRENCY,
   onEdit,
   onSuspend,
   onResume,

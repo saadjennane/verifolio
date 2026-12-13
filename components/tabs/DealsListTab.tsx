@@ -12,6 +12,7 @@ import { getTagColorClass } from '@/lib/constants/badges-tags';
 import { DealKanbanView } from '@/components/deals/DealKanbanView';
 import { getCurrencySymbol } from '@/lib/utils/currency';
 import type { DealListItem } from '@/lib/deals';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 const statusVariants: Record<string, 'gray' | 'blue' | 'green' | 'yellow' | 'red'> = {
   new: 'blue',
@@ -42,7 +43,7 @@ export function DealsListTab() {
   const [filterBadges, setFilterBadges] = useState<string[]>([]);
   const [filterTags, setFilterTags] = useState<string[]>([]);
   const [viewMode, setViewMode] = useState<ViewMode>('list');
-  const [currency, setCurrency] = useState<string>('EUR');
+  const [currency, setCurrency] = useState<string>(DEFAULT_CURRENCY);
 
   // Load view mode from localStorage on mount
   useEffect(() => {
@@ -62,7 +63,7 @@ export function DealsListTab() {
       const res = await fetch('/api/settings/currency');
       if (res.ok) {
         const data = await res.json();
-        setCurrency(data.data?.currency || 'EUR');
+        setCurrency(data.data?.currency || DEFAULT_CURRENCY);
       }
     } catch (error) {
       console.error('Error loading currency:', error);

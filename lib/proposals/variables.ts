@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 /**
  * Proposal Variables Engine
  *
@@ -133,7 +134,7 @@ export function buildVariableMap(context: VariableContext): Record<string, strin
     if (d.title) map['deal_title'] = d.title;
     if (d.description) map['deal_description'] = d.description;
     if (d.amount !== null && d.amount !== undefined) {
-      map['deal_amount'] = formatAmount(d.amount, d.currency || 'EUR');
+      map['deal_amount'] = formatAmount(d.amount, d.currency || DEFAULT_CURRENCY);
       map['deal_amount_raw'] = d.amount.toString();
     }
     if (d.currency) map['deal_currency'] = d.currency;

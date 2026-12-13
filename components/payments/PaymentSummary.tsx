@@ -6,6 +6,7 @@ import {
   PAYMENT_STATUS_LABELS,
   PAYMENT_STATUS_COLORS,
 } from '@/lib/payments/types';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface PaymentSummaryProps {
   totalAmount: number;
@@ -21,7 +22,7 @@ export function PaymentSummary({
   totalPaid,
   remaining,
   paymentStatus,
-  currency = 'EUR',
+  currency = DEFAULT_CURRENCY,
   showProgressBar = true,
 }: PaymentSummaryProps) {
   const percentage = totalAmount > 0 ? Math.min((totalPaid / totalAmount) * 100, 100) : 0;
@@ -78,7 +79,7 @@ export function PaymentSummary({
 export function PaymentStatusBadge({
   status,
   amount,
-  currency = 'EUR',
+  currency = DEFAULT_CURRENCY,
 }: {
   status: InvoicePaymentStatus;
   amount?: number;

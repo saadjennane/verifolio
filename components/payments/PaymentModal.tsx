@@ -11,6 +11,7 @@ import {
   PAYMENT_TYPE_LABELS,
 } from '@/lib/payments/types';
 import { formatCurrency } from '@/lib/utils/currency';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface PaymentModalProps {
   isOpen: boolean;
@@ -44,7 +45,7 @@ export function PaymentModal({
   clientId,
   missionId,
   remainingAmount,
-  currency = 'EUR',
+  currency = DEFAULT_CURRENCY,
   defaultType = 'payment',
   editData,
 }: PaymentModalProps) {

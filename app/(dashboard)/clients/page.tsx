@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { getUserId } from '@/lib/supabase/auth-helper';
 import { Button, Badge } from '@/components/ui';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
   EUR: '€',
@@ -27,7 +28,7 @@ export default async function ClientsPage() {
     .eq('user_id', userId)
     .single();
 
-  const currency = company?.default_currency || 'EUR';
+  const currency = company?.default_currency || DEFAULT_CURRENCY;
   const currencySymbol = CURRENCY_SYMBOLS[currency] || currency;
 
   // Récupérer les soldes clients

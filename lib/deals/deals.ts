@@ -9,6 +9,7 @@ import type {
   ListDealsFilter,
   DealStatus,
 } from './types';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 /**
  * Crée un nouveau deal
@@ -44,7 +45,7 @@ export async function createDeal(
       title: payload.title,
       description: payload.description || null,
       estimated_amount: payload.estimated_amount || null,
-      currency: payload.currency || 'EUR',
+      currency: payload.currency || DEFAULT_CURRENCY,
       received_at: payload.received_at || new Date().toISOString(),
       status: 'new',
     })

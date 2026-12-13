@@ -5,13 +5,14 @@ import { Button } from '@/components/ui/Button';
 import { PaymentsList, PaymentModal } from '@/components/payments';
 import type { Payment, PaymentWithRelations, ClientPaymentBalance, PaymentCreate } from '@/lib/payments/types';
 import { formatCurrency } from '@/lib/utils/currency';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface ClientPaymentsSectionProps {
   clientId: string;
   currency?: string;
 }
 
-export function ClientPaymentsSection({ clientId, currency = 'EUR' }: ClientPaymentsSectionProps) {
+export function ClientPaymentsSection({ clientId, currency = DEFAULT_CURRENCY }: ClientPaymentsSectionProps) {
   const [balance, setBalance] = useState<ClientPaymentBalance | null>(null);
   const [advances, setAdvances] = useState<PaymentWithRelations[]>([]);
   const [loading, setLoading] = useState(true);

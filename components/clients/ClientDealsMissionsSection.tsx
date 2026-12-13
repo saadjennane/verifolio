@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { Badge } from '@/components/ui/Badge';
 import { getCurrencySymbol } from '@/lib/utils/currency';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface ClientDealsMissionsSectionProps {
   clientId: string;
@@ -64,7 +65,7 @@ const statusVariants: Record<string, 'gray' | 'blue' | 'green' | 'yellow' | 'red
   cancelled: 'red',
 };
 
-export function ClientDealsMissionsSection({ clientId, currency = 'EUR' }: ClientDealsMissionsSectionProps) {
+export function ClientDealsMissionsSection({ clientId, currency = DEFAULT_CURRENCY }: ClientDealsMissionsSectionProps) {
   const [activeTab, setActiveTab] = useState<TabId>('deals');
   const [deals, setDeals] = useState<DealItem[]>([]);
   const [missions, setMissions] = useState<MissionItem[]>([]);
