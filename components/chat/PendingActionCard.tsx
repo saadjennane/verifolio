@@ -5,7 +5,7 @@ import { Mail, Paperclip, Check, X, Loader2, AlertTriangle } from 'lucide-react'
 import type { PendingAction } from '@/lib/chat/context';
 import { getStepLabelFromTool } from '@/lib/chat/working';
 
-const EMAIL_TOOLS = new Set(['send_email', 'send_custom_email']);
+const EMAIL_TOOLS = new Set(['send_email', 'send_custom_email', 'reply_email']);
 
 interface Props {
   action: PendingAction;
@@ -46,7 +46,7 @@ export function PendingActionCard({ action, onConfirm, onCancel }: Props) {
     <div className="w-full max-w-[92%] rounded-2xl border border-primary/30 bg-card p-3.5 shadow-sm">
       <div className="mb-2.5 flex items-center gap-2 text-sm font-medium">
         {isEmail ? <Mail className="h-4 w-4 text-primary" /> : <AlertTriangle className="h-4 w-4 text-amber-500" />}
-        <span>{isEmail ? 'Brouillon d’e-mail' : `Confirmer : ${getStepLabelFromTool(action.tool, action.args)}`}</span>
+        <span>{action.tool === 'reply_email' ? 'Brouillon de réponse' : isEmail ? 'Brouillon d’e-mail' : `Confirmer : ${getStepLabelFromTool(action.tool, action.args)}`}</span>
       </div>
 
       {isEmail ? (

@@ -11,6 +11,9 @@ import { ChatRequestSchema, ContextIdSchema, ToolCallSchema, ToolResultSchema } 
 import { getAgentTools, runAgent } from '@/lib/llm/claude/agent';
 import { pickChatModel } from '@/lib/llm/claude/models';
 
+// The agent loop can run several model calls and tools (PDF, Gmail)
+export const maxDuration = 120;
+
 const MODEL_TIMEOUT_MS = 60000;
 const TOOL_TIMEOUT_MS = 30000;
 const TOTAL_TIMEOUT_MS = 90000;

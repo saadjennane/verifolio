@@ -413,6 +413,80 @@ export const toolDefinitions = [
   {
     type: 'function' as const,
     function: {
+      name: 'list_inbox',
+      description:
+        "Lister les e-mails reçus dans la boîte Gmail de l'utilisateur, déjà triés (résumé, catégorie, urgence, action suggérée, client reconnu). Synchronise la boîte si besoin. Utiliser pour « mes mails », « qui m'a écrit », « à quoi dois-je répondre ».",
+      parameters: {
+        type: 'object',
+        properties: {
+          filter: {
+            type: 'string',
+            enum: ['to_reply', 'clients', 'new', 'all'],
+            description: "to_reply (défaut) : en attente de réponse ; clients : e-mails de clients connus ; new : non traités hors notifications ; all : tout",
+          },
+          limit: { type: 'number', description: 'Nombre maximum (défaut 15)' },
+          refresh: { type: 'boolean', description: 'Forcer une synchronisation Gmail immédiate' },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: 'function' as const,
+    function: {
+      name: 'get_email',
+      description: "Lire le texte complet d'un e-mail reçu (avant de rédiger une réponse).",
+      parameters: {
+        type: 'object',
+        properties: {
+          email_id: { type: 'string', description: "ID de l'e-mail (email_id donné par list_inbox)" },
+        },
+        required: ['email_id'],
+      },
+    },
+  },
+  {
+    type: 'function' as const,
+    function: {
+      name: 'reply_email',
+      description:
+        "Répondre à un e-mail reçu, dans la même conversation Gmail, depuis l'adresse de l'utilisateur. Lis d'abord l'e-mail avec get_email, rédige la réponse complète puis appelle directement l'outil : l'utilisateur relit, peut modifier et valide l'envoi dans l'interface. L'e-mail est ensuite marqué comme traité.",
+      parameters: {
+        type: 'object',
+        properties: {
+          email_id: { type: 'string', description: "ID de l'e-mail auquel répondre" },
+          to: { type: 'string', description: "Destinataire : l'adresse de l'expéditeur de l'e-mail" },
+          subject: { type: 'string', description: 'Objet (par défaut « Re: » + objet reçu)' },
+          body: {
+            type: 'string',
+            description: 'Texte de la réponse en texte simple (salutation, message, signature), en français, vouvoiement',
+          },
+          attach_entity_type: { type: 'string', enum: ['quote', 'invoice'], description: 'Document à joindre (optionnel)' },
+          attach_entity_id: { type: 'string', description: 'ID du document à joindre (optionnel)' },
+        },
+        required: ['email_id', 'to', 'body'],
+      },
+    },
+  },
+  {
+    type: 'function' as const,
+    function: {
+      name: 'mark_email_handled',
+      description: "Marquer un ou plusieurs e-mails reçus comme traités (ou ignorés) pour qu'ils ne soient plus proposés.",
+      parameters: {
+        type: 'object',
+        properties: {
+          email_id: { type: 'string', description: "ID de l'e-mail" },
+          email_ids: { type: 'array', items: { type: 'string' }, description: 'Plusieurs IDs' },
+          status: { type: 'string', enum: ['handled', 'ignored'], description: 'handled (défaut) ou ignored' },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: 'function' as const,
+    function: {
       name: 'send_custom_email',
       description:
         "Envoyer un e-mail libre (relance, réponse, suivi, proposition) depuis l'adresse Gmail de l'utilisateur, avec un devis ou une facture en PDF joint si besoin. Rédige le brouillon complet puis appelle directement l'outil : l'utilisateur le relit, peut le modifier, et valide l'envoi dans l'interface.",
@@ -2197,6 +2271,10 @@ export type ToolName =
   | 'mark_invoice_paid'
   | 'send_email'
   | 'send_custom_email'
+  | 'list_inbox'
+  | 'get_email'
+  | 'reply_email'
+  | 'mark_email_handled'
   | 'get_financial_summary'
   | 'get_debts_to_suppliers'
   | 'get_company_settings'

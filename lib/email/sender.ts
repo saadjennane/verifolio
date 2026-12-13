@@ -20,6 +20,8 @@ interface SendEmailOptions {
    * from their own address; otherwise it goes through Resend.
    */
   account?: { supabase: SupabaseClient; userId: string };
+  /** Reply in an existing Gmail conversation */
+  thread?: { threadId: string; inReplyTo?: string | null; references?: string | null };
 }
 
 interface SendEmailResult {
@@ -61,8 +63,10 @@ async function sendWithGmail(accessToken: string, options: SendEmailOptions): Pr
     subject: options.subject,
     html: options.html,
     attachments: options.attachments,
+    inReplyTo: options.thread?.inReplyTo,
+    references: options.thread?.references,
   });
-  const result = await sendGmailMessage(accessToken, mime);
+  const result = await sendGmailMessage(accessToken, mime, options.thread?.threadId);
   return { ...result, via: 'gmail', from: address };
 }
 

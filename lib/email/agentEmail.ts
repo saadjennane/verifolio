@@ -133,6 +133,7 @@ export async function sendCustomEmail(params: {
   subject: string;
   body: string;
   attach?: { docType: 'quote' | 'invoice'; documentId: string };
+  thread?: { threadId: string; inReplyTo?: string | null; references?: string | null };
 }): Promise<SendResult> {
   const { supabase, userId, to, subject, body } = params;
   const name = await senderName(supabase, userId);
@@ -163,6 +164,7 @@ export async function sendCustomEmail(params: {
     html: textToEmailHtml(body),
     fromName: name,
     attachments,
+    thread: params.thread,
   });
 
   if (!result.success) {

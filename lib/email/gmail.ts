@@ -16,6 +16,9 @@ export interface MimeMessage {
   html: string;
   replyTo?: string;
   attachments?: MimeAttachment[];
+  /** Message-ID of the e-mail answered (threading) */
+  inReplyTo?: string | null;
+  references?: string | null;
 }
 
 /** RFC 2047 encoded word, only when the text is not plain ASCII */
@@ -49,6 +52,10 @@ export function buildMimeMessage(msg: MimeMessage): string {
     ...(msg.cc?.length ? [`Cc: ${msg.cc.map(cleanHeader).join(', ')}`] : []),
     ...(msg.replyTo ? [`Reply-To: ${cleanHeader(msg.replyTo)}`] : []),
     `Subject: ${encodeHeader(cleanHeader(msg.subject))}`,
+    ...(msg.inReplyTo ? [`In-Reply-To: ${cleanHeader(msg.inReplyTo)}`] : []),
+    ...(msg.inReplyTo || msg.references
+      ? [`References: ${cleanHeader([msg.references, msg.inReplyTo].filter(Boolean).join(' '))}`]
+      : []),
     'MIME-Version: 1.0',
   ];
 
@@ -98,12 +105,16 @@ export async function getGmailAddress(accessToken: string): Promise<string | nul
 
 export async function sendGmailMessage(
   accessToken: string,
-  mime: string
+  mime: string,
+  threadId?: string
 ): Promise<{ success: boolean; messageId?: string; error?: string }> {
   const res = await fetch(`${GMAIL_API}/messages/send`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ raw: Buffer.from(mime, 'utf8').toString('base64url') }),
+    body: JSON.stringify({
+      raw: Buffer.from(mime, 'utf8').toString('base64url'),
+      ...(threadId ? { threadId } : {}),
+    }),
   });
   if (!res.ok) {
     const text = await res.text();

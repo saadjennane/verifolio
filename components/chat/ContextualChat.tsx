@@ -1086,7 +1086,7 @@ export function ContextualChat() {
 
 /** History text for a proposed action (what the model sees on the next turn) */
 function describePendingAction(tool: string, args: Record<string, unknown>): string {
-  if (tool === 'send_email' || tool === 'send_custom_email') {
+  if (tool === 'send_email' || tool === 'send_custom_email' || tool === 'reply_email') {
     const to = String(args.to_email ?? args.to ?? '');
     return `Brouillon d'e-mail à ${to} — objet : « ${String(args.subject ?? '')} ».\n\n${String(args.body ?? '')}`;
   }

@@ -70,6 +70,8 @@ export function getModeConfig(mode: ChatMode): ChatModeConfig {
 
 // Actions de lecture seules (autorisées en mode PLAN)
 export const READ_ONLY_TOOLS = [
+  'list_inbox',
+  'get_email',
   'list_clients',
   'get_client',
   'list_contacts',
@@ -99,6 +101,7 @@ export const READ_ONLY_TOOLS = [
 
 // Actions sûres (autorisées en mode AUTO sans confirmation)
 export const SAFE_WRITE_TOOLS = [
+  'mark_email_handled',
   'create_client',
   'update_client',
   'create_contact',
@@ -131,6 +134,7 @@ export const SAFE_WRITE_TOOLS = [
 export const CRITICAL_TOOLS = [
   'send_email',
   'send_custom_email',
+  'reply_email',
   'send_proposal',
   'send_quote',
   'send_invoice',

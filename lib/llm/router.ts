@@ -1,5 +1,6 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { invalidRecipients, parseRecipients, sendCustomEmail, sendDocumentEmail } from '@/lib/email/agentEmail';
+import { listInbox, getEmail, replyEmail, markEmailHandled } from '@/lib/gmail/tools';
 import type { ToolName } from './tools';
 import { generateDocNumber, DEFAULT_PATTERNS } from '@/lib/numbering/generateDocNumber';
 import { getCurrencySymbol } from '@/lib/utils/currency';
@@ -140,6 +141,14 @@ async function executeToolCallInternal(
       return await sendEmailTool(supabase, userId, args);
     case 'send_custom_email':
       return await sendCustomEmailTool(supabase, userId, args);
+    case 'list_inbox':
+      return userId ? await listInbox(supabase, userId, args) : { success: false, message: 'Utilisateur non authentifié' };
+    case 'get_email':
+      return userId ? await getEmail(supabase, userId, args) : { success: false, message: 'Utilisateur non authentifié' };
+    case 'reply_email':
+      return userId ? await replyEmail(supabase, userId, args) : { success: false, message: 'Utilisateur non authentifié' };
+    case 'mark_email_handled':
+      return userId ? await markEmailHandled(supabase, userId, args) : { success: false, message: 'Utilisateur non authentifié' };
     case 'get_financial_summary':
       return await getFinancialSummary(supabase, userId, args);
     case 'get_debts_to_suppliers':

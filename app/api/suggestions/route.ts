@@ -1,4 +1,6 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
+import { getAnthropicClient } from '@/lib/llm/claude/client';
+import { syncInbox } from '@/lib/gmail/sync';
 import { createClient } from '@/lib/supabase/server';
 import { getUserId } from '@/lib/supabase/auth-helper';
 import { type ContextType } from '@/lib/chat/context';
@@ -79,6 +81,16 @@ export async function GET(request: Request) {
         source: 'screen' as const,
       }));
 
+    // Boîte mail : e-mails en attente de réponse (dashboard), synchro Gmail après la réponse
+    if (contextType === 'dashboard') {
+      const inboxSuggestion = await getInboxSuggestion(supabase, dismissedIds);
+      if (inboxSuggestion) suggestions.unshift(inboxSuggestion);
+      if (suggestions.length > 3) suggestions.length = 3;
+      after(async () => {
+        await syncInbox({ supabase, userId, anthropic: getAnthropicClient() });
+      });
+    }
+
     console.log('[Suggestions API] Returning', suggestions.length, 'suggestions:', suggestions.map(s => s.id));
     return NextResponse.json({ suggestions });
 
@@ -130,4 +142,27 @@ async function getEntityData(
   } catch {
     return null;
   }
+}
+
+async function getInboxSuggestion(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  dismissedIds: string[]
+): Promise<SuggestionResponse | null> {
+  const { data, error } = await supabase
+    .from('inbox_messages')
+    .select('id, priority')
+    .eq('status', 'new')
+    .eq('needs_reply', true)
+    .limit(50);
+  if (error || !data || data.length === 0) return null;
+  // The id changes with the count, so a dismissed suggestion comes back when new e-mails arrive
+  const id = `inbox-to-reply-${data.length}`;
+  if (dismissedIds.includes(id)) return null;
+  const urgent = data.filter((m) => m.priority === 'high').length;
+  return {
+    id,
+    label: `${data.length} e-mail${data.length > 1 ? 's' : ''} en attente de réponse${urgent ? ` (${urgent} urgent${urgent > 1 ? 's' : ''})` : ''}`,
+    prompt: 'Montre-moi les e-mails qui attendent une réponse, du plus urgent au moins urgent, et propose-moi les réponses.',
+    source: 'business',
+  };
 }

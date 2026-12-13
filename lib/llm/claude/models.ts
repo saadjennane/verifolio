@@ -21,6 +21,7 @@ const DRAFT_PATTERNS: RegExp[] = [
   /\brelance\b.*\b(mail|message|texte)\b/i,
   /\bargumentaire\b/i,
   /\blettre\b/i,
+  /\br[ée]pond/i, // réponds, répondre (réponse à un e-mail)
 ];
 
 export function pickChatModel(message: string): { model: string; role: ChatModelRole } {
