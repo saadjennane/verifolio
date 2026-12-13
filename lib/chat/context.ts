@@ -39,11 +39,21 @@ export interface ContextState {
   isDirty: boolean; // True if entity was modified since last context load
 }
 
+/** Action proposed by the agent that waits for the user's validation */
+export interface PendingAction {
+  tool: string;
+  args: Record<string, unknown>;
+  mode: 'plan' | 'auto' | 'demander';
+  status: 'pending' | 'running' | 'done' | 'cancelled' | 'error';
+  error?: string;
+}
+
 export interface ContextMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   timestamp: Date;
+  pendingAction?: PendingAction;
 }
 
 // ============================================================================

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { generatePDF } from '@/lib/pdf/generator';
 import { sendEmail, generateEmailHTML } from '@/lib/email/sender';
+import { pdfFilename } from '@/lib/email/agentEmail';
 import type { QuoteWithClientAndItems, InvoiceWithClientAndItems } from '@/lib/supabase/types';
 
 interface SendDocumentBody {
@@ -177,7 +178,7 @@ export async function POST(request: Request) {
     // Envoyer l'email
     const attachments = pdfBuffer ? [
       {
-        filename: `${document?.numero || 'document'}.pdf`,
+        filename: pdfFilename(document?.numero),
         content: pdfBuffer,
         contentType: 'application/pdf',
       },
@@ -185,6 +186,7 @@ export async function POST(request: Request) {
 
     // Envoyer à tous les destinataires
     const result = await sendEmail({
+      account: { supabase, userId: user.id },
       to: recipientEmails.join(', '),
       subject,
       html: emailHtml,
@@ -217,14 +219,14 @@ export async function POST(request: Request) {
     if (docType === 'quote' && document) {
       await supabase
         .from('quotes')
-        .update({ status: 'sent' })
+        .update({ status: 'envoye' })
         .eq('id', documentId)
         .eq('user_id', user.id)
         .eq('status', 'brouillon');
     } else if (docType === 'invoice' && document) {
       await supabase
         .from('invoices')
-        .update({ status: 'sent' })
+        .update({ status: 'envoyee' })
         .eq('id', documentId)
         .eq('user_id', user.id)
         .eq('status', 'brouillon');

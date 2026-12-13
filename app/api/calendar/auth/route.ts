@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { isCalendarConnected, disconnectCalendar, storeCalendarTokens } from '@/lib/calendar/google-calendar';
+import { getGoogleConnection, hasScope, GMAIL_SEND_SCOPE } from '@/lib/google/oauth';
+import { getGmailAddress } from '@/lib/email/gmail';
 
 // GET /api/calendar/auth - Get connection status
 export async function GET() {
@@ -14,7 +16,16 @@ export async function GET() {
 
     const connected = await isCalendarConnected();
 
-    return NextResponse.json({ connected });
+    // Gmail is part of the same Google connection when its scope was granted
+    let gmail = false;
+    let gmailAddress: string | null = null;
+    if (connected) {
+      const connection = await getGoogleConnection(supabase, user.id);
+      gmail = !!connection && hasScope(connection.scope, GMAIL_SEND_SCOPE);
+      if (gmail && connection) gmailAddress = await getGmailAddress(connection.accessToken);
+    }
+
+    return NextResponse.json({ connected, gmail, gmailAddress });
   } catch (error) {
     console.error('Error in GET /api/calendar/auth:', error);
     return NextResponse.json(

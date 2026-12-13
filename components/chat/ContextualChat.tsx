@@ -13,8 +13,9 @@ import {
 } from '@/lib/hooks/useProactiveSuggestions';
 import { ChatModeButton } from '@/components/chat/ChatModeButton';
 import { WorkingBlock } from '@/components/chat/WorkingBlock';
+import { PendingActionCard } from '@/components/chat/PendingActionCard';
 import { ProactiveSuggestionsList } from '@/components/chat/ProactiveSuggestion';
-import { contextIdToString } from '@/lib/chat/context';
+import { contextIdToString, type PendingAction } from '@/lib/chat/context';
 import { initialWorkingState, type WorkingState } from '@/lib/chat/working';
 
 // Interface pour les entités créées retournées par l'API
@@ -222,6 +223,7 @@ export function ContextualChat() {
   const {
     addMessage,
     updateLastMessage,
+    updateMessage,
     clearMessages,
     setWorking,
   } = useContextStore();
@@ -413,6 +415,47 @@ export function ContextualChat() {
   };
 
   // Envoyer une réponse rapide (pour les boutons de confirmation)
+  const handleConfirmAction = async (
+    messageId: string,
+    action: PendingAction,
+    args: Record<string, unknown>
+  ) => {
+    updateMessage(messageId, { pendingAction: { ...action, args, status: 'running', error: undefined } });
+    try {
+      const res = await fetch('/api/chat/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tool: action.tool, args, mode: action.mode }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || data.error || "L'action a échoué");
+      }
+      updateMessage(messageId, {
+        content: data.message,
+        pendingAction: { ...action, args, status: 'done' },
+      });
+      if (/invoice/.test(action.tool) || action.args.entity_type === 'invoice') triggerRefresh('invoices');
+      if (/quote/.test(action.tool) || action.args.entity_type === 'quote') triggerRefresh('quotes');
+    } catch (error) {
+      updateMessage(messageId, {
+        pendingAction: {
+          ...action,
+          args,
+          status: 'error',
+          error: error instanceof Error ? error.message : "L'action a échoué",
+        },
+      });
+    }
+  };
+
+  const handleCancelAction = (messageId: string, action: PendingAction) => {
+    updateMessage(messageId, {
+      content: `${describePendingAction(action.tool, action.args)} (annulé, rien n'a été envoyé)`,
+      pendingAction: { ...action, status: 'cancelled' },
+    });
+  };
+
   const handleQuickReply = useCallback((reply: string) => {
     setInput(reply);
     // Soumettre après un court délai pour que l'état soit mis à jour
@@ -625,6 +668,21 @@ export function ContextualChat() {
         // Réponse JSON classique (fallback)
         const data = await response.json();
 
+        // The agent proposes an action that needs the user's validation
+        if (response.status === 403 && data.requiresConfirmation && data.tool) {
+          const args = (data.args || {}) as Record<string, unknown>;
+          addMessage({
+            role: 'assistant',
+            content: describePendingAction(data.tool, args),
+            pendingAction: { tool: data.tool, args, mode, status: 'pending' },
+          });
+          return;
+        }
+        if (response.status === 403 && data.forbidden) {
+          addMessage({ role: 'assistant', content: data.message });
+          return;
+        }
+
         if (!response.ok) {
           throw new Error(data.error || "Erreur de communication avec l'assistant");
         }
@@ -806,6 +864,22 @@ export function ContextualChat() {
         {isHydrated && messages.map((message) => {
           const isError = message.role === 'assistant' && isErrorMessage(message.content);
           const isUser = message.role === 'user';
+
+          if (message.pendingAction) {
+            const action = message.pendingAction;
+            return (
+              <div key={message.id} className="flex flex-col items-start gap-1.5">
+                <PendingActionCard
+                  action={action}
+                  onConfirm={(args) => handleConfirmAction(message.id, action, args)}
+                  onCancel={() => handleCancelAction(message.id, action)}
+                />
+                {action.status === 'done' && (
+                  <p className="px-1 text-xs text-muted-foreground">{message.content}</p>
+                )}
+              </div>
+            );
+          }
 
           return (
             <div
@@ -1008,4 +1082,13 @@ export function ContextualChat() {
       </div>
     </div>
   );
+}
+
+/** History text for a proposed action (what the model sees on the next turn) */
+function describePendingAction(tool: string, args: Record<string, unknown>): string {
+  if (tool === 'send_email' || tool === 'send_custom_email') {
+    const to = String(args.to_email ?? args.to ?? '');
+    return `Brouillon d'e-mail à ${to} — objet : « ${String(args.subject ?? '')} ».\n\n${String(args.body ?? '')}`;
+  }
+  return `Action proposée : ${tool}, en attente de confirmation.`;
 }

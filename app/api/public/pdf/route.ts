@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getPublicLinkByToken } from '@/lib/tracking/public-links';
 import { logTrackingEvent } from '@/lib/tracking/events';
 import { generatePDF } from '@/lib/pdf/generator';
+import { pdfFilename } from '@/lib/email/agentEmail';
 import { headers } from 'next/headers';
 
 export async function GET(request: NextRequest) {
@@ -68,7 +69,7 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: 'Devis non trouvé' }, { status: 404 });
       }
 
-      filename = `${quote.numero}.pdf`;
+      filename = pdfFilename(quote.numero);
 
 
       pdfBuffer = await generatePDF({
@@ -88,7 +89,7 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: 'Facture non trouvée' }, { status: 404 });
       }
 
-      filename = `${invoice.numero}.pdf`;
+      filename = pdfFilename(invoice.numero);
 
 
       pdfBuffer = await generatePDF({

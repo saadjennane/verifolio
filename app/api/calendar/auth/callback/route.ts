@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { storeCalendarTokens } from '@/lib/calendar/google-calendar';
+import { googleRedirectUri, verifyOAuthState } from '@/lib/google/oauth';
 
 // GET /api/calendar/auth/callback - OAuth callback from Google
 export async function GET(request: NextRequest) {
@@ -27,25 +28,17 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Verify state (optional but recommended)
-    if (state && user) {
-      try {
-        const stateData = JSON.parse(Buffer.from(state, 'base64').toString());
-        if (stateData.userId !== user.id) {
-          console.error('State userId mismatch');
-          return NextResponse.redirect(
-            new URL('/settings?calendar_error=invalid_state', request.url)
-          );
-        }
-      } catch {
-        console.error('Failed to parse state');
-      }
+    // The signed state must match the signed-in user (CSRF protection)
+    if (!user || !verifyOAuthState(state, user.id)) {
+      return NextResponse.redirect(
+        new URL('/settings?calendar_error=invalid_state', request.url)
+      );
     }
 
     // Exchange code for tokens
     const clientId = process.env.GOOGLE_CLIENT_ID;
     const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-    const redirectUri = process.env.GOOGLE_CALENDAR_REDIRECT_URI || `${process.env.NEXT_PUBLIC_APP_URL}/api/calendar/auth/callback`;
+    const redirectUri = googleRedirectUri();
 
     if (!clientId || !clientSecret) {
       return NextResponse.redirect(

@@ -1,3 +1,7 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { getGoogleConnection, hasScope, GMAIL_SEND_SCOPE } from '@/lib/google/oauth';
+import { buildMimeMessage, formatAddress, getGmailAddress, sendGmailMessage } from '@/lib/email/gmail';
+
 interface SendEmailOptions {
   to: string;
   subject: string;
@@ -11,12 +15,21 @@ interface SendEmailOptions {
     content: Buffer;
     contentType: string;
   }[];
+  /**
+   * Sending account. When the user has connected Gmail, the e-mail leaves
+   * from their own address; otherwise it goes through Resend.
+   */
+  account?: { supabase: SupabaseClient; userId: string };
 }
 
 interface SendEmailResult {
   success: boolean;
   messageId?: string;
   error?: string;
+  /** Which channel sent the e-mail */
+  via?: 'gmail' | 'resend' | 'mock';
+  /** Sender address when sent from Gmail */
+  from?: string;
 }
 
 /**
@@ -27,6 +40,33 @@ interface SendEmailResult {
  * Reply-To: freelancer's email (if replyTo provided)
  */
 export async function sendEmail(options: SendEmailOptions): Promise<SendEmailResult> {
+  if (options.account) {
+    const connection = await getGoogleConnection(options.account.supabase, options.account.userId);
+    if (connection && hasScope(connection.scope, GMAIL_SEND_SCOPE)) {
+      return sendWithGmail(connection.accessToken, options);
+    }
+  }
+  return sendWithResend(options);
+}
+
+async function sendWithGmail(accessToken: string, options: SendEmailOptions): Promise<SendEmailResult> {
+  const address = await getGmailAddress(accessToken);
+  if (!address) {
+    return { success: false, via: 'gmail', error: 'Compte Gmail inaccessible : reconnectez Google dans Réglages > Intégrations.' };
+  }
+  const split = (v: string) => v.split(',').map((e) => e.trim()).filter(Boolean);
+  const mime = buildMimeMessage({
+    from: formatAddress(options.fromName, address),
+    to: split(options.to),
+    subject: options.subject,
+    html: options.html,
+    attachments: options.attachments,
+  });
+  const result = await sendGmailMessage(accessToken, mime);
+  return { ...result, via: 'gmail', from: address };
+}
+
+async function sendWithResend(options: SendEmailOptions): Promise<SendEmailResult> {
   const apiKey = process.env.RESEND_API_KEY;
 
   // Build the "from" address
@@ -51,6 +91,7 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendEmailRes
     return {
       success: true,
       messageId: `mock-${Date.now()}`,
+      via: 'mock',
     };
   }
 
@@ -97,6 +138,7 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendEmailRes
     return {
       success: true,
       messageId: data.id,
+      via: 'resend',
     };
   } catch (error) {
     console.error('Erreur envoi email:', error);
@@ -155,4 +197,26 @@ export function generateEmailHTML(type: 'quote' | 'invoice', numero: string, com
 </body>
 </html>
   `.trim();
+}
+
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/**
+ * Plain e-mail body (as written by the user or the agent) to simple HTML:
+ * paragraphs and line breaks only, like a message typed in Gmail.
+ */
+export function textToEmailHtml(body: string): string {
+  const paragraphs = body
+    .trim()
+    .split(/\n{2,}/)
+    .map((p) => `<p style="margin:0 0 14px 0">${escapeHtml(p).replace(/\n/g, '<br>')}</p>`)
+    .join('\n');
+  return `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"></head><body style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#222">${paragraphs}</body></html>`;
 }

@@ -57,9 +57,10 @@ export async function storeCalendarTokens(tokens: {
     .upsert({
       user_id: user.id,
       access_token: tokens.access_token,
-      refresh_token: tokens.refresh_token || null,
-      expires_at: tokens.expires_at || null,
-      scope: tokens.scope || null,
+      // Google only returns refresh_token/scope on consent: never erase stored ones
+      ...(tokens.refresh_token ? { refresh_token: tokens.refresh_token } : {}),
+      ...(tokens.expires_at ? { expires_at: tokens.expires_at } : {}),
+      ...(tokens.scope ? { scope: tokens.scope } : {}),
     }, { onConflict: 'user_id' });
 
   return !error;

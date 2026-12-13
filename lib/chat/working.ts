@@ -100,6 +100,7 @@ const TOOL_LABELS: Record<string, string> = {
 
   // Actions
   send_email: 'Envoyer l\'email',
+  send_custom_email: 'Envoyer l\'email',
   send_proposal: 'Envoyer la proposition',
   send_quote: 'Envoyer le devis',
   send_invoice: 'Envoyer la facture',

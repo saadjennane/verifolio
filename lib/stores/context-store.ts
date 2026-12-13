@@ -29,8 +29,9 @@ interface ContextStore {
   setCurrentContext: (contextId: ContextId) => void;
 
   // Messages
-  addMessage: (message: Omit<ContextMessage, 'id' | 'timestamp'>) => void;
+  addMessage: (message: Omit<ContextMessage, 'id' | 'timestamp'>) => string | null;
   updateLastMessage: (content: string) => void;
+  updateMessage: (id: string, patch: Partial<Omit<ContextMessage, 'id'>>) => void;
   clearMessages: () => void;
 
   // Mode
@@ -123,15 +124,15 @@ export const useContextStore = create<ContextStore>()(
       // ======================================================================
       addMessage: (message) => {
         const { currentContextId, contexts } = get();
-        if (!currentContextId) return;
+        if (!currentContextId) return null;
 
         const key = contextIdToString(currentContextId);
         const currentState = contexts[key];
-        if (!currentState) return;
+        if (!currentState) return null;
 
         const newMessage: ContextMessage = {
           ...message,
-          id: Date.now().toString(),
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
           timestamp: new Date(),
         };
 
@@ -142,6 +143,24 @@ export const useContextStore = create<ContextStore>()(
               ...currentState,
               messages: [...currentState.messages, newMessage],
               lastInteraction: new Date(),
+            },
+          },
+        });
+        return newMessage.id;
+      },
+
+      updateMessage: (id, patch) => {
+        const { currentContextId, contexts } = get();
+        if (!currentContextId) return;
+        const key = contextIdToString(currentContextId);
+        const currentState = contexts[key];
+        if (!currentState) return;
+        set({
+          contexts: {
+            ...contexts,
+            [key]: {
+              ...currentState,
+              messages: currentState.messages.map((m) => (m.id === id ? { ...m, ...patch } : m)),
             },
           },
         });

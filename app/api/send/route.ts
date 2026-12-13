@@ -6,6 +6,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { sendEmail } from '@/lib/email/sender';
+import { pdfFilename } from '@/lib/email/agentEmail';
 import { generateSendEmailHTML, getDefaultSubject } from '@/lib/email/templates';
 import { getOrCreatePublicLink, buildPublicUrl } from '@/lib/tracking/public-links';
 import { logTrackingEvent } from '@/lib/tracking/events';
@@ -227,7 +228,7 @@ export async function POST(request: Request) {
     if (attach_pdf && config.supports_pdf && (resource_type === 'quote' || resource_type === 'invoice')) {
       try {
         let pdfBuffer: Buffer | null = null;
-        let filename = `${resource.numero || resource_type}.pdf`;
+        let filename = pdfFilename(resource.numero || resource_type);
         let contentType = 'application/pdf';
 
         // Pour les factures : priorite au document cachete si present
@@ -292,6 +293,7 @@ export async function POST(request: Request) {
     // From: "{user_display_name} via Verifolio" <documents@verifolio.pro>
     // Reply-To: replyToEmail (configured or company email)
     const emailResult = await sendEmail({
+      account: { supabase, userId: user.id },
       to: to_emails.join(', '),
       subject,
       html: htmlContent,

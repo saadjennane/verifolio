@@ -130,6 +130,7 @@ export const SAFE_WRITE_TOOLS = [
 // Actions critiques (toujours demander confirmation)
 export const CRITICAL_TOOLS = [
   'send_email',
+  'send_custom_email',
   'send_proposal',
   'send_quote',
   'send_invoice',

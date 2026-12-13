@@ -8,6 +8,7 @@ import { Button } from '@/components/ui';
 export function IntegrationsSettings() {
   const searchParams = useSearchParams();
   const [calendarConnected, setCalendarConnected] = useState<boolean | null>(null);
+  const [gmail, setGmail] = useState<{ enabled: boolean; address: string | null }>({ enabled: false, address: null });
   const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
@@ -22,7 +23,7 @@ export function IntegrationsSettings() {
     const calendarError = searchParams.get('calendar_error');
 
     if (calendarConnectedParam === 'true') {
-      setMessage({ type: 'success', text: 'Google Calendar connecté avec succès !' });
+      setMessage({ type: 'success', text: 'Compte Google connecté avec succès !' });
       // Clean URL
       window.history.replaceState({}, '', '/settings?section=integrations');
     } else if (calendarError) {
@@ -45,6 +46,7 @@ export function IntegrationsSettings() {
       if (res.ok) {
         const data = await res.json();
         setCalendarConnected(data.connected);
+        setGmail({ enabled: !!data.gmail, address: data.gmailAddress ?? null });
       }
     } catch (error) {
       console.error('Error checking calendar status:', error);
@@ -77,7 +79,7 @@ export function IntegrationsSettings() {
   };
 
   const handleDisconnect = async () => {
-    if (!confirm('Êtes-vous sûr de vouloir déconnecter Google Calendar ?')) {
+    if (!confirm('Déconnecter Google ? L’agenda et l’envoi depuis Gmail seront coupés.')) {
       return;
     }
 
@@ -92,7 +94,8 @@ export function IntegrationsSettings() {
       }
 
       setCalendarConnected(false);
-      setMessage({ type: 'success', text: 'Google Calendar déconnecté' });
+      setGmail({ enabled: false, address: null });
+      setMessage({ type: 'success', text: 'Compte Google déconnecté' });
     } catch (error) {
       setMessage({
         type: 'error',
@@ -134,7 +137,7 @@ export function IntegrationsSettings() {
           {/* Content */}
           <div className="flex-1">
             <div className="flex items-center gap-2">
-              <h3 className="text-lg font-semibold text-gray-900">Google Calendar</h3>
+              <h3 className="text-lg font-semibold text-gray-900">Google (Agenda et Gmail)</h3>
               {loading ? (
                 <Loader2 className="w-4 h-4 animate-spin text-gray-400" />
               ) : calendarConnected ? (
@@ -150,9 +153,22 @@ export function IntegrationsSettings() {
             </div>
 
             <p className="text-gray-600 text-sm mt-1">
-              Synchronisez vos événements avec Google Calendar. Créez des événements depuis Verifolio
-              et liez-les à vos missions, deals, clients et contacts.
+              Synchronisez vos événements avec Google Calendar et envoyez vos devis, factures et
+              relances depuis votre propre adresse Gmail.
             </p>
+
+            {calendarConnected && (
+              gmail.enabled ? (
+                <p className="mt-2 text-sm text-green-700">
+                  Les e-mails partent de <strong>{gmail.address ?? 'votre adresse Gmail'}</strong>.
+                </p>
+              ) : (
+                <p className="mt-2 text-sm text-amber-700">
+                  Gmail n’est pas encore autorisé : les e-mails partent via Verifolio.
+                  Cliquez sur « Autoriser Gmail » pour envoyer depuis votre adresse.
+                </p>
+              )
+            )}
 
             {/* Features list */}
             <ul className="mt-3 space-y-1 text-sm text-gray-500">
@@ -168,6 +184,10 @@ export function IntegrationsSettings() {
                 <Check className="w-4 h-4 text-green-500" />
                 Vue calendrier intégrée
               </li>
+              <li className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-green-500" />
+                Envoi des e-mails depuis votre Gmail (après votre validation)
+              </li>
             </ul>
 
             {/* Actions */}
@@ -176,6 +196,11 @@ export function IntegrationsSettings() {
                 <>
                   {calendarConnected ? (
                     <>
+                      {!gmail.enabled && (
+                        <Button onClick={handleConnect} loading={connecting}>
+                          Autoriser Gmail
+                        </Button>
+                      )}
                       <Button
                         variant="secondary"
                         onClick={handleDisconnect}
@@ -214,7 +239,7 @@ export function IntegrationsSettings() {
                           d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
                         />
                       </svg>
-                      Connecter Google Calendar
+                      Connecter Google
                     </Button>
                   )}
                 </>

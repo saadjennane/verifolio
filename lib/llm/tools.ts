@@ -379,7 +379,8 @@ export const toolDefinitions = [
     type: 'function' as const,
     function: {
       name: 'send_email',
-      description: 'Envoyer un devis ou une facture par email. IMPORTANT: Toujours demander confirmation à l\'utilisateur avant d\'appeler cette fonction.',
+      description:
+        "Envoyer un devis ou une facture par e-mail, PDF joint, depuis l'adresse Gmail de l'utilisateur. Rédige toi-même l'objet et le corps, puis appelle directement l'outil : l'interface montre le brouillon à l'utilisateur, qui peut le modifier, et n'envoie qu'après sa validation. Ne demande pas de confirmation dans le texte avant l'appel.",
       parameters: {
         type: 'object',
         properties: {
@@ -394,13 +395,57 @@ export const toolDefinitions = [
           },
           to_email: {
             type: 'string',
-            description: 'Adresse email du destinataire',
+            description: 'Destinataire(s), séparés par des virgules',
+          },
+          subject: {
+            type: 'string',
+            description: "Objet de l'e-mail",
+          },
+          body: {
+            type: 'string',
+            description: "Corps de l'e-mail en texte simple (salutation, message, signature), en français, vouvoiement",
           },
         },
-        required: ['entity_type', 'entity_id', 'to_email'],
+        required: ['entity_type', 'entity_id', 'to_email', 'subject', 'body'],
       },
     },
   },
+  {
+    type: 'function' as const,
+    function: {
+      name: 'send_custom_email',
+      description:
+        "Envoyer un e-mail libre (relance, réponse, suivi, proposition) depuis l'adresse Gmail de l'utilisateur, avec un devis ou une facture en PDF joint si besoin. Rédige le brouillon complet puis appelle directement l'outil : l'utilisateur le relit, peut le modifier, et valide l'envoi dans l'interface.",
+      parameters: {
+        type: 'object',
+        properties: {
+          to: {
+            type: 'string',
+            description: 'Destinataire(s), séparés par des virgules',
+          },
+          subject: {
+            type: 'string',
+            description: "Objet de l'e-mail",
+          },
+          body: {
+            type: 'string',
+            description: "Corps de l'e-mail en texte simple (salutation, message, signature), en français, vouvoiement",
+          },
+          attach_entity_type: {
+            type: 'string',
+            enum: ['quote', 'invoice'],
+            description: 'Type du document à joindre (optionnel)',
+          },
+          attach_entity_id: {
+            type: 'string',
+            description: 'ID du document à joindre (optionnel)',
+          },
+        },
+        required: ['to', 'subject', 'body'],
+      },
+    },
+  },
+
   {
     type: 'function' as const,
     function: {
@@ -2151,6 +2196,7 @@ export type ToolName =
   | 'convert_quote_to_invoice'
   | 'mark_invoice_paid'
   | 'send_email'
+  | 'send_custom_email'
   | 'get_financial_summary'
   | 'get_debts_to_suppliers'
   | 'get_company_settings'

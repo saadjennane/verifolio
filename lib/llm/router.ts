@@ -1,4 +1,5 @@
 import { SupabaseClient } from '@supabase/supabase-js';
+import { invalidRecipients, parseRecipients, sendCustomEmail, sendDocumentEmail } from '@/lib/email/agentEmail';
 import type { ToolName } from './tools';
 import { generateDocNumber, DEFAULT_PATTERNS } from '@/lib/numbering/generateDocNumber';
 import { getCurrencySymbol } from '@/lib/utils/currency';
@@ -136,7 +137,9 @@ async function executeToolCallInternal(
     case 'mark_invoice_paid':
       return await markInvoicePaid(supabase, userId, args);
     case 'send_email':
-      return await prepareSendEmail(supabase, userId, args);
+      return await sendEmailTool(supabase, userId, args);
+    case 'send_custom_email':
+      return await sendCustomEmailTool(supabase, userId, args);
     case 'get_financial_summary':
       return await getFinancialSummary(supabase, userId, args);
     case 'get_debts_to_suppliers':
@@ -1630,45 +1633,52 @@ async function markInvoicePaid(
   };
 }
 
-async function prepareSendEmail(
+async function sendEmailTool(
   supabase: Supabase,
   userId: string | null,
   args: Record<string, unknown>
 ): Promise<ToolResult> {
-  const entityType = args.entity_type as 'quote' | 'invoice';
-  const entityId = args.entity_id as string;
-  const toEmail = args.to_email as string;
-
-  if (!entityType || !entityId || !toEmail) {
-    return { success: false, message: 'Paramètres manquants' };
+  if (!userId) return { success: false, message: 'Utilisateur non authentifié' };
+  const entityType = args.entity_type;
+  const entityId = args.entity_id;
+  const to = parseRecipients(args.to_email);
+  if ((entityType !== 'quote' && entityType !== 'invoice') || typeof entityId !== 'string' || to.length === 0) {
+    return { success: false, message: 'Paramètres manquants (entity_type, entity_id, to_email)' };
   }
+  const invalid = invalidRecipients(to);
+  if (invalid.length) return { success: false, message: `Adresse invalide : ${invalid.join(', ')}` };
+  return sendDocumentEmail({
+    supabase,
+    userId,
+    docType: entityType,
+    documentId: entityId,
+    to,
+    subject: typeof args.subject === 'string' ? args.subject : undefined,
+    body: typeof args.body === 'string' ? args.body : undefined,
+  });
+}
 
-  // Vérifier que le document existe
-  const table = entityType === 'invoice' ? 'invoices' : 'quotes';
-  let docQuery = supabase.from(table).select('numero').eq('id', entityId);
-
-  if (userId) {
-    docQuery = docQuery.eq('user_id', userId);
+async function sendCustomEmailTool(
+  supabase: Supabase,
+  userId: string | null,
+  args: Record<string, unknown>
+): Promise<ToolResult> {
+  if (!userId) return { success: false, message: 'Utilisateur non authentifié' };
+  const to = parseRecipients(args.to);
+  const subject = typeof args.subject === 'string' ? args.subject.trim() : '';
+  const body = typeof args.body === 'string' ? args.body.trim() : '';
+  if (to.length === 0 || !subject || !body) {
+    return { success: false, message: 'Paramètres manquants (to, subject, body)' };
   }
-
-  const { data: document, error } = await docQuery.single();
-
-  if (error || !document) {
-    return { success: false, message: 'Document non trouvé' };
-  }
-
-  // Note: L'envoi réel se fait via l'API /api/email/send
-  // Ici on retourne les infos pour que le LLM confirme avec l'utilisateur
-  return {
-    success: true,
-    data: {
-      type: entityType,
-      id: entityId,
-      numero: document.numero,
-      to: toEmail,
-    },
-    message: `Prêt à envoyer ${entityType === 'invoice' ? 'la facture' : 'le devis'} ${document.numero} à ${toEmail}. Confirmez-vous l'envoi ?`,
-  };
+  const invalid = invalidRecipients(to);
+  if (invalid.length) return { success: false, message: `Adresse invalide : ${invalid.join(', ')}` };
+  const attachType = args.attach_entity_type;
+  const attachId = args.attach_entity_id;
+  const attach =
+    (attachType === 'quote' || attachType === 'invoice') && typeof attachId === 'string'
+      ? { docType: attachType as 'quote' | 'invoice', documentId: attachId }
+      : undefined;
+  return sendCustomEmail({ supabase, userId, to, subject, body, attach });
 }
 
 async function getFinancialSummary(

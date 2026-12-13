@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { pdfFilename } from '@/lib/email/agentEmail';
 import { createClient } from '@/lib/supabase/server';
 import { generatePDF } from '@/lib/pdf/generator';
 
@@ -46,7 +47,7 @@ export async function GET(
     return new NextResponse(new Uint8Array(pdfBuffer), {
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `inline; filename="${invoice.numero}.pdf"`,
+        'Content-Disposition': `inline; filename="${pdfFilename(invoice.numero)}"`,
       },
     });
   } catch (error) {

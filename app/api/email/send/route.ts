@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { pdfFilename } from '@/lib/email/agentEmail';
 import { createClient } from '@/lib/supabase/server';
 import { generatePDF } from '@/lib/pdf/generator';
 import { sendEmail, generateEmailHTML } from '@/lib/email/sender';
@@ -77,6 +78,7 @@ export async function POST(request: Request) {
 
     // Envoyer l'email
     const result = await sendEmail({
+      account: { supabase, userId: user.id },
       to,
       subject,
       html: emailHtml,
@@ -84,7 +86,7 @@ export async function POST(request: Request) {
       replyTo: replyToEmail,
       attachments: [
         {
-          filename: `${document.numero}.pdf`,
+          filename: pdfFilename(document.numero),
           content: pdfBuffer,
           contentType: 'application/pdf',
         },
