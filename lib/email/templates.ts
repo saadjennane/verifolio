@@ -3,10 +3,10 @@
  * 5 templates pour: Brief, Proposal, Quote, Invoice, Review Request
  *
  * Rules:
- * - FROM: documents@verifolio.pro with display name "{freelancer} via Verifolio"
+ * - FROM: the user's own Gmail address (see lib/email/sender.ts)
  * - Reply-To: freelancer's email
  * - Subject format: "[Verifolio] Type – {{client_name}}"
- * - Signature: freelancer name + "Envoyé via Verifolio" + https://verifolio.pro
+ * - Signature: freelancer name
  */
 
 import type { ResourceType, EmailTemplateVariables } from '@/lib/send/types';
@@ -154,10 +154,6 @@ export function generateSendEmailHTML(
         <p style="margin: 0; font-size: 15px; color: #374151;">
           ${escapeHtml(vars.user_display_name)}
         </p>
-        <p style="margin: 8px 0 0 0; font-size: 13px; color: #9ca3af;">
-          Envoyé via Verifolio<br>
-          <a href="https://verifolio.pro" style="color: #9ca3af; text-decoration: none;">https://verifolio.pro</a>
-        </p>
       </div>
     </div>
   </div>
@@ -271,10 +267,6 @@ export function generateReviewPublishedEmail(vars: ReviewPublishedEmailVariables
       <div style="margin-top: 32px; padding-top: 24px; border-top: 1px solid #e5e7eb;">
         <p style="margin: 0; font-size: 15px; color: #374151;">
           ${escapeHtml(vars.freelance_name)}
-        </p>
-        <p style="margin: 8px 0 0 0; font-size: 13px; color: #9ca3af;">
-          Envoyé via Verifolio<br>
-          <a href="https://verifolio.pro" style="color: #9ca3af; text-decoration: none;">https://verifolio.pro</a>
         </p>
       </div>
     </div>

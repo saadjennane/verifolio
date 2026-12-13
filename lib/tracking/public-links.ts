@@ -6,6 +6,7 @@
 import { createClient } from '@/lib/supabase/server';
 import type { ResourceType, PublicLink } from '@/lib/send/types';
 import { DOCUMENT_SEND_CONFIGS } from '@/lib/send/types';
+import { appUrl } from '@/lib/config/appUrl';
 
 // ============================================================================
 // TOKEN GENERATION
@@ -208,7 +209,7 @@ export async function getLinksForResource(
  */
 export function buildPublicUrl(resourceType: ResourceType, token: string): string {
   const config = DOCUMENT_SEND_CONFIGS[resourceType];
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://verifolio.pro';
+  const baseUrl = appUrl();
   return `${baseUrl}${config.viewer_path}/${token}`;
 }
 

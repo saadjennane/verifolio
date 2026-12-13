@@ -2,7 +2,6 @@
 
 import { useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { Button, Input } from '@/components/ui';
 import { GoogleButton } from '@/components/ui/GoogleButton';
@@ -78,7 +77,11 @@ function LoginForm() {
 
         {(error || oauthError) && (
           <p className="text-sm text-red-600">
-            {oauthError ? 'Erreur de connexion avec Google' : error}
+            {oauthError === 'not_allowed'
+              ? 'Ce compte n’est pas autorisé à accéder à Verifolio.'
+              : oauthError
+                ? 'Erreur de connexion avec Google'
+                : error}
           </p>
         )}
 
@@ -86,13 +89,6 @@ function LoginForm() {
           Se connecter
         </Button>
       </form>
-
-      <p className="mt-6 text-center text-sm text-gray-600">
-        Pas encore de compte ?{' '}
-        <Link href="/signup" className="text-blue-600 hover:underline">
-          Créer un compte
-        </Link>
-      </p>
     </div>
   );
 }

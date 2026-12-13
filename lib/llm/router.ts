@@ -82,6 +82,10 @@ export async function executeToolCall(
   toolName: ToolName,
   args: Record<string, unknown>
 ): Promise<ToolResult> {
+  // Aucune action sans utilisateur authentifié : les données sont toutes rattachées à un user_id.
+  if (!userId) {
+    return { success: false, message: 'Utilisateur non authentifié' };
+  }
   const result = await executeToolCallInternal(supabase, userId, toolName, args);
 
   // Log activity for CRUD operations from assistant
@@ -816,7 +820,7 @@ async function createQuote(
   try {
     numero = await generateDocNumber({
       supabase,
-      userId: userId || '00000000-0000-0000-0000-000000000001',
+      userId: userId as string, // garanti non nul par executeToolCall
       docType: 'quote',
       pattern,
       date: new Date(),
@@ -1087,7 +1091,7 @@ async function createInvoice(
   try {
     numero = await generateDocNumber({
       supabase,
-      userId: userId || '00000000-0000-0000-0000-000000000001',
+      userId: userId as string, // garanti non nul par executeToolCall
       docType: 'invoice',
       pattern,
       date: new Date(),
@@ -1510,7 +1514,7 @@ async function convertQuoteToInvoice(
   try {
     numero = await generateDocNumber({
       supabase,
-      userId: userId || '00000000-0000-0000-0000-000000000001',
+      userId: userId as string, // garanti non nul par executeToolCall
       docType: 'invoice',
       pattern,
       date: new Date(),

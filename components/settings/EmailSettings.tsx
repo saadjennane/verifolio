@@ -140,8 +140,9 @@ export function EmailSettings() {
           <div className="text-sm text-blue-800">
             <p className="font-medium mb-1">Comment fonctionnent les emails ?</p>
             <p>
-              Les emails sont envoyés depuis <strong>documents@verifolio.pro</strong> mais affichent votre nom.
-              Quand vos clients répondent, le message arrive directement dans votre boîte mail.
+              Les emails partent de <strong>votre adresse Gmail</strong> une fois Google connecté
+              (Réglages → Intégrations). Ils apparaissent dans vos messages envoyés et les réponses
+              arrivent directement dans votre boîte.
             </p>
           </div>
         </div>
@@ -194,7 +195,7 @@ export function EmailSettings() {
           <div className="space-y-2">
             <div className="flex">
               <span className="text-gray-500 w-20">De :</span>
-              <span className="text-gray-900">{senderName} via Verifolio &lt;documents@verifolio.pro&gt;</span>
+              <span className="text-gray-900">{senderName} &lt;votre adresse Gmail&gt;</span>
             </div>
             <div className="flex">
               <span className="text-gray-500 w-20">Répondre à :</span>
@@ -252,10 +253,6 @@ export function EmailSettings() {
 
         <div className="bg-gray-50 rounded-lg p-4 border-l-4 border-gray-300">
           <p className="text-sm text-gray-700 font-medium">{senderName}</p>
-          <p className="text-xs text-gray-500 mt-1">
-            Envoyé via Verifolio<br />
-            <span className="text-blue-600">https://verifolio.pro</span>
-          </p>
         </div>
       </div>
 

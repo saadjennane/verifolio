@@ -3,6 +3,7 @@ import type { Review, CreateReviewPayload, ReliabilityLevel } from './types';
 import { isProfessionalEmail } from './email-verification';
 import { sendEmail } from '@/lib/email/sender';
 import { generateReviewPublishedEmail } from '@/lib/email/templates';
+import { appUrl } from '@/lib/config/appUrl';
 
 /**
  * Calcule le score de fiabilité d'une review (0-100)
@@ -258,7 +259,7 @@ export async function publishReview(
         .single();
 
       if (profile?.slug) {
-        const verifolioUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'https://verifolio.pro'}/verifolio/${profile.slug}`;
+        const verifolioUrl = `${appUrl()}/verifolio/${profile.slug}`;
         const freelanceName = profile.display_name || userSettings?.company_name || 'ce professionnel';
 
         // Get company settings for email configuration

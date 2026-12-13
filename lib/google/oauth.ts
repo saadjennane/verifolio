@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { appUrl } from '@/lib/config/appUrl';
 
 /**
  * One Google connection per user covers Calendar and Gmail.
@@ -22,7 +23,7 @@ const STATE_MAX_AGE_MS = 15 * 60 * 1000;
 export function googleRedirectUri(): string {
   return (
     process.env.GOOGLE_CALENDAR_REDIRECT_URI ||
-    `${process.env.NEXT_PUBLIC_APP_URL}/api/calendar/auth/callback`
+    `${appUrl()}/api/calendar/auth/callback`
   );
 }
 

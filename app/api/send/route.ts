@@ -289,8 +289,7 @@ export async function POST(request: Request) {
       .select()
       .single();
 
-    // Envoyer l'email via Resend
-    // From: "{user_display_name} via Verifolio" <documents@verifolio.pro>
+    // Envoi depuis le Gmail connecté de l'utilisateur
     // Reply-To: replyToEmail (configured or company email)
     const emailResult = await sendEmail({
       account: { supabase, userId: user.id },

@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { BriefPublicView } from './BriefPublicView';
+import { appUrl } from '@/lib/config/appUrl';
 
 interface PageProps {
   params: Promise<{ token: string }>;
@@ -7,7 +8,7 @@ interface PageProps {
 
 async function getBriefByToken(token: string) {
   // Fetch brief data from public API endpoint
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://verifolio.pro';
+  const baseUrl = appUrl();
   const res = await fetch(`${baseUrl}/api/public/briefs/${token}`, {
     cache: 'no-store',
   });

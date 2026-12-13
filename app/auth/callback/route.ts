@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { NextResponse, type NextRequest } from 'next/server';
+import { isEmailAllowed } from '@/lib/auth/allowed';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -46,6 +47,12 @@ export async function GET(request: NextRequest) {
 
     if (!error && data.user) {
       console.log('[auth/callback] User authenticated:', data.user.id.substring(0, 8));
+
+      if (!isEmailAllowed(data.user.email)) {
+        console.warn('[auth/callback] Compte non autorisé, déconnexion');
+        await supabase.auth.signOut();
+        return NextResponse.redirect(`${origin}/login?error=not_allowed`);
+      }
 
       // Vérifier si l'utilisateur a déjà une company
       const companyStart = Date.now();

@@ -1,11 +1,11 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { isEmailAllowed } from '@/lib/auth/allowed';
 
 export async function middleware(request: NextRequest) {
   // Routes publiques (accessibles sans authentification)
   const publicRoutes = [
     '/login',
-    '/signup',
     '/auth/callback',
     '/p/',      // Propositions publiques
     '/b/',      // Briefs publics
@@ -13,6 +13,7 @@ export async function middleware(request: NextRequest) {
     '/i/',      // Factures publiques
     '/r/',      // Review requests publics
     '/api/public/', // APIs publiques
+    '/api/cron/',   // Tâches planifiées : protégées par CRON_SECRET dans la route
   ];
   const isPublicRoute = publicRoutes.some(path =>
     request.nextUrl.pathname.startsWith(path)
@@ -61,8 +62,19 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // Rediriger les utilisateurs connectés depuis login/signup vers la page d'accueil
-  if (user && (request.nextUrl.pathname === '/login' || request.nextUrl.pathname === '/signup')) {
+  // Compte hors liste blanche (ALLOWED_EMAILS) : déconnexion puis retour au login
+  if (!isEmailAllowed(user.email)) {
+    await supabase.auth.signOut();
+    const url = request.nextUrl.clone();
+    url.pathname = '/login';
+    url.search = '?error=not_allowed';
+    const redirect = NextResponse.redirect(url);
+    supabaseResponse.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+    return redirect;
+  }
+
+  // Rediriger les utilisateurs connectés depuis login vers la page d'accueil
+  if (request.nextUrl.pathname === '/login') {
     const url = request.nextUrl.clone();
     url.pathname = '/';
     return NextResponse.redirect(url);
