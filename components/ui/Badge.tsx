@@ -5,7 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const badgeVariants = cva(
-  "inline-flex items-center justify-center rounded-full border px-2 py-0.5 text-xs font-medium w-fit whitespace-nowrap shrink-0 [&>svg]:size-3 gap-1 [&>svg]:pointer-events-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive transition-[color,box-shadow] overflow-hidden",
+  "inline-flex items-center justify-center rounded-md border px-2 py-0.5 text-xs font-medium w-fit whitespace-nowrap shrink-0 [&>svg]:size-3 gap-1 [&>svg]:pointer-events-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive transition-[color,box-shadow] overflow-hidden",
   {
     variants: {
       variant: {
@@ -17,13 +17,15 @@ const badgeVariants = cva(
           "border-transparent bg-destructive text-white [a&]:hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60",
         outline:
           "text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
-        // Anciens variants de couleur (compatibilité)
-        gray: "border-transparent bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300",
-        blue: "border-transparent bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
-        green: "border-transparent bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300",
-        yellow: "border-transparent bg-yellow-100 text-yellow-700 dark:bg-yellow-900 dark:text-yellow-300",
-        red: "border-transparent bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300",
-        success: "border-transparent bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300",
+        // Statuts en pastilles pleines (lisibles d'un coup d'oeil)
+        gray: "border-transparent bg-gray-200 text-gray-700 dark:bg-slate-700 dark:text-gray-200",
+        blue: "border-transparent bg-blue-600 font-semibold text-white",
+        green: "border-transparent bg-green-500 font-semibold text-[#1f2024]",
+        yellow: "border-transparent bg-orange-400 font-semibold text-[#1f2024]",
+        orange: "border-transparent bg-orange-400 font-semibold text-[#1f2024]",
+        red: "border-transparent bg-red-500 font-semibold text-white",
+        purple: "border-transparent bg-purple-500 font-semibold text-white",
+        success: "border-transparent bg-green-500 font-semibold text-[#1f2024]",
       },
     },
     defaultVariants: {

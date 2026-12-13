@@ -16,7 +16,7 @@ export function DashboardLayoutClient() {
 
   if (isMobile) {
     return (
-      <div className="flex flex-col h-[100dvh] bg-gray-50 dark:bg-gray-900">
+      <div className="flex flex-col h-[100dvh] bg-sidebar">
         <MobileHeader />
         <main className="flex-1 overflow-hidden">
           <TabsContainer />
@@ -31,9 +31,11 @@ export function DashboardLayoutClient() {
 
   // Desktop layout
   return (
-    <div className="flex h-screen bg-gray-50 dark:bg-gray-900">
+    <div className="flex h-screen bg-sidebar">
       <Sidebar />
-      <TabsContainer />
+      <div className="flex min-w-0 flex-1 py-2 pr-2">
+        <TabsContainer className="overflow-hidden rounded-xl border border-border shadow-sm" />
+      </div>
       <ActivityHistoryPanel />
       <ContextualChat />
       <CommandPalette />

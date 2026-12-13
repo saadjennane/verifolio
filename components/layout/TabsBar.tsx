@@ -20,7 +20,7 @@ export function TabsBar() {
   };
 
   return (
-    <div className="flex items-center justify-between bg-muted border-b border-border">
+    <div className="flex items-center justify-between bg-background border-b border-border">
       {/* Tabs */}
       <div className="flex-1 flex items-center overflow-x-auto scrollbar-hide">
         {tabs.length === 0 ? (

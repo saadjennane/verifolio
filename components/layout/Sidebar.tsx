@@ -221,12 +221,12 @@ export function Sidebar() {
     <aside
       className={`
         ${sidebarCollapsed ? 'w-14' : 'w-64'}
-        bg-slate-50 dark:bg-slate-900 border-r border-border flex flex-col
+        bg-sidebar text-sidebar-foreground flex flex-col
         transition-all duration-200 ease-in-out
       `}
     >
       {/* Logo */}
-      <div className={`h-16 flex items-center border-b border-border ${sidebarCollapsed ? 'px-3 justify-center' : 'px-6'}`}>
+      <div className={`h-16 flex items-center ${sidebarCollapsed ? 'px-3 justify-center' : 'px-6'}`}>
         <button
           onClick={(e) => handleNavClick(e, navItems[0])}
           className="text-xl font-bold text-foreground hover:text-primary transition-colors"
@@ -252,8 +252,8 @@ export function Sidebar() {
                 transition-colors duration-150 text-left
                 ${sidebarCollapsed ? 'justify-center px-2 py-2' : 'gap-3 px-3 py-2'}
                 ${isActive
-                  ? 'bg-primary/10 text-primary'
-                  : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+                  ? 'bg-sidebar-accent text-sidebar-accent-foreground font-semibold'
+                  : 'text-muted-foreground hover:bg-black/5 hover:text-foreground dark:hover:bg-white/5'
                 }
               `}
             >

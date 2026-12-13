@@ -3,10 +3,133 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* ============================================================================
+   Palette « work-OS » : neutres bleutés, bleu vif, couleurs de statut saturées.
+   Redéfinit les palettes Tailwind utilisées partout (gray, slate, blue, green,
+   red, amber, orange, yellow, purple) : tout le back-office suit sans toucher
+   aux composants.
+   ============================================================================ */
+@theme {
+  /* Neutres (texte principal #323338, secondaire #676879) */
+  --color-gray-50: #f6f7fb;
+  --color-gray-100: #eef0f5;
+  --color-gray-200: #e6e9ef;
+  --color-gray-300: #d0d4e4;
+  --color-gray-400: #a3a6b8;
+  --color-gray-500: #7e8196;
+  --color-gray-600: #676879;
+  --color-gray-700: #4b4d5e;
+  --color-gray-800: #3a3c46;
+  --color-gray-900: #323338;
+  --color-gray-950: #1f2024;
+
+  /* Neutres marine (coque de l'app, mode sombre) */
+  --color-slate-50: #eef0f7;
+  --color-slate-100: #e4e7f1;
+  --color-slate-200: #d5d9e8;
+  --color-slate-300: #bfc3d6;
+  --color-slate-400: #9699a6;
+  --color-slate-500: #6e7186;
+  --color-slate-600: #565a72;
+  --color-slate-700: #3f4361;
+  --color-slate-800: #30324e;
+  --color-slate-900: #232642;
+  --color-slate-950: #181b34;
+
+  /* Bleu principal */
+  --color-blue-50: #edf4ff;
+  --color-blue-100: #d6e7fe;
+  --color-blue-200: #b0d2fd;
+  --color-blue-300: #7fb5fa;
+  --color-blue-400: #4c95f3;
+  --color-blue-500: #1a82ef;
+  --color-blue-600: #0073ea;
+  --color-blue-700: #0060c2;
+  --color-blue-800: #004e9e;
+  --color-blue-900: #003d7a;
+  --color-blue-950: #002750;
+
+  /* Vert « terminé » */
+  --color-green-50: #e6faf1;
+  --color-green-100: #c7f3de;
+  --color-green-200: #93e7c0;
+  --color-green-300: #5ad9a0;
+  --color-green-400: #25cf87;
+  --color-green-500: #00c875;
+  --color-green-600: #00a862;
+  --color-green-700: #00854e;
+  --color-green-800: #00673d;
+  --color-green-900: #004d2e;
+  --color-green-950: #00301c;
+
+  /* Rouge « bloqué » */
+  --color-red-50: #fdedef;
+  --color-red-100: #fad4d9;
+  --color-red-200: #f4a9b4;
+  --color-red-300: #ee7d8e;
+  --color-red-400: #e85d72;
+  --color-red-500: #e2445c;
+  --color-red-600: #cc2f48;
+  --color-red-700: #a8243a;
+  --color-red-800: #831c2d;
+  --color-red-900: #611521;
+  --color-red-950: #3d0d15;
+
+  /* Orange « en cours » */
+  --color-orange-50: #fff6e8;
+  --color-orange-100: #fee9c7;
+  --color-orange-200: #fed394;
+  --color-orange-300: #fdbf63;
+  --color-orange-400: #fdab3d;
+  --color-orange-500: #f59a1f;
+  --color-orange-600: #d97f0a;
+  --color-orange-700: #b06506;
+  --color-orange-800: #874d06;
+  --color-orange-900: #613706;
+  --color-orange-950: #3d2203;
+  --color-amber-50: #fff6e8;
+  --color-amber-100: #fee9c7;
+  --color-amber-200: #fed394;
+  --color-amber-300: #fdbf63;
+  --color-amber-400: #fdab3d;
+  --color-amber-500: #f59a1f;
+  --color-amber-600: #d97f0a;
+  --color-amber-700: #b06506;
+  --color-amber-800: #874d06;
+  --color-amber-900: #613706;
+  --color-amber-950: #3d2203;
+
+  /* Jaune */
+  --color-yellow-50: #fffbe6;
+  --color-yellow-100: #fff4bf;
+  --color-yellow-200: #ffe980;
+  --color-yellow-300: #ffdd40;
+  --color-yellow-400: #ffd21a;
+  --color-yellow-500: #ffcb00;
+  --color-yellow-600: #d6a800;
+  --color-yellow-700: #8f6f00;
+  --color-yellow-800: #6b5300;
+  --color-yellow-900: #4d3c00;
+  --color-yellow-950: #2e2400;
+
+  /* Violet */
+  --color-purple-50: #f6eefc;
+  --color-purple-100: #ebdaf8;
+  --color-purple-200: #d7b6f0;
+  --color-purple-300: #c291e8;
+  --color-purple-400: #b077e2;
+  --color-purple-500: #a25ddc;
+  --color-purple-600: #8a45c6;
+  --color-purple-700: #6f36a1;
+  --color-purple-800: #55297b;
+  --color-purple-900: #3d1d59;
+  --color-purple-950: #261238;
+}
+
 @theme inline {
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
-  --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --color-sidebar-ring: hsl(var(--sidebar-ring));
   --color-sidebar-border: hsl(var(--sidebar-border));
@@ -58,72 +181,72 @@ select {
 :root {
   --radius: 0.5rem;
   --background: 0 0% 100%;
-  --foreground: 222.2 84% 4.9%;
+  --foreground: 230 6% 21%;
   --card: 0 0% 100%;
-  --card-foreground: 222.2 84% 4.9%;
+  --card-foreground: 230 6% 21%;
   --popover: 0 0% 100%;
-  --popover-foreground: 222.2 84% 4.9%;
-  --primary: 221.2 83.2% 53.3%;
-  --primary-foreground: 210 40% 98%;
-  --secondary: 210 40% 96%;
-  --secondary-foreground: 222.2 47.4% 11.2%;
-  --muted: 210 40% 96%;
-  --muted-foreground: 215.4 16.3% 46.9%;
-  --accent: 210 40% 96%;
-  --accent-foreground: 222.2 47.4% 11.2%;
-  --destructive: 0 84.2% 60.2%;
-  --destructive-foreground: 210 40% 98%;
-  --border: 214.3 31.8% 91.4%;
-  --input: 214.3 31.8% 91.4%;
-  --ring: 221.2 83.2% 53.3%;
-  --chart-1: 12 76% 61%;
-  --chart-2: 173 58% 39%;
-  --chart-3: 197 37% 24%;
-  --chart-4: 43 74% 66%;
-  --chart-5: 27 87% 67%;
-  --sidebar: 0 0% 98%;
-  --sidebar-foreground: 222.2 84% 4.9%;
-  --sidebar-primary: 221.2 83.2% 53.3%;
-  --sidebar-primary-foreground: 210 40% 98%;
-  --sidebar-accent: 210 40% 96%;
-  --sidebar-accent-foreground: 222.2 47.4% 11.2%;
-  --sidebar-border: 214.3 31.8% 91.4%;
-  --sidebar-ring: 221.2 83.2% 53.3%;
+  --popover-foreground: 230 6% 21%;
+  --primary: 211 100% 46%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 227 31% 94%;
+  --secondary-foreground: 230 6% 21%;
+  --muted: 228 39% 97%;
+  --muted-foreground: 237 8% 44%;
+  --accent: 227 31% 94%;
+  --accent-foreground: 230 6% 21%;
+  --destructive: 351 73% 58%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 220 22% 92%;
+  --input: 228 27% 85%;
+  --ring: 211 100% 46%;
+  --chart-1: 211 100% 46%;
+  --chart-2: 155 100% 39%;
+  --chart-3: 35 98% 62%;
+  --chart-4: 273 64% 61%;
+  --chart-5: 351 73% 58%;
+  --sidebar: 228 38% 95%;
+  --sidebar-foreground: 230 6% 21%;
+  --sidebar-primary: 211 100% 46%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 214 97% 92%;
+  --sidebar-accent-foreground: 230 6% 21%;
+  --sidebar-border: 220 22% 90%;
+  --sidebar-ring: 211 100% 46%;
 }
 
 .dark {
-  --background: 222.2 84% 4.9%;
-  --foreground: 210 40% 98%;
-  --card: 222.2 84% 4.9%;
-  --card-foreground: 210 40% 98%;
-  --popover: 222.2 84% 4.9%;
-  --popover-foreground: 210 40% 98%;
-  --primary: 217.2 91.2% 59.8%;
-  --primary-foreground: 222.2 47.4% 11.2%;
-  --secondary: 217.2 32.6% 17.5%;
-  --secondary-foreground: 210 40% 98%;
-  --muted: 217.2 32.6% 17.5%;
-  --muted-foreground: 215 20.2% 65.1%;
-  --accent: 217.2 32.6% 17.5%;
-  --accent-foreground: 210 40% 98%;
-  --destructive: 0 62.8% 30.6%;
-  --destructive-foreground: 210 40% 98%;
-  --border: 217.2 32.6% 17.5%;
-  --input: 217.2 32.6% 17.5%;
-  --ring: 224.3 76.3% 48%;
-  --chart-1: 220 70% 50%;
-  --chart-2: 160 60% 45%;
-  --chart-3: 30 80% 55%;
-  --chart-4: 280 65% 60%;
-  --chart-5: 340 75% 55%;
-  --sidebar: 222.2 84% 4.9%;
-  --sidebar-foreground: 210 40% 98%;
-  --sidebar-primary: 217.2 91.2% 59.8%;
-  --sidebar-primary-foreground: 222.2 47.4% 11.2%;
-  --sidebar-accent: 217.2 32.6% 17.5%;
-  --sidebar-accent-foreground: 210 40% 98%;
-  --sidebar-border: 217.2 32.6% 17.5%;
-  --sidebar-ring: 224.3 76.3% 48%;
+  --background: 234 36% 17%;
+  --foreground: 222 14% 85%;
+  --card: 234 36% 17%;
+  --card-foreground: 222 14% 85%;
+  --popover: 236 24% 22%;
+  --popover-foreground: 222 14% 85%;
+  --primary: 211 92% 54%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 236 24% 25%;
+  --secondary-foreground: 222 14% 85%;
+  --muted: 236 24% 22%;
+  --muted-foreground: 229 8% 62%;
+  --accent: 236 24% 25%;
+  --accent-foreground: 222 14% 92%;
+  --destructive: 351 73% 58%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 235 23% 29%;
+  --input: 235 23% 33%;
+  --ring: 211 92% 54%;
+  --chart-1: 211 92% 54%;
+  --chart-2: 155 100% 39%;
+  --chart-3: 35 98% 62%;
+  --chart-4: 273 64% 61%;
+  --chart-5: 351 73% 58%;
+  --sidebar: 233 41% 12%;
+  --sidebar-foreground: 222 14% 85%;
+  --sidebar-primary: 211 92% 54%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 211 60% 26%;
+  --sidebar-accent-foreground: 0 0% 100%;
+  --sidebar-border: 235 23% 22%;
+  --sidebar-ring: 211 92% 54%;
 }
 
 @layer base {

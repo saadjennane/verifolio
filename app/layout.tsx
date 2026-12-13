@@ -1,12 +1,18 @@
 import type { Metadata, Viewport } from "next";
-import { GeistSans } from "geist/font/sans";
+import { Figtree } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { QueryProvider } from "@/lib/providers/query-provider";
 import "./globals.css";
 
+const figtree = Figtree({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-figtree",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "Verifolio - Facturation simplifiée",
-  description: "Créez vos devis et factures en discutant avec votre assistant",
+  title: "Verifolio",
+  description: "Assistant commercial et back-office — Conseil & Mentalisme",
 };
 
 export const viewport: Viewport = {
@@ -22,8 +28,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="fr" suppressHydrationWarning>
-      <body className={`${GeistSans.className} antialiased`}>
+    <html lang="fr" className={figtree.variable} suppressHydrationWarning>
+      <body className="font-sans antialiased">
         <QueryProvider>
           <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
             {children}
