@@ -27,6 +27,8 @@ interface SendEmailOptions {
 interface SendEmailResult {
   success: boolean;
   messageId?: string;
+  /** Gmail thread of the sent message */
+  threadId?: string;
   error?: string;
   /** Which channel sent the e-mail */
   via?: 'gmail' | 'mock';

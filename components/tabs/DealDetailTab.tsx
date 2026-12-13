@@ -12,6 +12,7 @@ import { DealContactsEditor } from '@/components/deals/DealContactsEditor';
 import { DealPOUploader } from '@/components/deals/DealPOUploader';
 import { AdminChecklist, type ChecklistItem } from '@/components/ui/AdminChecklist';
 import { EntityTasksSection } from '@/components/tasks/EntityTasksSection';
+import { EntityEmailsSection } from '@/components/inbox/EntityEmailsSection';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { getCurrencySymbol } from '@/lib/utils/currency';
 import { getTagColorClass, type TagColor } from '@/lib/constants/badges-tags';
@@ -792,6 +793,13 @@ export function DealDetailTab({ dealId }: DealDetailTabProps) {
                 Ajouter
               </Button>
             </div>
+          </div>
+        </Card>
+
+        {/* E-mails */}
+        <Card className="lg:col-span-2">
+          <div className="p-6">
+            <EntityEmailsSection entityType="deal" entityId={dealId} />
           </div>
         </Card>
 

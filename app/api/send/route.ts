@@ -308,6 +308,7 @@ export async function POST(request: Request) {
         .update({
           status: emailResult.success ? 'sent' : 'failed',
           sent_at: emailResult.success ? new Date().toISOString() : null,
+          gmail_thread_id: emailResult.threadId ?? null,
           error_message: emailResult.success ? null : (emailResult.error || 'Erreur inconnue'),
         })
         .eq('id', outboundMessage.id);

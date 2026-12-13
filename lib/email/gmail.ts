@@ -107,7 +107,7 @@ export async function sendGmailMessage(
   accessToken: string,
   mime: string,
   threadId?: string
-): Promise<{ success: boolean; messageId?: string; error?: string }> {
+): Promise<{ success: boolean; messageId?: string; threadId?: string; error?: string }> {
   const res = await fetch(`${GMAIL_API}/messages/send`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
@@ -121,6 +121,6 @@ export async function sendGmailMessage(
     console.error('[Gmail] Send failed:', res.status, text);
     return { success: false, error: `Gmail a refusé l'envoi (${res.status})` };
   }
-  const json = (await res.json()) as { id?: string };
-  return { success: true, messageId: json.id };
+  const json = (await res.json()) as { id?: string; threadId?: string };
+  return { success: true, messageId: json.id, threadId: json.threadId };
 }

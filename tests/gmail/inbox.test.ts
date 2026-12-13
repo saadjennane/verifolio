@@ -130,41 +130,120 @@ describe('syncInbox', () => {
     expect((await syncInbox({ supabase, userId: 'u1', anthropic: null })).status).toBe('not_connected');
   });
 
-  it('fetches only new e-mails, matches clients case-insensitively and stores the triage', async () => {
+  const meta = (id: string, from: string, labels = ['INBOX']) => ({
+    ...gmailMessage(id, from, ''),
+    labelIds: labels,
+  });
+
+  it('first run: reads 7 days, stores unknown senders without body or AI, triages known clients', async () => {
     const { supabase, calls } = fakeSupabase((c) => {
       if (c.table === 'google_calendar_tokens') return { data: tokenRow };
       if (c.table === 'gmail_sync_state' && c.op === 'select') return { data: null };
-      if (c.table === 'inbox_messages' && c.op === 'select') return { data: [{ gmail_id: 'old' }] };
+      if (c.table === 'inbox_messages' && c.op === 'select' && c.columns === 'gmail_id') return { data: [{ gmail_id: 'old' }] };
       if (c.table === 'clients') return { data: [{ id: 'c-um6p', nom: 'UM6P', email: 'Karim@UM6P.ma' }] };
-      if (c.table === 'contacts') return { data: [] };
-      return { data: null };
+      if (c.table === 'deals') return { data: [{ id: 'd1', client_id: 'c-um6p' }] };
+      if (c.table === 'missions') return { data: [{ id: 'x1', client_id: 'c-um6p' }, { id: 'x2', client_id: 'c-um6p' }] };
+      return { data: [] };
     });
     fetchMock.mockImplementation(async (url: string) => {
+      if (url.endsWith('/profile')) return new Response(JSON.stringify({ historyId: '500' }));
       if (url.includes('/messages?')) {
         expect(decodeURIComponent(url)).toContain('newer_than:7d');
-        return new Response(JSON.stringify({ messages: [{ id: 'old' }, { id: 'm1' }] }));
+        return new Response(JSON.stringify({ messages: [{ id: 'old' }, { id: 'm1' }, { id: 'm2' }, { id: 'promo' }] }));
       }
-      return new Response(JSON.stringify(gmailMessage('m1', 'Karim <karim@um6p.ma>', 'Pouvez-vous nous envoyer un devis ?')));
+      if (url.includes('/messages/m1?format=metadata')) return new Response(JSON.stringify(meta('m1', 'Karim <karim@um6p.ma>')));
+      if (url.includes('/messages/m2?format=metadata')) return new Response(JSON.stringify(meta('m2', 'Inconnu <x@y.com>')));
+      if (url.includes('/messages/promo?format=metadata'))
+        return new Response(JSON.stringify(meta('promo', 'Shop <s@shop.com>', ['INBOX', 'CATEGORY_PROMOTIONS'])));
+      if (url.includes('/messages/m1?format=full'))
+        return new Response(JSON.stringify(gmailMessage('m1', 'Karim <karim@um6p.ma>', 'Pouvez-vous nous envoyer un devis ?')));
+      throw new Error(`unexpected ${url}`);
     });
     const parse = vi.fn().mockResolvedValue({
       usage: { input_tokens: 500, output_tokens: 80 },
       parsed_output: {
-        items: [{ gmail_id: 'm1', category: 'quote_request', priority: 'high', needs_reply: true, summary: 'UM6P demande un devis', suggested_action: 'Préparer un devis' }],
+        items: [{ gmail_id: 'm1', category: 'quote_request', priority: 'high', needs_reply: true, summary: 'UM6P demande un devis', suggested_action: 'Préparer un devis', draft_reply: 'Bonjour Karim, …' }],
       },
     });
 
     const res = await syncInbox({ supabase, userId: 'u1', anthropic: { messages: { parse } } as never });
-    expect(res).toMatchObject({ status: 'synced', fetched: 1, triaged: 1 });
-    expect(fetchMock).toHaveBeenCalledTimes(2); // list + one new message
+    expect(res).toMatchObject({ status: 'synced', mode: 'initial', fetched: 2, fromClients: 1, triaged: 1 });
+    // AI only sees the known client's e-mail
+    expect(parse).toHaveBeenCalledTimes(1);
+    expect(parse.mock.calls[0][0].messages[0].content).toContain('gmail_id="m1"');
+    expect(parse.mock.calls[0][0].messages[0].content).not.toContain('m2');
+    // Full body fetched only for the client
+    expect(fetchMock.mock.calls.filter(([u]) => String(u).includes('format=full'))).toHaveLength(1);
 
     const upsert = calls.find((c) => c.table === 'inbox_messages' && c.op === 'upsert')!;
+    expect(upsert.values).toHaveLength(2);
     expect(upsert.values[0]).toMatchObject({
       gmail_id: 'm1',
       client_id: 'c-um6p',
+      deal_id: 'd1', // only open deal
+      mission_id: null, // two open missions: ambiguous
       category: 'quote_request',
       needs_reply: true,
-      rfc_message_id: '<m1@mail.gmail.com>',
+      draft_reply: 'Bonjour Karim, …',
+      body_excerpt: 'Pouvez-vous nous envoyer un devis ?',
     });
-    expect(calls.some((c) => c.table === 'gmail_sync_state' && c.op === 'upsert')).toBe(true);
+    expect(upsert.values[1]).toMatchObject({ gmail_id: 'm2', client_id: null, body_excerpt: null });
+    expect(upsert.values[1].summary).toBeUndefined();
+    const state = calls.find((c) => c.table === 'gmail_sync_state' && c.op === 'upsert')!;
+    expect(state.values).toMatchObject({ history_id: '500', last_error: null });
+  });
+
+  it('next runs: reads only the Gmail history since the stored historyId and links by thread', async () => {
+    const { supabase, calls } = fakeSupabase((c) => {
+      if (c.table === 'google_calendar_tokens') return { data: tokenRow };
+      if (c.table === 'gmail_sync_state' && c.op === 'select')
+        return { data: { last_synced_at: new Date(Date.now() - 3600_000).toISOString(), history_id: '500' } };
+      if (c.table === 'clients') return { data: [{ id: 'c1', nom: 'UM6P', email: 'karim@um6p.ma' }] };
+      if (c.table === 'outbound_messages') return { data: [{ gmail_thread_id: 't-m3', entity_type: 'mission', entity_id: 'x9' }] };
+      return { data: [] };
+    });
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.includes('/history?')) {
+        expect(url).toContain('startHistoryId=500');
+        return new Response(
+          JSON.stringify({
+            historyId: '610',
+            history: [
+              { messagesAdded: [{ message: { id: 'm3', labelIds: ['INBOX'] } }] },
+              { messagesAdded: [{ message: { id: 'mine', labelIds: ['SENT'] } }] },
+            ],
+          })
+        );
+      }
+      if (url.includes('format=metadata')) return new Response(JSON.stringify(meta('m3', 'karim@um6p.ma')));
+      if (url.includes('format=full')) return new Response(JSON.stringify(gmailMessage('m3', 'karim@um6p.ma', 'Merci pour le devis')));
+      throw new Error(`unexpected ${url}`);
+    });
+
+    const res = await syncInbox({ supabase, userId: 'u1', anthropic: null, force: true });
+    expect(res).toMatchObject({ status: 'synced', mode: 'history', fetched: 1 });
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/messages?'))).toBe(false);
+    const upsert = calls.find((c) => c.table === 'inbox_messages' && c.op === 'upsert')!;
+    expect(upsert.values[0]).toMatchObject({ gmail_id: 'm3', mission_id: 'x9', deal_id: null });
+    expect(calls.find((c) => c.table === 'gmail_sync_state' && c.op === 'upsert')!.values.history_id).toBe('610');
+  });
+
+  it('falls back to a dated search when the stored history has expired', async () => {
+    const { supabase } = fakeSupabase((c) => {
+      if (c.table === 'google_calendar_tokens') return { data: tokenRow };
+      if (c.table === 'gmail_sync_state' && c.op === 'select') return { data: { last_synced_at: null, history_id: '1' } };
+      return { data: [] };
+    });
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.includes('/history?')) return new Response('gone', { status: 404 });
+      if (url.endsWith('/profile')) return new Response(JSON.stringify({ historyId: '900' }));
+      if (url.includes('/messages?')) return new Response(JSON.stringify({}));
+      throw new Error(`unexpected ${url}`);
+    });
+    expect(await syncInbox({ supabase, userId: 'u1', anthropic: null, force: true })).toMatchObject({
+      status: 'synced',
+      mode: 'initial',
+      fetched: 0,
+    });
   });
 });

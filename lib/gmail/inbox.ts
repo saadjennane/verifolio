@@ -38,12 +38,18 @@ export interface ParsedEmail {
   hasAttachments: boolean;
 }
 
+export class GmailApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
 async function gmailGet<T>(accessToken: string, path: string): Promise<T> {
   const res = await fetch(`${GMAIL_API}${path}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!res.ok) {
-    throw new Error(`Gmail ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    throw new GmailApiError(res.status, `Gmail ${res.status}: ${(await res.text()).slice(0, 200)}`);
   }
   return res.json() as Promise<T>;
 }
@@ -55,8 +61,77 @@ export async function listMessageIds(accessToken: string, query: string, max = 2
   return (json.messages ?? []).map((m) => m.id);
 }
 
+/** Current mailbox historyId: the starting point of the next incremental sync */
+export async function getMailboxHistoryId(accessToken: string): Promise<string> {
+  const json = await gmailGet<{ historyId: string }>(accessToken, '/profile');
+  return json.historyId;
+}
+
+const MAX_HISTORY_PAGES = 10;
+
+/**
+ * Ids of messages added to the inbox since `startHistoryId`, oldest first.
+ * Returns 'expired' when Gmail no longer keeps that history (404): the caller
+ * then falls back to a dated search.
+ */
+export async function listAddedSince(
+  accessToken: string,
+  startHistoryId: string
+): Promise<{ ids: string[]; historyId: string } | 'expired'> {
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  let pageToken: string | undefined;
+  let historyId = startHistoryId;
+  try {
+    for (let page = 0; page < MAX_HISTORY_PAGES; page++) {
+      const params = new URLSearchParams({
+        startHistoryId,
+        historyTypes: 'messageAdded',
+        labelId: 'INBOX',
+        maxResults: '100',
+      });
+      if (pageToken) params.set('pageToken', pageToken);
+      const json = await gmailGet<{
+        history?: { messagesAdded?: { message: { id: string; labelIds?: string[] } }[] }[];
+        historyId?: string;
+        nextPageToken?: string;
+      }>(accessToken, `/history?${params}`);
+      for (const h of json.history ?? []) {
+        for (const added of h.messagesAdded ?? []) {
+          const m = added.message;
+          if (seen.has(m.id) || m.labelIds?.some((l) => l === 'SENT' || l === 'DRAFT')) continue;
+          seen.add(m.id);
+          ids.push(m.id);
+        }
+      }
+      if (json.historyId) historyId = json.historyId;
+      pageToken = json.nextPageToken;
+      if (!pageToken) break;
+    }
+  } catch (error) {
+    if (error instanceof GmailApiError && error.status === 404) return 'expired';
+    throw error;
+  }
+  return { ids, historyId };
+}
+
 export async function getMessage(accessToken: string, id: string): Promise<GmailApiMessage> {
   return gmailGet<GmailApiMessage>(accessToken, `/messages/${id}?format=full`);
+}
+
+/** Headers, labels and snippet only: enough to identify the sender, no body */
+export async function getMessageMetadata(accessToken: string, id: string): Promise<GmailApiMessage> {
+  const params = new URLSearchParams({ format: 'metadata' });
+  for (const h of ['From', 'Subject', 'Message-ID', 'References', 'Date']) params.append('metadataHeaders', h);
+  return gmailGet<GmailApiMessage>(accessToken, `/messages/${id}?${params}`);
+}
+
+const SKIPPED_LABELS = ['SENT', 'DRAFT', 'SPAM', 'TRASH', 'CATEGORY_PROMOTIONS', 'CATEGORY_SOCIAL', 'CATEGORY_FORUMS'];
+
+/** Received in the inbox, not promotional, not sent by the user */
+export function isInboxCandidate(msg: GmailApiMessage): boolean {
+  const labels = msg.labelIds ?? [];
+  return labels.includes('INBOX') && !labels.some((l) => SKIPPED_LABELS.includes(l));
 }
 
 function decodeBase64Url(data: string): string {

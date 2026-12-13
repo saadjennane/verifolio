@@ -203,6 +203,7 @@ export async function POST(request: Request) {
         .update({
           status: result.success ? 'sent' : 'failed',
           sent_at: result.success ? new Date().toISOString() : null,
+          gmail_thread_id: result.threadId ?? null,
           error_message: result.success ? null : (result.error || 'Erreur inconnue'),
         })
         .eq('id', outboundMessage.id);

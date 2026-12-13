@@ -1,0 +1,6 @@
+{
+  "$comment": "INACTIF. Pour activer la relève Gmail planifiée sur Vercel, fusionner la clé crons dans vercel.json (voir MIGRATION.md). Toutes les 30 min : plan Vercel Pro requis.",
+  "crons": [
+    { "path": "/api/cron/gmail-sync", "schedule": "*/30 * * * *" }
+  ]
+}
