@@ -1,8 +1,13 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { POST } from '@/app/api/chat/route';
+import { createMessageMock, textMessage, toolUseMessage } from './helpers/fakeAnthropic';
+
+vi.mock('@/lib/llm/claude/client', async () => {
+  const h = await import('./helpers/fakeAnthropic');
+  return { getAnthropicClient: () => h.fakeAnthropicClient };
+});
 
 const executeToolCallMock = vi.fn();
-const fetchMock = vi.fn();
 
 vi.mock('@/lib/llm/router', () => ({
   executeToolCall: (...args: unknown[]) => executeToolCallMock(...args),
@@ -17,6 +22,7 @@ vi.mock('@/lib/supabase/auth-helper', () => ({
 }));
 
 vi.mock('@/lib/llm/prompt', () => ({
+  getDynamicContextBlock: vi.fn().mockResolvedValue('ctx'),
   getSystemPromptWithMode: vi.fn().mockReturnValue('system'),
   enrichPromptWithContext: vi.fn().mockResolvedValue('system + ctx'),
 }));
@@ -28,40 +34,12 @@ const makeRequest = (body: Record<string, unknown>) =>
     body: JSON.stringify(body),
   });
 
-const responseWithTool = (toolName: string, args: Record<string, unknown>) =>
-  new Response(
-    JSON.stringify({
-      choices: [
-        {
-          message: {
-            content: null,
-            tool_calls: [
-              {
-                id: 'call-1',
-                type: 'function',
-                function: { name: toolName, arguments: JSON.stringify(args) },
-              },
-            ],
-          },
-        },
-      ],
-    })
-  );
-
-const contentResponse = (msg: string) =>
-  new Response(
-    JSON.stringify({
-      choices: [{ message: { content: msg } }],
-    })
-  );
-
 describe('Tool result safety and read-before-write', () => {
   beforeEach(() => {
     executeToolCallMock.mockReset();
     executeToolCallMock.mockResolvedValue({ success: true, message: 'OK' });
-    fetchMock.mockReset();
-    vi.stubGlobal('fetch', fetchMock);
-    vi.stubEnv('OPENAI_API_KEY', 'test-key');
+    createMessageMock.mockReset();
+    vi.stubEnv('ANTHROPIC_API_KEY', 'test-key');
   });
 
   afterEach(() => {
@@ -69,10 +47,18 @@ describe('Tool result safety and read-before-write', () => {
   });
 
   it('handles invalid ToolResult shape without chat pollution', async () => {
-    fetchMock.mockResolvedValueOnce(responseWithTool('list_clients', {}));
+    createMessageMock
+      .mockResolvedValueOnce(toolUseMessage('list_clients', {}))
+      .mockResolvedValueOnce(textMessage('Je n’ai pas pu lister les clients.'));
     executeToolCallMock.mockResolvedValueOnce({ message: 'bad' }); // missing success
     const res = await POST(makeRequest({ message: 'hi', mode: 'auto', contextId: 'client:abc' }));
-    expect([400, 422, 500]).toContain(res.status);
+    expect(res.status).toBe(200);
+    const payload = await res.json();
+    expect(payload.message).not.toContain('bad');
+    // The invalid result goes back to the model as an error, not as data
+    const secondCall = createMessageMock.mock.calls[1][0];
+    const toolResult = secondCall.messages.at(-1).content[0];
+    expect(toolResult).toMatchObject({ type: 'tool_result', is_error: true });
   });
 
   it.skip('enforces read-before-write / no hallucinated IDs (SPEC)', () => {

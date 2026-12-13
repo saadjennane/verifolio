@@ -2260,3 +2260,30 @@ ${entitySummary}
 
 ${afterMarker}`;
 }
+
+/**
+ * Per-request context, kept OUT of the cached system prompt (prompt caching is a
+ * prefix match): today's date and a summary of the entity open in the UI.
+ */
+export async function getDynamicContextBlock(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  contextId: string | null,
+  now: Date = new Date()
+): Promise<string> {
+  const today = new Intl.DateTimeFormat('fr-FR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Africa/Casablanca',
+  }).format(now);
+
+  const parts = [`CONTEXTE DE LA REQUÊTE\nDate du jour : ${today} (heure du Maroc).`];
+
+  if (contextId && contextId !== 'global' && contextId !== 'dashboard:global') {
+    const entitySummary = await getEntityContextSummary(supabase, contextId);
+    if (entitySummary) parts.push(entitySummary);
+  }
+
+  return parts.join('\n\n');
+}

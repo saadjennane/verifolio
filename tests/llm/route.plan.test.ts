@@ -1,8 +1,13 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { POST } from '@/app/api/chat/route';
+import { createMessageMock, textMessage, toolUseMessage } from './helpers/fakeAnthropic';
+
+vi.mock('@/lib/llm/claude/client', async () => {
+  const h = await import('./helpers/fakeAnthropic');
+  return { getAnthropicClient: () => h.fakeAnthropicClient };
+});
 
 const executeToolCallMock = vi.fn();
-const fetchMock = vi.fn();
 
 vi.mock('@/lib/llm/router', () => ({
   executeToolCall: (...args: unknown[]) => executeToolCallMock(...args),
@@ -17,40 +22,10 @@ vi.mock('@/lib/supabase/auth-helper', () => ({
 }));
 
 vi.mock('@/lib/llm/prompt', () => ({
+  getDynamicContextBlock: vi.fn().mockResolvedValue('ctx'),
   getSystemPromptWithMode: vi.fn().mockReturnValue('system'),
   enrichPromptWithContext: vi.fn().mockResolvedValue('system + ctx'),
 }));
-
-const toolCallResponse = (tool: string, args: Record<string, unknown> = {}) =>
-  new Response(
-    JSON.stringify({
-      choices: [
-        {
-          message: {
-            content: null,
-            tool_calls: [
-              {
-                id: 'call-1',
-                type: 'function',
-                function: { name: tool, arguments: JSON.stringify(args) },
-              },
-            ],
-          },
-        },
-      ],
-    })
-  );
-
-const contentResponse = (msg: string) =>
-  new Response(
-    JSON.stringify({
-      choices: [
-        {
-          message: { content: msg },
-        },
-      ],
-    })
-  );
 
 const makeRequest = (body: Record<string, unknown>) =>
   new Request('http://localhost/api/chat', {
@@ -63,9 +38,8 @@ describe('PLAN mode enforcement (matrix cases 1-5)', () => {
   beforeEach(() => {
     executeToolCallMock.mockReset();
     executeToolCallMock.mockResolvedValue({ success: true, message: 'OK' });
-    fetchMock.mockReset();
-    vi.stubGlobal('fetch', fetchMock);
-    vi.stubEnv('OPENAI_API_KEY', 'test-key');
+    createMessageMock.mockReset();
+    vi.stubEnv('ANTHROPIC_API_KEY', 'test-key');
   });
 
   afterEach(() => {
@@ -73,16 +47,16 @@ describe('PLAN mode enforcement (matrix cases 1-5)', () => {
   });
 
   it('allows READ_ONLY without confirmation (case 1)', async () => {
-    fetchMock
-      .mockResolvedValueOnce(toolCallResponse('list_clients', {}))
-      .mockResolvedValueOnce(contentResponse('Done'));
+    createMessageMock
+      .mockResolvedValueOnce(toolUseMessage('list_clients', {}))
+      .mockResolvedValueOnce(textMessage('Done'));
     const res = await POST(makeRequest({ message: 'hi', mode: 'plan', contextId: 'client:abc' }));
     expect(res.status).toBe(200);
     expect(executeToolCallMock).toHaveBeenCalledTimes(1);
   });
 
   it('blocks SAFE_WRITE without confirmation (case 2)', async () => {
-    fetchMock.mockResolvedValueOnce(toolCallResponse('create_client', { nom: 'Acme', type: 'entreprise' }));
+    createMessageMock.mockResolvedValueOnce(toolUseMessage('create_client', { nom: 'Acme', type: 'entreprise' }));
     const res = await POST(makeRequest({ message: 'create', mode: 'plan', contextId: 'client:abc' }));
     expect([403, 422]).toContain(res.status);
     expect(executeToolCallMock).not.toHaveBeenCalled();
@@ -91,7 +65,7 @@ describe('PLAN mode enforcement (matrix cases 1-5)', () => {
   });
 
   it('blocks CRITICAL without confirmation (case 3)', async () => {
-    fetchMock.mockResolvedValueOnce(toolCallResponse('send_invoice', { id: 'inv-1' }));
+    createMessageMock.mockResolvedValueOnce(toolUseMessage('send_invoice', { id: 'inv-1' }));
     const res = await POST(makeRequest({ message: 'send', mode: 'plan', contextId: 'invoice:abc' }));
     expect([403, 422]).toContain(res.status);
     expect(executeToolCallMock).not.toHaveBeenCalled();
@@ -100,7 +74,7 @@ describe('PLAN mode enforcement (matrix cases 1-5)', () => {
   });
 
   it('blocks SAFE_WRITE even with confirmation (case 4)', async () => {
-    fetchMock.mockResolvedValueOnce(toolCallResponse('create_client', { nom: 'Acme', type: 'entreprise' }));
+    createMessageMock.mockResolvedValueOnce(toolUseMessage('create_client', { nom: 'Acme', type: 'entreprise' }));
     const res = await POST(
       makeRequest({
         message: 'create',
@@ -116,7 +90,7 @@ describe('PLAN mode enforcement (matrix cases 1-5)', () => {
   });
 
   it('blocks CRITICAL even with confirmation (case 5)', async () => {
-    fetchMock.mockResolvedValueOnce(toolCallResponse('send_invoice', { id: 'inv-1' }));
+    createMessageMock.mockResolvedValueOnce(toolUseMessage('send_invoice', { id: 'inv-1' }));
     const res = await POST(
       makeRequest({
         message: 'send',

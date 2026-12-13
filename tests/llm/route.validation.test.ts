@@ -1,8 +1,13 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { POST } from '@/app/api/chat/route';
+import { createMessageMock, textMessage, toolUseMessage } from './helpers/fakeAnthropic';
+
+vi.mock('@/lib/llm/claude/client', async () => {
+  const h = await import('./helpers/fakeAnthropic');
+  return { getAnthropicClient: () => h.fakeAnthropicClient };
+});
 
 const executeToolCallMock = vi.fn();
-const fetchMock = vi.fn();
 
 vi.mock('@/lib/llm/router', () => ({
   executeToolCall: (...args: unknown[]) => executeToolCallMock(...args),
@@ -17,6 +22,7 @@ vi.mock('@/lib/supabase/auth-helper', () => ({
 }));
 
 vi.mock('@/lib/llm/prompt', () => ({
+  getDynamicContextBlock: vi.fn().mockResolvedValue('ctx'),
   getSystemPromptWithMode: vi.fn().mockReturnValue('system'),
   enrichPromptWithContext: vi.fn().mockResolvedValue('system + ctx'),
 }));
@@ -28,33 +34,12 @@ const makeRequest = (body: Record<string, unknown>) =>
     body: JSON.stringify(body),
   });
 
-const responseWithTool = (toolName: string, args: string) =>
-  new Response(
-    JSON.stringify({
-      choices: [
-        {
-          message: {
-            content: null,
-            tool_calls: [
-              {
-                id: 'call-1',
-                type: 'function',
-                function: { name: toolName, arguments: args },
-              },
-            ],
-          },
-        },
-      ],
-    })
-  );
-
 describe('Tool call validation failures', () => {
   beforeEach(() => {
     executeToolCallMock.mockReset();
     executeToolCallMock.mockResolvedValue({ success: true, message: 'OK' });
-    fetchMock.mockReset();
-    vi.stubGlobal('fetch', fetchMock);
-    vi.stubEnv('OPENAI_API_KEY', 'test-key');
+    createMessageMock.mockReset();
+    vi.stubEnv('ANTHROPIC_API_KEY', 'test-key');
   });
 
   afterEach(() => {
@@ -62,14 +47,18 @@ describe('Tool call validation failures', () => {
   });
 
   it('blocks malformed tool_call payload', async () => {
-    fetchMock.mockResolvedValueOnce(responseWithTool('list_clients', '{bad json'));
+    createMessageMock
+      .mockResolvedValueOnce(toolUseMessage('list_clients', '{bad json'))
+      .mockResolvedValueOnce(textMessage('Désolé.'));
     const res = await POST(makeRequest({ message: 'hi', mode: 'auto', contextId: 'client:abc' }));
-    expect([400, 422, 500]).toContain(res.status);
+    expect(res.status).toBe(200);
     expect(executeToolCallMock).not.toHaveBeenCalled();
+    const toolResult = createMessageMock.mock.calls[1][0].messages.at(-1).content[0];
+    expect(toolResult).toMatchObject({ type: 'tool_result', is_error: true });
   });
 
   it('blocks unknown tool name', async () => {
-    fetchMock.mockResolvedValueOnce(responseWithTool('unknown_tool', '{}'));
+    createMessageMock.mockResolvedValueOnce(toolUseMessage('unknown_tool', {}));
     const res = await POST(makeRequest({ message: 'hi', mode: 'auto', contextId: 'client:abc' }));
     // Unknown tools require confirmation (403) as they're not in the allowed list
     expect([400, 403, 422]).toContain(res.status);
@@ -81,7 +70,7 @@ describe('Tool call validation failures', () => {
   it.skip('blocks invalid arguments shape', async () => {
     // Skipped: Schema validation is permissive - nom accepts any value
     // The actual validation happens in the tool implementation
-    fetchMock.mockResolvedValueOnce(responseWithTool('create_client', JSON.stringify({ nom: 123 })));
+    createMessageMock.mockResolvedValueOnce(toolUseMessage('create_client', { nom: 123 }));
     const res = await POST(makeRequest({ message: 'hi', mode: 'auto', contextId: 'client:abc' }));
     expect([400, 422, 500]).toContain(res.status);
     expect(executeToolCallMock).not.toHaveBeenCalled();

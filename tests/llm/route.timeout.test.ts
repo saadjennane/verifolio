@@ -1,8 +1,13 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { POST } from '@/app/api/chat/route';
+import { createMessageMock, textMessage, toolUseMessage } from './helpers/fakeAnthropic';
+
+vi.mock('@/lib/llm/claude/client', async () => {
+  const h = await import('./helpers/fakeAnthropic');
+  return { getAnthropicClient: () => h.fakeAnthropicClient };
+});
 
 const executeToolCallMock = vi.fn();
-const fetchMock = vi.fn();
 
 vi.mock('@/lib/llm/router', () => ({
   executeToolCall: (...args: unknown[]) => executeToolCallMock(...args),
@@ -17,6 +22,7 @@ vi.mock('@/lib/supabase/auth-helper', () => ({
 }));
 
 vi.mock('@/lib/llm/prompt', () => ({
+  getDynamicContextBlock: vi.fn().mockResolvedValue('ctx'),
   getSystemPromptWithMode: vi.fn().mockReturnValue('system'),
   enrichPromptWithContext: vi.fn().mockResolvedValue('system + ctx'),
 }));
@@ -28,33 +34,12 @@ const makeRequest = (body: Record<string, unknown>) =>
     body: JSON.stringify(body),
   });
 
-const responseWithTool = (toolName: string, args: Record<string, unknown>) =>
-  new Response(
-    JSON.stringify({
-      choices: [
-        {
-          message: {
-            content: null,
-            tool_calls: [
-              {
-                id: 'call-1',
-                type: 'function',
-                function: { name: toolName, arguments: JSON.stringify(args) },
-              },
-            ],
-          },
-        },
-      ],
-    })
-  );
-
 describe('Timeouts and retry behaviors', () => {
   beforeEach(() => {
     executeToolCallMock.mockReset();
     executeToolCallMock.mockResolvedValue({ success: true, message: 'OK' });
-    fetchMock.mockReset();
-    vi.stubGlobal('fetch', fetchMock);
-    vi.stubEnv('OPENAI_API_KEY', 'test-key');
+    createMessageMock.mockReset();
+    vi.stubEnv('ANTHROPIC_API_KEY', 'test-key');
   });
 
   afterEach(() => {
@@ -65,7 +50,7 @@ describe('Timeouts and retry behaviors', () => {
   it.skip('handles OpenAI timeout', async () => {
     // Skipped: Fake timers don't work well with AbortController in the route
     vi.useFakeTimers();
-    fetchMock.mockImplementationOnce(
+    createMessageMock.mockImplementationOnce(
       () =>
         new Promise((_resolve, _reject) => {
           /* never resolves */
@@ -79,12 +64,12 @@ describe('Timeouts and retry behaviors', () => {
 
   it.skip('retries OpenAI once on transient failure', async () => {
     // Skipped: Route doesn't have built-in retry logic for transient failures
-    fetchMock
+    createMessageMock
       .mockRejectedValueOnce(new Error('transient'))
-      .mockResolvedValueOnce(responseWithTool('list_clients', {}));
+      .mockResolvedValueOnce(toolUseMessage('list_clients', {}));
     const res = await POST(makeRequest({ message: 'hi', mode: 'auto', contextId: 'client:abc' }));
     expect(res.status).toBe(200);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(createMessageMock).toHaveBeenCalledTimes(2);
   });
 
   it.skip('handles tool timeout', async () => {
@@ -95,7 +80,7 @@ describe('Timeouts and retry behaviors', () => {
           /* never resolves */
         })
     );
-    fetchMock.mockResolvedValueOnce(responseWithTool('list_clients', {}));
+    createMessageMock.mockResolvedValueOnce(toolUseMessage('list_clients', {}));
     const res = await POST(makeRequest({ message: 'hi', mode: 'auto', contextId: 'client:abc' }));
     expect([500, 504, 408]).toContain(res.status);
   });
