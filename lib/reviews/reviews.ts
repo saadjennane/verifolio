@@ -279,6 +279,7 @@ export async function publishReview(
         });
 
         await sendEmail({
+          account: { supabase, userId: user.id },
           to: existingReview.reviewer_email,
           subject: `[Verifolio] Votre témoignage – ${freelanceName}`,
           html: emailHtml,

@@ -133,7 +133,7 @@ describe('Google connection and Gmail sending', () => {
     expect(raw).toContain('From: "AS Media Group" <me@gmail.com>');
   });
 
-  it('falls back to Resend (mock here) when Gmail is not authorised', async () => {
+  it('only logs (mock) outside production when Gmail is not authorised', async () => {
     const { supabase } = tokenStore({
       access_token: 'tok',
       refresh_token: 'r',
@@ -143,5 +143,13 @@ describe('Google connection and Gmail sending', () => {
     const res = await sendEmail({ account: { supabase, userId: 'user-1' }, to: 'a@b.ma', subject: 's', html: 'h' });
     expect(res).toMatchObject({ success: true, via: 'mock' });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses to pretend in production when Gmail is not connected', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const { supabase } = tokenStore(null);
+    const res = await sendEmail({ account: { supabase, userId: 'user-1' }, to: 'a@b.ma', subject: 's', html: 'h' });
+    expect(res.success).toBe(false);
+    expect(res.error).toContain('Gmail n’est pas connecté');
   });
 });

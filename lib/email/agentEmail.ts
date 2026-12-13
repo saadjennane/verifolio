@@ -31,8 +31,8 @@ async function senderName(supabase: SupabaseClient, userId: string): Promise<str
 
 function channelLabel(via: string | undefined, from: string | undefined): string {
   if (via === 'gmail') return ` depuis ${from}`;
-  if (via === 'mock') return ' (simulation : aucun service d’envoi configuré)';
-  return ' via Verifolio (Gmail non connecté)';
+  if (via === 'mock') return ' (simulation : Gmail non connecté, rien n’a été envoyé)';
+  return '';
 }
 
 export interface SendResult {
