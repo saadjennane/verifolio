@@ -19,6 +19,7 @@ import {
 } from '@/lib/tasks/templates';
 import type { TaskEntityType } from '@/lib/tasks/types';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
+import { isServiceType } from '@/lib/constants/service-types';
 
 type Supabase = SupabaseClient;
 
@@ -4121,6 +4122,7 @@ async function createDeal(
   args: Record<string, unknown>
 ): Promise<ToolResult> {
   const { client_id, client_name, title, description, estimated_amount } = args;
+  const service_type = isServiceType(args.service_type) ? args.service_type : null;
 
   if (!title) {
     return { success: false, message: 'Le titre du deal est requis.' };
@@ -4156,6 +4158,7 @@ async function createDeal(
       title: title as string,
       description: (description as string) || null,
       estimated_amount: (estimated_amount as number) || null,
+      service_type,
       status: 'new',
     })
     .select(`
@@ -4362,6 +4365,7 @@ async function createMission(
   args: Record<string, unknown>
 ): Promise<ToolResult> {
   const { deal_id, title, description, estimated_amount } = args;
+  const service_type = isServiceType(args.service_type) ? args.service_type : null;
 
   if (!deal_id || !title) {
     return { success: false, message: 'ID du deal et titre de la mission requis.' };
@@ -4399,6 +4403,7 @@ async function createMission(
       title: title as string,
       description: (description as string) || null,
       estimated_amount: (estimated_amount as number) || null,
+      service_type,
       status: 'in_progress',
       started_at: new Date().toISOString(),
     })

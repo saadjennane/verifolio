@@ -14,6 +14,7 @@ import { previewDocNumber, generateDocNumber, DEFAULT_PATTERNS } from '@/lib/num
 import type { Client, Company, LineItemInput } from '@/lib/supabase/types';
 import type { TemplateConfig } from '@/lib/types/settings';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
+import { isServiceType, type ServiceType } from '@/lib/constants/service-types';
 
 // ============================================================================
 // Types
@@ -31,6 +32,7 @@ export interface DocumentData {
   date_echeance?: string | null; // For invoices
   status: DocumentStatus;
   devise: string;
+  service_type?: ServiceType | null;
   total_ht: number;
   total_tva: number;
   total_ttc: number;
@@ -253,6 +255,7 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
           date_echeance: type === 'invoice' ? docData.date_echeance : undefined,
           status: docData.status,
           devise: docData.devise || companyData?.default_currency || DEFAULT_CURRENCY,
+          service_type: isServiceType(docData.service_type) ? docData.service_type : null,
           total_ht: Number(docData.total_ht),
           total_tva: Number(docData.total_tva),
           total_ttc: Number(docData.total_ttc),
@@ -616,6 +619,8 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
           updateData.date_echeance = document.date_echeance || null;
         }
 
+        if (document.service_type) updateData.service_type = document.service_type;
+
         const { error: updateError } = await supabase
           .from(tableName)
           .update(updateData)
@@ -686,6 +691,8 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
         } else {
           insertData.date_echeance = document.date_echeance || null;
         }
+
+        if (document.service_type) insertData.service_type = document.service_type;
 
         const { data: newDoc, error: insertError } = await supabase
           .from(tableName)
@@ -825,6 +832,8 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
           updateData.date_echeance = document.date_echeance || null;
         }
 
+        if (document.service_type) updateData.service_type = document.service_type;
+
         await supabase.from(tableName).update(updateData).eq('id', document.id);
 
         // Delete old items and insert new ones
@@ -890,6 +899,8 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
         } else {
           insertData.date_echeance = document.date_echeance || null;
         }
+
+        if (document.service_type) insertData.service_type = document.service_type;
 
         const { data: newDoc, error: insertError } = await supabase
           .from(tableName)

@@ -20,6 +20,7 @@ import type { EntityDocument } from '@/lib/supabase/types';
 import type { BriefListItem } from '@/lib/briefs/types';
 import { BRIEF_STATUS_LABELS, BRIEF_STATUS_VARIANTS } from '@/lib/briefs/types';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
+import { ServiceTypeBadge } from '@/components/ui/ServiceType';
 
 const statusVariants: Record<string, 'gray' | 'blue' | 'green' | 'yellow' | 'red'> = {
   new: 'blue',
@@ -421,9 +422,12 @@ export function DealDetailTab({ dealId }: DealDetailTabProps) {
       <div className="flex justify-between items-start mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 mb-2">{deal.title}</h1>
-          <Badge variant={statusVariants[deal.status]}>
-            {statusLabels[deal.status]}
-          </Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant={statusVariants[deal.status]}>
+              {statusLabels[deal.status]}
+            </Badge>
+            <ServiceTypeBadge value={deal.service_type} />
+          </div>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={handleBack}>

@@ -1298,7 +1298,12 @@ export const toolDefinitions = [
           },
           estimated_amount: {
             type: 'number',
-            description: 'Montant estimé du deal en euros',
+            description: 'Montant estimé du deal HT (MAD par défaut)',
+          },
+          service_type: {
+            type: 'string',
+            enum: ['conseil', 'mentalisme'],
+            description: "Type de prestation : 'conseil' (missions de conseil) ou 'mentalisme' (spectacles, numéros, sets). À déduire de la demande ; ne pas deviner si c'est ambigu.",
           },
         },
         required: ['title'],
@@ -1395,6 +1400,11 @@ export const toolDefinitions = [
           estimated_amount: {
             type: 'number',
             description: 'Montant estimé',
+          },
+          service_type: {
+            type: 'string',
+            enum: ['conseil', 'mentalisme'],
+            description: "Type de prestation : 'conseil' (missions de conseil) ou 'mentalisme' (spectacles, numéros, sets). À déduire de la demande ; ne pas deviner si c'est ambigu.",
           },
         },
         required: ['deal_id', 'title'],

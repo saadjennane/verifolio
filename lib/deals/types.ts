@@ -1,3 +1,4 @@
+import type { ServiceType } from '@/lib/constants/service-types';
 // Types pour le système Deals
 
 export type DealStatus = 'new' | 'draft' | 'sent' | 'won' | 'lost' | 'archived';
@@ -14,6 +15,7 @@ export interface Deal {
   estimated_amount: number | null;
   final_amount: number | null;
   currency: string;
+  service_type: ServiceType | null;
   received_at: string | null;
   sent_at: string | null;
   won_at: string | null;
@@ -77,6 +79,7 @@ export interface CreateDealPayload {
   description?: string;
   estimated_amount?: number;
   currency?: string;
+  service_type?: ServiceType | null;
   received_at?: string;
   contacts?: string[]; // IDs des contacts
   tags?: string[];
@@ -89,6 +92,7 @@ export interface UpdateDealPayload {
   estimated_amount?: number;
   final_amount?: number;
   status?: DealStatus;
+  service_type?: ServiceType | null;
 }
 
 export interface ListDealsFilter {

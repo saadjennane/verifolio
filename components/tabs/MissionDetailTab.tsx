@@ -16,6 +16,7 @@ import { getTagColorClass, type TagColor } from '@/lib/constants/badges-tags';
 import type { MissionWithRelations } from '@/lib/missions/types';
 import type { DeliveryNote, EntityDocument } from '@/lib/supabase/types';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
+import { ServiceTypeBadge } from '@/components/ui/ServiceType';
 
 interface MissionDetailTabProps {
   missionId: string;
@@ -404,6 +405,7 @@ export function MissionDetailTab({ missionId }: MissionDetailTabProps) {
             <Badge variant={statusVariants[mission.status] || 'gray'}>
               {statusLabels[mission.status] || mission.status}
             </Badge>
+            <ServiceTypeBadge value={mission.service_type} />
             {mission.visible_on_verifolio && (
               <Badge variant="blue">Visible Verifolio</Badge>
             )}

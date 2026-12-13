@@ -2,6 +2,7 @@
 
 import { X } from 'lucide-react';
 import type { DocumentData, DocumentSettings } from './DocumentEditor';
+import { ServiceTypePicker } from '@/components/ui/ServiceType';
 
 interface DocumentSettingsPanelProps {
   isOpen: boolean;
@@ -59,6 +60,12 @@ export function DocumentSettingsPanel({
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-4 space-y-6">
+          {/* Type de prestation */}
+          <ServiceTypePicker
+            value={document.service_type ?? null}
+            onChange={(value) => onUpdateDocument({ service_type: value })}
+          />
+
           {/* Currency */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">

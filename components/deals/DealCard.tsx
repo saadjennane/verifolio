@@ -2,6 +2,7 @@
 
 import { Badge } from '@/components/ui/Badge';
 import { getTagColorClass } from '@/lib/constants/badges-tags';
+import { ServiceTypeBadge } from '@/components/ui/ServiceType';
 import { getCurrencySymbol } from '@/lib/utils/currency';
 import type { DealListItem } from '@/lib/deals';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
@@ -36,6 +37,12 @@ export function DealCard({ deal, onClick, isDragging = false }: DealCardProps) {
               {badge.badge}
             </Badge>
           ))}
+        </div>
+      )}
+
+      {deal.service_type && (
+        <div className="mb-2">
+          <ServiceTypeBadge value={deal.service_type} />
         </div>
       )}
 

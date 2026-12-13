@@ -2,6 +2,7 @@
 
 import { Badge } from '@/components/ui/Badge';
 import { getCurrencySymbol } from '@/lib/utils/currency';
+import { ServiceTypeBadge } from '@/components/ui/ServiceType';
 import type { MissionListItem } from '@/lib/missions';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
@@ -35,6 +36,12 @@ export function MissionCard({ mission, onClick, isDragging = false }: MissionCar
               {badge.badge}
             </Badge>
           ))}
+        </div>
+      )}
+
+      {mission.service_type && (
+        <div className="mb-2">
+          <ServiceTypeBadge value={mission.service_type} />
         </div>
       )}
 

@@ -1,3 +1,4 @@
+import type { ServiceType } from '@/lib/constants/service-types';
 // Types pour le système Missions
 
 export type MissionStatus =
@@ -28,6 +29,7 @@ export interface Mission {
   visible_on_verifolio: boolean;
   estimated_amount: number | null;
   final_amount: number | null;
+  service_type: ServiceType | null;
   created_at: string;
   updated_at: string;
 }

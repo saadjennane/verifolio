@@ -8,6 +8,8 @@ import { ClientFormModal } from '@/components/modals/ClientFormModal';
 import { getCurrencySymbol } from '@/lib/utils/currency';
 import type { Client } from '@/lib/supabase/types';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
+import { ServiceTypePicker } from '@/components/ui/ServiceType';
+import { isServiceType, type ServiceType } from '@/lib/constants/service-types';
 
 interface Deal {
   id: string;
@@ -15,6 +17,7 @@ interface Deal {
   client_id: string;
   estimated_amount?: number | null;
   description?: string | null;
+  service_type?: string | null;
 }
 
 interface Mission {
@@ -25,6 +28,7 @@ interface Mission {
   description: string | null;
   estimated_amount: number | null;
   started_at: string | null;
+  service_type?: string | null;
 }
 
 interface MissionFormProps {
@@ -44,6 +48,9 @@ export function MissionForm({ mission, onSuccess, onCancel, embedded }: MissionF
   const [description, setDescription] = useState(mission?.description || '');
   const [estimatedAmount, setEstimatedAmount] = useState(mission?.estimated_amount?.toString() || '');
   const [startedAt, setStartedAt] = useState(mission?.started_at || '');
+  const [serviceType, setServiceType] = useState<ServiceType | null>(
+    isServiceType(mission?.service_type) ? (mission?.service_type as ServiceType) : null
+  );
 
   const [clients, setClients] = useState<Client[]>([]);
   const [deals, setDeals] = useState<Deal[]>([]);
@@ -64,7 +71,7 @@ export function MissionForm({ mission, onSuccess, onCancel, embedded }: MissionF
 
       const { data, error } = await supabase
         .from('deals')
-        .select('id, title, client_id, estimated_amount, description')
+        .select('id, title, client_id, estimated_amount, description, service_type')
         .is('deleted_at', null)
         .order('created_at', { ascending: false });
 
@@ -115,6 +122,11 @@ export function MissionForm({ mission, onSuccess, onCancel, embedded }: MissionF
           setDescription(selectedDeal.description);
         }
 
+        // Reprendre le type de prestation du deal s'il n'est pas déjà choisi
+        if (!serviceType && isServiceType(selectedDeal.service_type)) {
+          setServiceType(selectedDeal.service_type);
+        }
+
         // Si le montant estimé est vide, suggérer celui du deal
         if (!estimatedAmount && selectedDeal.estimated_amount) {
           setEstimatedAmount(selectedDeal.estimated_amount.toString());
@@ -163,6 +175,7 @@ export function MissionForm({ mission, onSuccess, onCancel, embedded }: MissionF
         description: description.trim() || null,
         estimated_amount: estimatedAmount ? parseFloat(estimatedAmount) : null,
         started_at: startedAt || null,
+        service_type: serviceType,
         user_id: user?.id || null,
       };
 
@@ -276,6 +289,8 @@ export function MissionForm({ mission, onSuccess, onCancel, embedded }: MissionF
           }),
         ]}
       />
+
+      <ServiceTypePicker value={serviceType} onChange={setServiceType} />
 
       <Input
         label={`Montant estimé HT (${getCurrencySymbol(currency)})`}

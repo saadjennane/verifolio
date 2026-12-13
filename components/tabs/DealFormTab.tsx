@@ -7,6 +7,8 @@ import { Card } from '@/components/ui/Card';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { ClientFormModal } from '@/components/modals/ClientFormModal';
 import { getCurrencySymbol } from '@/lib/utils/currency';
+import { ServiceTypePicker } from '@/components/ui/ServiceType';
+import { isServiceType, type ServiceType } from '@/lib/constants/service-types';
 import type { Client } from '@/lib/supabase/types';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
@@ -69,6 +71,7 @@ export function DealFormTab({ dealId, returnToProposal }: DealFormTabProps) {
     description: '',
     estimated_amount: '',
   });
+  const [serviceType, setServiceType] = useState<ServiceType | null>(null);
 
   useEffect(() => {
     loadClients();
@@ -94,6 +97,7 @@ export function DealFormTab({ dealId, returnToProposal }: DealFormTabProps) {
           description: deal.description || '',
           estimated_amount: deal.estimated_amount ? String(deal.estimated_amount) : '',
         });
+        setServiceType(isServiceType(deal.service_type) ? deal.service_type : null);
 
         // Charger les contacts du client
         if (deal.client_id) {
@@ -230,6 +234,7 @@ export function DealFormTab({ dealId, returnToProposal }: DealFormTabProps) {
           title: formData.title.trim(),
           description: formData.description.trim() || null,
           estimated_amount: formData.estimated_amount ? parseFloat(formData.estimated_amount) : null,
+          service_type: serviceType,
         };
 
         const res = await fetch(`/api/deals/${dealId}`, {
@@ -266,6 +271,7 @@ export function DealFormTab({ dealId, returnToProposal }: DealFormTabProps) {
           description: formData.description.trim() || undefined,
           estimated_amount: formData.estimated_amount ? parseFloat(formData.estimated_amount) : undefined,
           currency: currency,
+          service_type: serviceType,
           contacts: Array.from(selectedContactIds),
         };
 
@@ -470,6 +476,8 @@ export function DealFormTab({ dealId, returnToProposal }: DealFormTabProps) {
                 )}
               </div>
             )}
+
+            <ServiceTypePicker value={serviceType} onChange={setServiceType} />
 
             <div>
               <label htmlFor="estimated_amount" className="block text-sm font-medium text-gray-700 mb-2">
