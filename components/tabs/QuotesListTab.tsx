@@ -6,6 +6,7 @@ import { useTabsStore } from '@/lib/stores/tabs-store';
 import { useRefreshTrigger } from '@/lib/hooks/useRefreshTrigger';
 import { Button, Badge } from '@/components/ui';
 import type { QuoteStatus } from '@/lib/supabase/types';
+import { QUOTE_STATUSES, statusConfig as toConfig, getQuoteDisplayStatus } from '@/lib/constants/statuses';
 
 interface Quote {
   id: string;
@@ -17,10 +18,7 @@ interface Quote {
   client: { nom: string } | null;
 }
 
-const statusConfig: Record<QuoteStatus, { label: string; variant: 'gray' | 'blue' | 'green' }> = {
-  brouillon: { label: 'Brouillon', variant: 'gray' },
-  envoye: { label: 'Envoyé', variant: 'blue' },
-};
+const statusConfig = toConfig(QUOTE_STATUSES);
 
 export function QuotesListTab() {
   const { openTab } = useTabsStore();
@@ -106,7 +104,7 @@ export function QuotesListTab() {
         {quotes.length > 0 ? (
           <div className="bg-white rounded-lg border border-gray-200 divide-y divide-gray-200">
             {quotes.map((quote) => {
-              const config = statusConfig[quote.status] || statusConfig.brouillon;
+              const config = statusConfig[getQuoteDisplayStatus(quote)] || statusConfig.brouillon;
               return (
                 <button
                   key={quote.id}

@@ -3,6 +3,7 @@
 // ============================================================================
 
 import type { BriefThemeColor } from './themes';
+import { BRIEF_STATUSES, statusLabels as toLabels, statusVariants as toVariants, type StatusTone } from '@/lib/constants/statuses';
 
 // Brief status enum
 export type BriefStatus = 'DRAFT' | 'SENT' | 'RESPONDED';
@@ -251,17 +252,9 @@ export interface TemplateListFilter {
 // UI Labels
 // ============================================================================
 
-export const BRIEF_STATUS_LABELS: Record<BriefStatus, string> = {
-  DRAFT: 'Brouillon',
-  SENT: 'Envoye',
-  RESPONDED: 'Repondu',
-};
+export const BRIEF_STATUS_LABELS = toLabels(BRIEF_STATUSES) as Record<BriefStatus, string>;
 
-export const BRIEF_STATUS_VARIANTS: Record<BriefStatus, 'gray' | 'blue' | 'green'> = {
-  DRAFT: 'gray',
-  SENT: 'blue',
-  RESPONDED: 'green',
-};
+export const BRIEF_STATUS_VARIANTS = toVariants(BRIEF_STATUSES) as Record<BriefStatus, StatusTone>;
 
 export const QUESTION_TYPE_LABELS: Record<BriefQuestionType, string> = {
   title: 'Titre',

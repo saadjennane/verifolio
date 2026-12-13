@@ -17,15 +17,24 @@ const badgeVariants = cva(
           "border-transparent bg-destructive text-white [a&]:hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60",
         outline:
           "text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
-        // Statuts en pastilles pleines (lisibles d'un coup d'oeil)
-        gray: "border-transparent bg-gray-200 text-gray-700 dark:bg-slate-700 dark:text-gray-200",
-        blue: "border-transparent bg-blue-600 font-semibold text-white",
-        green: "border-transparent bg-green-500 font-semibold text-[#1f2024]",
-        yellow: "border-transparent bg-orange-400 font-semibold text-[#1f2024]",
-        orange: "border-transparent bg-orange-400 font-semibold text-[#1f2024]",
-        red: "border-transparent bg-red-500 font-semibold text-white",
-        purple: "border-transparent bg-purple-500 font-semibold text-white",
-        success: "border-transparent bg-green-500 font-semibold text-[#1f2024]",
+        // Tonalités de statut (lib/constants/statuses.ts) : pastilles pleines
+        draft: "border-transparent bg-[#c4c7d4] font-semibold text-[#1f2024]",
+        sent: "border-transparent bg-[#0067d6] font-semibold text-white",
+        progress: "border-transparent bg-[#fdab3d] font-semibold text-[#1f2024]",
+        delivered: "border-transparent bg-[#00a9a5] font-semibold text-[#1f2024]",
+        internal: "border-transparent bg-[#8e4bd0] font-semibold text-white",
+        done: "border-transparent bg-[#00c875] font-semibold text-[#1f2024]",
+        late: "border-transparent bg-[#d1304a] font-semibold text-white",
+        closed: "border-transparent bg-[#676879] font-semibold text-white",
+        // Anciens noms, alignés sur les tonalités
+        gray: "border-transparent bg-[#c4c7d4] font-semibold text-[#1f2024]",
+        blue: "border-transparent bg-[#0067d6] font-semibold text-white",
+        green: "border-transparent bg-[#00c875] font-semibold text-[#1f2024]",
+        success: "border-transparent bg-[#00c875] font-semibold text-[#1f2024]",
+        yellow: "border-transparent bg-[#fdab3d] font-semibold text-[#1f2024]",
+        orange: "border-transparent bg-[#fdab3d] font-semibold text-[#1f2024]",
+        red: "border-transparent bg-[#d1304a] font-semibold text-white",
+        purple: "border-transparent bg-[#8e4bd0] font-semibold text-white",
       },
     },
     defaultVariants: {

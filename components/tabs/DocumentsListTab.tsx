@@ -22,6 +22,7 @@ import {
 import { ChevronDown, Upload, Building2, Users } from 'lucide-react';
 import { getCurrencySymbol } from '@/lib/utils/currency';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
+import { DOCUMENT_STATUSES, statusVariants as toVariants, statusLabels as toLabels, getQuoteDisplayStatus, getInvoiceDisplayStatus } from '@/lib/constants/statuses';
 
 // ================== TYPES ==================
 
@@ -109,53 +110,9 @@ interface PurchaseOrder {
 
 // ================== STATUS CONFIG ==================
 
-const statusVariants: Record<string, 'gray' | 'blue' | 'green' | 'yellow' | 'red'> = {
-  brouillon: 'gray',
-  draft: 'gray',
-  envoye: 'blue',
-  sent: 'blue',
-  envoyee: 'blue',
-  accepted: 'green',
-  refused: 'red',
-  partielle: 'yellow',
-  payee: 'green',
-  paid: 'green',
-  annulee: 'red',
-  DRAFT: 'gray',
-  SENT: 'blue',
-  RESPONDED: 'green',
-  signe: 'green',
-  pending: 'yellow',
-  overdue: 'red',
-  cancelled: 'red',
-  confirme: 'yellow',
-  livre: 'green',
-  annule: 'red',
-};
+const statusVariants = toVariants(DOCUMENT_STATUSES);
 
-const statusLabels: Record<string, string> = {
-  brouillon: 'Brouillon',
-  draft: 'Brouillon',
-  envoye: 'Envoyé',
-  sent: 'Envoyé',
-  envoyee: 'Envoyée',
-  accepted: 'Acceptée',
-  refused: 'Refusée',
-  partielle: 'Paiement partiel',
-  payee: 'Payée',
-  paid: 'Payée',
-  annulee: 'Annulée',
-  DRAFT: 'Brouillon',
-  SENT: 'Envoyé',
-  RESPONDED: 'Répondu',
-  signe: 'Signé',
-  pending: 'En attente',
-  overdue: 'En retard',
-  cancelled: 'Annulé',
-  confirme: 'Confirmé',
-  livre: 'Livré',
-  annule: 'Annulé',
-};
+const statusLabels = toLabels(DOCUMENT_STATUSES);
 
 // ================== PROPS ==================
 
@@ -721,7 +678,7 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                     <TableCell>{quote.client?.nom || '-'}</TableCell>
                     <TableCell>{formatDate(quote.date_emission)}</TableCell>
                     <TableCell>
-                      {renderStatusBadge('quotes', quote.id, quote.status)}
+                      {renderStatusBadge('quotes', quote.id, getQuoteDisplayStatus(quote))}
                     </TableCell>
                     <TableCell>{formatAmount(quote.total_ttc)}</TableCell>
                     <TableCell>
@@ -788,7 +745,7 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                     <TableCell>{formatDate(invoice.date_emission)}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1.5">
-                        {renderStatusBadge('invoices', invoice.id, invoice.status)}
+                        {renderStatusBadge('invoices', invoice.id, getInvoiceDisplayStatus(invoice))}
                         {invoice.stamped_document_url && (
                           <Badge variant="green">Cachetee</Badge>
                         )}

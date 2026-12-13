@@ -1,3 +1,4 @@
+import { PURCHASE_ORDER_STATUSES, statusLabels as toLabels, statusVariants as toVariants, type StatusTone } from '@/lib/constants/statuses';
 // Purchase Order Types (Sent to Suppliers)
 
 export type PurchaseOrderStatus = 'brouillon' | 'envoye' | 'confirme' | 'livre' | 'annule';
@@ -90,18 +91,6 @@ export interface UpdatePurchaseOrderPayload {
 }
 
 // Status labels and variants for UI
-export const PO_STATUS_LABELS: Record<PurchaseOrderStatus, string> = {
-  brouillon: 'Brouillon',
-  envoye: 'Envoyé',
-  confirme: 'Confirmé',
-  livre: 'Livré',
-  annule: 'Annulé',
-};
+export const PO_STATUS_LABELS = toLabels(PURCHASE_ORDER_STATUSES) as Record<PurchaseOrderStatus, string>;
 
-export const PO_STATUS_VARIANTS: Record<PurchaseOrderStatus, 'gray' | 'blue' | 'green' | 'yellow' | 'red'> = {
-  brouillon: 'gray',
-  envoye: 'blue',
-  confirme: 'yellow',
-  livre: 'green',
-  annule: 'red',
-};
+export const PO_STATUS_VARIANTS = toVariants(PURCHASE_ORDER_STATUSES) as Record<PurchaseOrderStatus, StatusTone>;

@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import type { QuoteWithClientAndItems, Company } from '@/lib/supabase/types';
+import { QUOTE_STATUSES, statusConfig as toConfig, getQuoteDisplayStatus } from '@/lib/constants/statuses';
 
 type ExtendedQuoteStatus = 'brouillon' | 'envoye' | 'accepted' | 'refused';
 
@@ -23,12 +24,7 @@ interface QuoteDetailTabProps {
   quoteId: string;
 }
 
-const statusConfig: Record<ExtendedQuoteStatus, { label: string; variant: 'gray' | 'blue' | 'green' | 'red' }> = {
-  brouillon: { label: 'Brouillon', variant: 'gray' },
-  envoye: { label: 'Envoyé', variant: 'blue' },
-  accepted: { label: 'Accepté', variant: 'green' },
-  refused: { label: 'Refusé', variant: 'red' },
-};
+const statusConfig = toConfig(QUOTE_STATUSES);
 
 const statusOptions: { value: ExtendedQuoteStatus; label: string }[] = [
   { value: 'brouillon', label: 'Brouillon' },
@@ -182,7 +178,7 @@ export function QuoteDetailTab({ quoteId }: QuoteDetailTabProps) {
     );
   }
 
-  const config = statusConfig[quote?.status as ExtendedQuoteStatus] || statusConfig.brouillon;
+  const config = statusConfig[quote ? getQuoteDisplayStatus(quote) : 'brouillon'] || statusConfig.brouillon;
 
   return (
     <div className="h-full overflow-auto p-6">

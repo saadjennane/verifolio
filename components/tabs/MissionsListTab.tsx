@@ -12,28 +12,13 @@ import { MissionKanbanView } from '@/components/missions/MissionKanbanView';
 import { getCurrencySymbol } from '@/lib/utils/currency';
 import type { MissionListItem } from '@/lib/missions';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
+import { MISSION_STATUSES, statusVariants as toVariants, statusLabels as toLabels } from '@/lib/constants/statuses';
 
 type ViewMode = 'list' | 'kanban';
 
-const statusVariants: Record<string, 'gray' | 'blue' | 'green' | 'yellow' | 'red'> = {
-  in_progress: 'blue',
-  delivered: 'yellow',
-  to_invoice: 'yellow',
-  invoiced: 'blue',
-  paid: 'green',
-  closed: 'gray',
-  cancelled: 'red',
-};
+const statusVariants = toVariants(MISSION_STATUSES);
 
-const statusLabels: Record<string, string> = {
-  in_progress: 'En cours',
-  delivered: 'Livrée',
-  to_invoice: 'À facturer',
-  invoiced: 'Facturée',
-  paid: 'Payée',
-  closed: 'Clôturée',
-  cancelled: 'Annulée',
-};
+const statusLabels = toLabels(MISSION_STATUSES);
 
 export function MissionsListTab() {
   const { openTab } = useTabsStore();

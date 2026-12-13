@@ -7,24 +7,11 @@ import { Card } from '@/components/ui/Card';
 import { TasksSection } from '@/components/tasks';
 import type { DealWithRelations } from '@/lib/deals';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
+import { DEAL_STATUSES, statusVariants as toVariants, statusLabels as toLabels } from '@/lib/constants/statuses';
 
-const statusVariants: Record<string, 'gray' | 'blue' | 'green' | 'yellow' | 'red'> = {
-  new: 'blue',
-  draft: 'gray',
-  sent: 'yellow',
-  won: 'green',
-  lost: 'red',
-  archived: 'gray',
-};
+const statusVariants = toVariants(DEAL_STATUSES);
 
-const statusLabels: Record<string, string> = {
-  new: 'Nouveau',
-  draft: 'Brouillon',
-  sent: 'Envoyé',
-  won: 'Gagné',
-  lost: 'Perdu',
-  archived: 'Archivé',
-};
+const statusLabels = toLabels(DEAL_STATUSES);
 
 export default function DealDetailPage({
   params,

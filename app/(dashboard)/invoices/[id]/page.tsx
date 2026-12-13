@@ -7,14 +7,9 @@ import { InvoicePaymentsSection } from '@/components/invoices/InvoicePaymentsSec
 import { Badge, Button } from '@/components/ui';
 import type { InvoiceStatus, InvoiceWithClientAndItems } from '@/lib/supabase/types';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
+import { INVOICE_STATUSES, statusConfig as toConfig, getInvoiceDisplayStatus } from '@/lib/constants/statuses';
 
-const statusConfig: Record<InvoiceStatus, { label: string; variant: 'gray' | 'blue' | 'green' | 'yellow' | 'red' }> = {
-  brouillon: { label: 'Brouillon', variant: 'gray' },
-  envoyee: { label: 'Envoyée', variant: 'blue' },
-  partielle: { label: 'Paiement partiel', variant: 'yellow' },
-  payee: { label: 'Payée', variant: 'green' },
-  annulee: { label: 'Annulée', variant: 'red' },
-};
+const statusConfig = toConfig(INVOICE_STATUSES);
 
 interface InvoicePageProps {
   params: Promise<{ id: string }>;
@@ -46,7 +41,7 @@ export default async function InvoicePage({ params }: InvoicePageProps) {
     .eq('user_id', user?.id)
     .single();
 
-  const config = statusConfig[invoice.status as InvoiceStatus];
+  const config = statusConfig[getInvoiceDisplayStatus(invoice)];
 
   return (
     <div className="h-full overflow-auto p-6">

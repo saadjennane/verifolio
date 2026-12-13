@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/Card';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
+import { DOCUMENT_STATUSES, statusVariants as toVariants, statusLabels as toLabels, getQuoteDisplayStatus, getInvoiceDisplayStatus } from '@/lib/constants/statuses';
 
 interface Quote {
   id: string;
@@ -37,41 +38,9 @@ interface Proposal {
   client: { nom: string } | null;
 }
 
-const statusVariants: Record<string, 'gray' | 'blue' | 'green' | 'yellow' | 'red'> = {
-  brouillon: 'gray',
-  draft: 'gray',
-  envoye: 'blue',
-  sent: 'blue',
-  envoyee: 'blue',
-  accepted: 'green',
-  refused: 'red',
-  payee: 'green',
-  paid: 'green',
-  pending: 'yellow',
-  rejected: 'red',
-  overdue: 'red',
-  cancelled: 'gray',
-  open: 'blue',
-  closed: 'green',
-};
+const statusVariants = toVariants(DOCUMENT_STATUSES);
 
-const statusLabels: Record<string, string> = {
-  brouillon: 'Brouillon',
-  draft: 'Brouillon',
-  envoye: 'Envoyé',
-  sent: 'Envoyé',
-  envoyee: 'Envoyée',
-  accepted: 'Accepté',
-  refused: 'Refusée',
-  payee: 'Payée',
-  paid: 'Payée',
-  pending: 'En attente',
-  rejected: 'Rejeté',
-  overdue: 'En retard',
-  cancelled: 'Annulé',
-  open: 'En cours',
-  closed: 'Clôturée',
-};
+const statusLabels = toLabels(DOCUMENT_STATUSES);
 
 function DocumentsContent() {
   const searchParams = useSearchParams();
@@ -199,8 +168,8 @@ function DocumentsContent() {
                       <TableCell>{quote.client?.nom || '-'}</TableCell>
                       <TableCell>{formatDate(quote.date_emission)}</TableCell>
                       <TableCell>
-                        <Badge variant={statusVariants[quote.status] || 'gray'}>
-                          {statusLabels[quote.status] || quote.status}
+                        <Badge variant={statusVariants[getQuoteDisplayStatus(quote)] || 'gray'}>
+                          {statusLabels[getQuoteDisplayStatus(quote)] || quote.status}
                         </Badge>
                       </TableCell>
                       <TableCell>{formatAmount(quote.total_ttc)}</TableCell>
@@ -253,8 +222,8 @@ function DocumentsContent() {
                       <TableCell>{invoice.client?.nom || '-'}</TableCell>
                       <TableCell>{formatDate(invoice.date_emission)}</TableCell>
                       <TableCell>
-                        <Badge variant={statusVariants[invoice.status] || 'gray'}>
-                          {statusLabels[invoice.status] || invoice.status}
+                        <Badge variant={statusVariants[getInvoiceDisplayStatus(invoice)] || 'gray'}>
+                          {statusLabels[getInvoiceDisplayStatus(invoice)] || invoice.status}
                         </Badge>
                       </TableCell>
                       <TableCell>{formatAmount(invoice.total_ttc)}</TableCell>

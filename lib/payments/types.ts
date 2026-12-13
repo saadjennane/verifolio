@@ -1,3 +1,4 @@
+import { INVOICE_PAYMENT_STATUSES, statusClasses as toClasses, statusLabels as toLabels } from '@/lib/constants/statuses';
 // ============================================================================
 // Payment Types
 // ============================================================================
@@ -164,17 +165,9 @@ export const PAYMENT_TYPE_LABELS: Record<PaymentType, string> = {
   subscription: 'Abonnement',
 };
 
-export const PAYMENT_STATUS_LABELS: Record<InvoicePaymentStatus, string> = {
-  non_paye: 'Non payé',
-  partiel: 'Partiel',
-  paye: 'Payé',
-};
+export const PAYMENT_STATUS_LABELS = toLabels(INVOICE_PAYMENT_STATUSES) as Record<InvoicePaymentStatus, string>;
 
-export const PAYMENT_STATUS_COLORS: Record<InvoicePaymentStatus, string> = {
-  non_paye: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
-  partiel: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
-  paye: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
-};
+export const PAYMENT_STATUS_COLORS = toClasses(INVOICE_PAYMENT_STATUSES) as Record<InvoicePaymentStatus, string>;
 
 // ============================================================================
 // Unassociated Payments (for a posteriori association)

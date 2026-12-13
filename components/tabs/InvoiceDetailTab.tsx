@@ -19,18 +19,13 @@ import {
 } from '@/components/ui/dropdown-menu';
 import type { InvoiceStatus, InvoiceWithClientAndItems, Company } from '@/lib/supabase/types';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
+import { INVOICE_STATUSES, statusConfig as toConfig, getInvoiceDisplayStatus } from '@/lib/constants/statuses';
 
 interface InvoiceDetailTabProps {
   invoiceId: string;
 }
 
-const statusConfig: Record<InvoiceStatus, { label: string; variant: 'gray' | 'blue' | 'green' | 'red' | 'yellow' }> = {
-  brouillon: { label: 'Brouillon', variant: 'gray' },
-  envoyee: { label: 'Envoyee', variant: 'blue' },
-  partielle: { label: 'Paiement partiel', variant: 'yellow' },
-  payee: { label: 'Payee', variant: 'green' },
-  annulee: { label: 'Annulee', variant: 'red' },
-};
+const statusConfig = toConfig(INVOICE_STATUSES);
 
 const statusOptions: { value: InvoiceStatus; label: string }[] = [
   { value: 'brouillon', label: 'Brouillon' },
@@ -209,7 +204,7 @@ export function InvoiceDetailTab({ invoiceId }: InvoiceDetailTabProps) {
     );
   }
 
-  const config = statusConfig[invoice?.status as InvoiceStatus] || statusConfig.brouillon;
+  const config = statusConfig[invoice ? getInvoiceDisplayStatus(invoice) : 'brouillon'] || statusConfig.brouillon;
   const currency = company?.default_currency || DEFAULT_CURRENCY;
   const remaining = paymentSummary?.remaining ?? invoice?.total_ttc ?? 0;
   const totalPaid = paymentSummary?.total_paid ?? 0;

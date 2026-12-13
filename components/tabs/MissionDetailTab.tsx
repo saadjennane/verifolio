@@ -17,30 +17,15 @@ import type { MissionWithRelations } from '@/lib/missions/types';
 import type { DeliveryNote, EntityDocument } from '@/lib/supabase/types';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 import { ServiceTypeBadge } from '@/components/ui/ServiceType';
+import { MISSION_STATUSES, statusVariants as toVariants, statusLabels as toLabels } from '@/lib/constants/statuses';
 
 interface MissionDetailTabProps {
   missionId: string;
 }
 
-const statusLabels: Record<string, string> = {
-  in_progress: 'En cours',
-  delivered: 'Livrée',
-  to_invoice: 'À facturer',
-  invoiced: 'Facturée',
-  paid: 'Payée',
-  closed: 'Fermée',
-  cancelled: 'Annulée',
-};
+const statusLabels = toLabels(MISSION_STATUSES);
 
-const statusVariants: Record<string, 'gray' | 'blue' | 'green' | 'yellow' | 'red'> = {
-  in_progress: 'blue',
-  delivered: 'green',
-  to_invoice: 'yellow',
-  invoiced: 'yellow',
-  paid: 'green',
-  closed: 'gray',
-  cancelled: 'red',
-};
+const statusVariants = toVariants(MISSION_STATUSES);
 
 const invoiceStatusLabels: Record<string, string> = {
   brouillon: 'Brouillon',

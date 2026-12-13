@@ -5,11 +5,9 @@ import { DocumentPreview } from '@/components/documents/DocumentPreview';
 import { DocumentActions } from '@/components/documents/DocumentActions';
 import { Badge, Button } from '@/components/ui';
 import type { QuoteStatus, QuoteWithClientAndItems } from '@/lib/supabase/types';
+import { QUOTE_STATUSES, statusConfig as toConfig, getQuoteDisplayStatus } from '@/lib/constants/statuses';
 
-const statusConfig: Record<QuoteStatus, { label: string; variant: 'gray' | 'blue' }> = {
-  brouillon: { label: 'Brouillon', variant: 'gray' },
-  envoye: { label: 'Envoyé', variant: 'blue' },
-};
+const statusConfig = toConfig(QUOTE_STATUSES);
 
 interface QuotePageProps {
   params: Promise<{ id: string }>;
@@ -41,7 +39,7 @@ export default async function QuotePage({ params }: QuotePageProps) {
     .eq('user_id', user?.id)
     .single();
 
-  const config = statusConfig[quote.status as QuoteStatus];
+  const config = statusConfig[getQuoteDisplayStatus(quote)];
 
   return (
     <div className="h-full overflow-auto p-6">

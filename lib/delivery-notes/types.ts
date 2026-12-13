@@ -1,3 +1,4 @@
+import { DELIVERY_NOTE_STATUSES, statusLabels as toLabels, statusVariants as toVariants, type StatusTone } from '@/lib/constants/statuses';
 // Delivery Note Types (Client - Outgoing)
 
 export type DeliveryNoteStatus = 'brouillon' | 'envoye' | 'signe';
@@ -74,14 +75,6 @@ export interface UpdateDeliveryNotePayload {
 }
 
 // Status labels and variants for UI
-export const DELIVERY_NOTE_STATUS_LABELS: Record<DeliveryNoteStatus, string> = {
-  brouillon: 'Brouillon',
-  envoye: 'Envoyé',
-  signe: 'Signé',
-};
+export const DELIVERY_NOTE_STATUS_LABELS = toLabels(DELIVERY_NOTE_STATUSES) as Record<DeliveryNoteStatus, string>;
 
-export const DELIVERY_NOTE_STATUS_VARIANTS: Record<DeliveryNoteStatus, 'gray' | 'blue' | 'green'> = {
-  brouillon: 'gray',
-  envoye: 'blue',
-  signe: 'green',
-};
+export const DELIVERY_NOTE_STATUS_VARIANTS = toVariants(DELIVERY_NOTE_STATUSES) as Record<DeliveryNoteStatus, StatusTone>;

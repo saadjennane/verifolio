@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
+import { SUPPLIER_QUOTE_STATUSES, statusVariants as toVariants, statusLabels as toLabels } from '@/lib/constants/statuses';
 
 interface SupplierQuote {
   id: string;
@@ -32,17 +33,9 @@ interface SupplierQuote {
   created_at: string;
 }
 
-const statusVariants: Record<string, 'gray' | 'blue' | 'green' | 'yellow' | 'red'> = {
-  pending: 'yellow',
-  accepted: 'green',
-  rejected: 'red',
-};
+const statusVariants = toVariants(SUPPLIER_QUOTE_STATUSES);
 
-const statusLabels: Record<string, string> = {
-  pending: 'En attente',
-  accepted: 'Accepté',
-  rejected: 'Refusé',
-};
+const statusLabels = toLabels(SUPPLIER_QUOTE_STATUSES);
 
 export default function SupplierQuoteDetailPage() {
   const params = useParams();

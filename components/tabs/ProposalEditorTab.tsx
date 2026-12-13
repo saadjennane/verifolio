@@ -14,6 +14,7 @@ import { useTabsStore } from '@/lib/stores/tabs-store';
 import { toast } from 'sonner';
 import { PROPOSAL_PRESETS } from '@/lib/proposals/presets';
 import type { ProposalPresetId, ProposalVisualOptions } from '@/lib/proposals/presets/types';
+import { PROPOSAL_STATUSES, STATUS_TONE_CLASSES } from '@/lib/constants/statuses';
 
 // ============================================================================
 // Custom TipTap Extensions
@@ -473,13 +474,10 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
           )}
 
           {/* Status Badge */}
-          <span className={`px-3 py-1 text-xs font-semibold rounded-full ${
-            proposal?.status === 'DRAFT' ? 'bg-gray-200 text-gray-700' :
-            proposal?.status === 'SENT' ? 'bg-blue-100 text-blue-700' :
-            proposal?.status === 'ACCEPTED' ? 'bg-green-100 text-green-700' :
-            'bg-red-100 text-red-700'
+          <span className={`px-3 py-1 text-xs font-semibold rounded-md ${
+            STATUS_TONE_CLASSES[(PROPOSAL_STATUSES[proposal?.status ?? 'DRAFT'] ?? PROPOSAL_STATUSES.DRAFT).tone]
           }`}>
-            {proposal?.status}
+            {(PROPOSAL_STATUSES[proposal?.status ?? 'DRAFT'] ?? PROPOSAL_STATUSES.DRAFT).label}
           </span>
 
           {/* Save Status */}

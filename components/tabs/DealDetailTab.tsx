@@ -21,24 +21,11 @@ import type { BriefListItem } from '@/lib/briefs/types';
 import { BRIEF_STATUS_LABELS, BRIEF_STATUS_VARIANTS } from '@/lib/briefs/types';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 import { ServiceTypeBadge } from '@/components/ui/ServiceType';
+import { DEAL_STATUSES, statusVariants as toVariants, statusLabels as toLabels } from '@/lib/constants/statuses';
 
-const statusVariants: Record<string, 'gray' | 'blue' | 'green' | 'yellow' | 'red'> = {
-  new: 'blue',
-  draft: 'gray',
-  sent: 'yellow',
-  won: 'green',
-  lost: 'red',
-  archived: 'gray',
-};
+const statusVariants = toVariants(DEAL_STATUSES);
 
-const statusLabels: Record<string, string> = {
-  new: 'Nouveau',
-  draft: 'Brouillon',
-  sent: 'Envoyé',
-  won: 'Gagné',
-  lost: 'Perdu',
-  archived: 'Archivé',
-};
+const statusLabels = toLabels(DEAL_STATUSES);
 
 interface DealDetailTabProps {
   dealId: string;

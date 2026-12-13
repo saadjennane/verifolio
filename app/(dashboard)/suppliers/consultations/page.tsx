@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { useTabsStore } from '@/lib/stores/tabs-store';
+import { CONSULTATION_STATUSES, statusVariants as toVariants, statusLabels as toLabels } from '@/lib/constants/statuses';
 
 interface Consultation {
   id: string;
@@ -16,17 +17,9 @@ interface Consultation {
   quotes_count?: number;
 }
 
-const statusVariants: Record<string, 'gray' | 'blue' | 'green' | 'yellow' | 'red'> = {
-  open: 'blue',
-  closed: 'green',
-  cancelled: 'gray',
-};
+const statusVariants = toVariants(CONSULTATION_STATUSES);
 
-const statusLabels: Record<string, string> = {
-  open: 'En cours',
-  closed: 'Clôturée',
-  cancelled: 'Annulée',
-};
+const statusLabels = toLabels(CONSULTATION_STATUSES);
 
 export default function ConsultationsPage() {
   const { openTab } = useTabsStore();

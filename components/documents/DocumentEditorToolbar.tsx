@@ -2,6 +2,7 @@
 
 import { ArrowLeft, Save, Settings, Eye, Send, FileDown, Loader2 } from 'lucide-react';
 import type { DocumentType, DocumentStatus } from './DocumentEditor';
+import { STATUS_TONE_CLASSES } from '@/lib/constants/statuses';
 
 interface DocumentEditorToolbarProps {
   type: DocumentType;
@@ -28,11 +29,11 @@ const statusLabels: Record<DocumentStatus, string> = {
 };
 
 const statusColors: Record<DocumentStatus, string> = {
-  brouillon: 'bg-gray-100 text-gray-700',
-  envoye: 'bg-blue-100 text-blue-700',
-  envoyee: 'bg-blue-100 text-blue-700',
-  payee: 'bg-green-100 text-green-700',
-  annulee: 'bg-red-100 text-red-700',
+  brouillon: STATUS_TONE_CLASSES.draft,
+  envoye: STATUS_TONE_CLASSES.sent,
+  envoyee: STATUS_TONE_CLASSES.sent,
+  payee: STATUS_TONE_CLASSES.done,
+  annulee: STATUS_TONE_CLASSES.closed,
 };
 
 export function DocumentEditorToolbar({

@@ -1,3 +1,4 @@
+import { SUBSCRIPTION_DUE_STATUSES, SUBSCRIPTION_PAYMENT_STATUSES, SUBSCRIPTION_STATUSES, statusClasses as toClasses, statusLabels as toLabels, statusTextClasses as toTextClasses } from '@/lib/constants/statuses';
 // ============================================================================
 // Subscription Types
 // ============================================================================
@@ -116,42 +117,14 @@ export const FREQUENCY_SHORT_LABELS: Record<SubscriptionFrequency, string> = {
   custom: '',
 };
 
-export const STATUS_LABELS: Record<SubscriptionStatus, string> = {
-  active: 'Actif',
-  suspended: 'Suspendu',
-  cancelled: 'Résilié',
-};
+export const STATUS_LABELS = toLabels(SUBSCRIPTION_STATUSES) as Record<SubscriptionStatus, string>;
 
-export const STATUS_COLORS: Record<SubscriptionStatus, string> = {
-  active: 'bg-green-100 text-green-700',
-  suspended: 'bg-amber-100 text-amber-700',
-  cancelled: 'bg-gray-100 text-gray-500',
-};
+export const STATUS_COLORS = toClasses(SUBSCRIPTION_STATUSES) as Record<SubscriptionStatus, string>;
 
-export const DUE_STATUS_LABELS: Record<NonNullable<SubscriptionDueStatus>, string> = {
-  overdue: 'En retard',
-  due_today: "Aujourd'hui",
-  due_soon: 'Bientôt',
-  upcoming: 'À venir',
-};
+export const DUE_STATUS_LABELS = toLabels(SUBSCRIPTION_DUE_STATUSES) as Record<NonNullable<SubscriptionDueStatus>, string>;
 
-export const DUE_STATUS_COLORS: Record<NonNullable<SubscriptionDueStatus>, string> = {
-  overdue: 'text-red-600',
-  due_today: 'text-orange-600',
-  due_soon: 'text-amber-600',
-  upcoming: 'text-gray-600',
-};
+export const DUE_STATUS_COLORS = toTextClasses(SUBSCRIPTION_DUE_STATUSES) as Record<NonNullable<SubscriptionDueStatus>, string>;
 
-export const PAYMENT_STATUS_LABELS: Record<SubscriptionPaymentStatus, string> = {
-  pending: 'À payer',
-  scheduled: 'Programmé',
-  completed: 'Payé',
-  overdue: 'En retard',
-};
+export const PAYMENT_STATUS_LABELS = toLabels(SUBSCRIPTION_PAYMENT_STATUSES) as Record<SubscriptionPaymentStatus, string>;
 
-export const PAYMENT_STATUS_COLORS: Record<SubscriptionPaymentStatus, string> = {
-  pending: 'bg-amber-100 text-amber-700',
-  scheduled: 'bg-blue-100 text-blue-700',
-  completed: 'bg-green-100 text-green-700',
-  overdue: 'bg-red-100 text-red-700',
-};
+export const PAYMENT_STATUS_COLORS = toClasses(SUBSCRIPTION_PAYMENT_STATUSES) as Record<SubscriptionPaymentStatus, string>;

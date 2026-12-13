@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
+import { SUPPLIER_INVOICE_STATUSES, statusVariants as toVariants, statusLabels as toLabels } from '@/lib/constants/statuses';
 
 interface SupplierInvoice {
   id: string;
@@ -32,17 +33,9 @@ interface SupplierInvoice {
   created_at: string;
 }
 
-const statusVariants: Record<string, 'gray' | 'blue' | 'green' | 'yellow' | 'red'> = {
-  pending: 'yellow',
-  paid: 'green',
-  overdue: 'red',
-};
+const statusVariants = toVariants(SUPPLIER_INVOICE_STATUSES);
 
-const statusLabels: Record<string, string> = {
-  pending: 'En attente',
-  paid: 'Payée',
-  overdue: 'En retard',
-};
+const statusLabels = toLabels(SUPPLIER_INVOICE_STATUSES);
 
 export default function SupplierInvoiceDetailPage() {
   const params = useParams();

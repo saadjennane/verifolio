@@ -9,6 +9,7 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
+import { SUPPLIER_INVOICE_STATUSES, SUPPLIER_QUOTE_STATUSES, statusVariants as toVariants, statusLabels as toLabels } from '@/lib/constants/statuses';
 
 interface Supplier {
   id: string;
@@ -41,21 +42,9 @@ interface SupplierInvoice {
   status: string;
 }
 
-const statusVariants: Record<string, 'gray' | 'blue' | 'green' | 'yellow' | 'red'> = {
-  pending: 'yellow',
-  accepted: 'green',
-  rejected: 'red',
-  paid: 'green',
-  overdue: 'red',
-};
+const statusVariants = toVariants({ ...SUPPLIER_INVOICE_STATUSES, ...SUPPLIER_QUOTE_STATUSES });
 
-const statusLabels: Record<string, string> = {
-  pending: 'En attente',
-  accepted: 'Accepté',
-  rejected: 'Refusé',
-  paid: 'Payée',
-  overdue: 'En retard',
-};
+const statusLabels = toLabels({ ...SUPPLIER_INVOICE_STATUSES, ...SUPPLIER_QUOTE_STATUSES });
 
 export default function SupplierDetailPage() {
   const params = useParams();

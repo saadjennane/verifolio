@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
+import { CONSULTATION_STATUSES, SUPPLIER_QUOTE_STATUSES, statusVariants as toVariants, statusLabels as toLabels } from '@/lib/constants/statuses';
 
 interface Consultation {
   id: string;
@@ -33,23 +34,9 @@ interface SupplierQuote {
   } | null;
 }
 
-const statusVariants: Record<string, 'gray' | 'blue' | 'green' | 'yellow' | 'red'> = {
-  open: 'blue',
-  closed: 'green',
-  cancelled: 'gray',
-  pending: 'yellow',
-  accepted: 'green',
-  rejected: 'red',
-};
+const statusVariants = toVariants({ ...CONSULTATION_STATUSES, ...SUPPLIER_QUOTE_STATUSES });
 
-const statusLabels: Record<string, string> = {
-  open: 'En cours',
-  closed: 'Clôturée',
-  cancelled: 'Annulée',
-  pending: 'En attente',
-  accepted: 'Accepté',
-  rejected: 'Refusé',
-};
+const statusLabels = toLabels({ ...CONSULTATION_STATUSES, ...SUPPLIER_QUOTE_STATUSES });
 
 export default function ConsultationDetailPage() {
   const params = useParams();

@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { Badge } from '@/components/ui/Badge';
 import { getCurrencySymbol } from '@/lib/utils/currency';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
+import { DEAL_MISSION_STATUSES, statusVariants as toVariants, statusLabels as toLabels } from '@/lib/constants/statuses';
 
 interface ClientDealsMissionsSectionProps {
   clientId: string;
@@ -29,41 +30,9 @@ interface MissionItem {
 
 type TabId = 'deals' | 'missions';
 
-const statusLabels: Record<string, string> = {
-  // Deal statuses
-  new: 'Nouveau',
-  draft: 'Brouillon',
-  sent: 'Envoyé',
-  won: 'Gagné',
-  lost: 'Perdu',
-  archived: 'Archivé',
-  // Mission statuses
-  in_progress: 'En cours',
-  delivered: 'Livrée',
-  to_invoice: 'À facturer',
-  invoiced: 'Facturée',
-  paid: 'Payée',
-  closed: 'Fermée',
-  cancelled: 'Annulée',
-};
+const statusLabels = toLabels(DEAL_MISSION_STATUSES);
 
-const statusVariants: Record<string, 'gray' | 'blue' | 'green' | 'yellow' | 'red'> = {
-  // Deal statuses
-  new: 'blue',
-  draft: 'gray',
-  sent: 'yellow',
-  won: 'green',
-  lost: 'red',
-  archived: 'gray',
-  // Mission statuses
-  in_progress: 'blue',
-  delivered: 'green',
-  to_invoice: 'yellow',
-  invoiced: 'yellow',
-  paid: 'green',
-  closed: 'gray',
-  cancelled: 'red',
-};
+const statusVariants = toVariants(DEAL_MISSION_STATUSES);
 
 export function ClientDealsMissionsSection({ clientId, currency = DEFAULT_CURRENCY }: ClientDealsMissionsSectionProps) {
   const [activeTab, setActiveTab] = useState<TabId>('deals');

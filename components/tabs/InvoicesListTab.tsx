@@ -6,6 +6,7 @@ import { useTabsStore } from '@/lib/stores/tabs-store';
 import { useRefreshTrigger } from '@/lib/hooks/useRefreshTrigger';
 import { Button, Badge } from '@/components/ui';
 import type { InvoiceStatus } from '@/lib/supabase/types';
+import { INVOICE_STATUSES, statusConfig as toConfig, getInvoiceDisplayStatus } from '@/lib/constants/statuses';
 
 interface Invoice {
   id: string;
@@ -18,13 +19,7 @@ interface Invoice {
   client: { nom: string } | null;
 }
 
-const statusConfig: Record<InvoiceStatus, { label: string; variant: 'gray' | 'blue' | 'green' | 'yellow' | 'red' }> = {
-  brouillon: { label: 'Brouillon', variant: 'gray' },
-  envoyee: { label: 'Envoyée', variant: 'blue' },
-  partielle: { label: 'Paiement partiel', variant: 'yellow' },
-  payee: { label: 'Payée', variant: 'green' },
-  annulee: { label: 'Annulée', variant: 'red' },
-};
+const statusConfig = toConfig(INVOICE_STATUSES);
 
 export function InvoicesListTab() {
   const { openTab } = useTabsStore();
@@ -110,7 +105,7 @@ export function InvoicesListTab() {
         {invoices.length > 0 ? (
           <div className="bg-white rounded-lg border border-gray-200 divide-y divide-gray-200">
             {invoices.map((invoice) => {
-              const config = statusConfig[invoice.status] || statusConfig.brouillon;
+              const config = statusConfig[getInvoiceDisplayStatus(invoice)] || statusConfig.brouillon;
               return (
                 <button
                   key={invoice.id}
