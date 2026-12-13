@@ -56,8 +56,13 @@ WHERE NOT EXISTS (
 DO $$
 DECLARE
   t TEXT;
+  owner_col TEXT;
 BEGIN
   FOREACH t IN ARRAY ARRAY['deals', 'proposals', 'quotes', 'invoices', 'missions'] LOOP
+    -- proposals is owned through owner_user_id, the other tables through user_id
+    SELECT column_name INTO owner_col FROM information_schema.columns
+     WHERE table_schema = 'public' AND table_name = t AND column_name IN ('user_id', 'owner_user_id')
+     ORDER BY column_name = 'user_id' DESC LIMIT 1;
     IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = t) THEN
       EXECUTE format('ALTER TABLE %I ADD COLUMN IF NOT EXISTS service_type TEXT', t);
       EXECUTE format('ALTER TABLE %I DROP CONSTRAINT IF EXISTS %I', t, t || '_service_type_check');
@@ -65,7 +70,7 @@ BEGIN
         'ALTER TABLE %I ADD CONSTRAINT %I CHECK (service_type IS NULL OR service_type IN (''conseil'', ''mentalisme''))',
         t, t || '_service_type_check'
       );
-      EXECUTE format('CREATE INDEX IF NOT EXISTS %I ON %I (user_id, service_type)', 'idx_' || t || '_service_type', t);
+      EXECUTE format('CREATE INDEX IF NOT EXISTS %I ON %I (%I, service_type)', 'idx_' || t || '_service_type', t, owner_col);
     END IF;
   END LOOP;
 END $$;
