@@ -413,6 +413,68 @@ export const toolDefinitions = [
   {
     type: 'function' as const,
     function: {
+      name: 'list_calendar_events',
+      description:
+        "Lire l'agenda Google de l'utilisateur entre deux dates (heure du Maroc). Utiliser pour « qu'est-ce que j'ai jeudi », « mon planning de la semaine », « quand est mon rendez-vous avec X ».",
+      parameters: {
+        type: 'object',
+        properties: {
+          from: { type: 'string', description: 'Premier jour AAAA-MM-JJ (défaut : aujourd’hui)' },
+          to: { type: 'string', description: 'Dernier jour AAAA-MM-JJ inclus (défaut : dans 7 jours)' },
+          query: { type: 'string', description: 'Texte ou adresse e-mail à chercher (optionnel)' },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: 'function' as const,
+    function: {
+      name: 'find_free_slots',
+      description:
+        "Trouver des créneaux libres dans l'agenda (heure du Maroc, jours ouvrés, 9h–19h par défaut). À utiliser avant de proposer une date à un client ou de créer un rendez-vous.",
+      parameters: {
+        type: 'object',
+        properties: {
+          from: { type: 'string', description: 'Premier jour AAAA-MM-JJ (défaut : aujourd’hui)' },
+          to: { type: 'string', description: 'Dernier jour AAAA-MM-JJ inclus (défaut : dans 7 jours)' },
+          duration_minutes: { type: 'number', description: 'Durée voulue en minutes (défaut 60)' },
+          day_start: { type: 'string', description: 'Début de journée HH:MM (défaut 09:00)' },
+          day_end: { type: 'string', description: 'Fin de journée HH:MM (défaut 19:00)' },
+          include_weekends: { type: 'boolean', description: 'Inclure samedi et dimanche (défaut non)' },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: 'function' as const,
+    function: {
+      name: 'create_calendar_event',
+      description:
+        "Créer un rendez-vous dans l'agenda Google de l'utilisateur, avec invitation des participants. Vérifie d'abord la disponibilité avec find_free_slots ou list_calendar_events, puis appelle directement l'outil : l'utilisateur valide dans l'interface avant toute création. Rattache le rendez-vous au client, deal ou mission concerné quand il est connu.",
+      parameters: {
+        type: 'object',
+        properties: {
+          title: { type: 'string', description: 'Titre (ex. « Rendez-vous UM6P : spectacle du 20 décembre »)' },
+          start: { type: 'string', description: 'Début AAAA-MM-JJTHH:MM, heure du Maroc' },
+          end: { type: 'string', description: 'Fin AAAA-MM-JJTHH:MM (sinon duration_minutes)' },
+          duration_minutes: { type: 'number', description: 'Durée si pas de fin (défaut 60)' },
+          location: { type: 'string', description: 'Lieu ou lien visio (optionnel)' },
+          description: { type: 'string', description: 'Notes (optionnel)' },
+          attendees: { type: 'string', description: 'Adresses e-mail des invités, séparées par des virgules (optionnel)' },
+          send_invitations: { type: 'boolean', description: 'Envoyer les invitations Google aux invités (défaut oui)' },
+          client_id: { type: 'string', description: 'Client concerné (optionnel)' },
+          deal_id: { type: 'string', description: 'Deal concerné (optionnel)' },
+          mission_id: { type: 'string', description: 'Mission concernée (optionnel)' },
+        },
+        required: ['title', 'start'],
+      },
+    },
+  },
+  {
+    type: 'function' as const,
+    function: {
       name: 'list_inbox',
       description:
         "Lister les e-mails reçus dans la boîte Gmail de l'utilisateur, déjà triés (résumé, catégorie, urgence, action suggérée, client reconnu). Synchronise la boîte si besoin. Utiliser pour « mes mails », « qui m'a écrit », « à quoi dois-je répondre ».",
@@ -2271,6 +2333,9 @@ export type ToolName =
   | 'mark_invoice_paid'
   | 'send_email'
   | 'send_custom_email'
+  | 'list_calendar_events'
+  | 'find_free_slots'
+  | 'create_calendar_event'
   | 'list_inbox'
   | 'get_email'
   | 'reply_email'

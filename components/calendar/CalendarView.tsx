@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -77,6 +77,10 @@ const MONTHS = [
   'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'
 ];
 
+// Events per displayed period, kept across tab switches (module scope)
+const eventsCache = new Map<string, CalendarEvent[]>();
+const cacheTimes = new Map<string, number>();
+
 export function CalendarView() {
   const { openTab } = useTabsStore();
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -107,58 +111,69 @@ export function CalendarView() {
     }
   }, [currentDate, viewMode]);
 
-  // Check connection status
-  useEffect(() => {
-    const checkConnection = async () => {
-      try {
-        const res = await fetch('/api/calendar/auth');
-        if (res.ok) {
-          const data = await res.json();
-          setConnected(data.connected);
+  // Load events: one request (status + events), cached per period so that
+  // coming back to a week is instant; the neighbouring periods are prefetched.
+  const loadRange = useCallback(
+    async (range: { start: Date; end: Date }, opts: { background?: boolean; force?: boolean } = {}) => {
+      const key = `${range.start.toISOString()}|${range.end.toISOString()}`;
+      const cached = eventsCache.get(key);
+      if (cached && !opts.force) {
+        if (!opts.background) {
+          setEvents(cached);
+          setConnected(true);
+          setLoading(false);
         }
-      } catch {
-        setConnected(false);
+        // Fresh enough: no refetch within 60 s
+        if (Date.now() - (cacheTimes.get(key) ?? 0) < 60_000) return;
+      } else if (!opts.background) {
+        setLoading(true);
       }
-    };
-    checkConnection();
-  }, []);
-
-  // Fetch events
-  useEffect(() => {
-    if (connected === false) {
-      setLoading(false);
-      return;
-    }
-    if (connected === null) return;
-
-    const fetchEvents = async () => {
-      setLoading(true);
-      setError(null);
-
       try {
         const params = new URLSearchParams({
-          timeMin: dateRange.start.toISOString(),
-          timeMax: dateRange.end.toISOString(),
-          maxResults: '100',
+          timeMin: range.start.toISOString(),
+          timeMax: range.end.toISOString(),
+          maxResults: '250',
         });
-
         const res = await fetch(`/api/calendar/events?${params}`);
-        if (!res.ok) {
-          const data = await res.json();
-          throw new Error(data.error || 'Erreur de chargement');
-        }
-
         const data = await res.json();
-        setEvents(data.events || []);
+        if (!res.ok) throw new Error(data.error || 'Erreur de chargement');
+        if (data.connected === false) {
+          if (!opts.background) setConnected(false);
+          return;
+        }
+        eventsCache.set(key, data.events || []);
+        cacheTimes.set(key, Date.now());
+        if (!opts.background) {
+          setConnected(true);
+          setError(null);
+          setEvents(data.events || []);
+        }
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Erreur inconnue');
+        if (!opts.background) setError(err instanceof Error ? err.message : 'Erreur inconnue');
       } finally {
-        setLoading(false);
+        if (!opts.background) setLoading(false);
       }
-    };
+    },
+    []
+  );
 
-    fetchEvents();
-  }, [connected, dateRange]);
+  useEffect(() => {
+    let cancelled = false;
+    loadRange(dateRange).then(() => {
+      if (cancelled) return;
+      // Prefetch previous and next periods in the background
+      const span = dateRange.end.getTime() - dateRange.start.getTime();
+      for (const shift of [span, -span]) {
+        loadRange(
+          { start: new Date(dateRange.start.getTime() + shift), end: new Date(dateRange.end.getTime() + shift) },
+          { background: true }
+        );
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [dateRange, loadRange]);
 
   // Navigation
   const navigate = (direction: 'prev' | 'next' | 'today') => {
@@ -297,7 +312,7 @@ export function CalendarView() {
 
       {/* Calendar content */}
       <div className="flex-1 overflow-auto">
-        {loading ? (
+        {loading && events.length === 0 ? (
           <div className="flex items-center justify-center h-full">
             <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
           </div>
@@ -336,11 +351,7 @@ export function CalendarView() {
         onCreated={() => {
           setModalOpen(false);
           // Refresh events
-          setLoading(true);
-          fetch(`/api/calendar/events?timeMin=${dateRange.start.toISOString()}&timeMax=${dateRange.end.toISOString()}`)
-            .then((res) => res.json())
-            .then((data) => setEvents(data.events || []))
-            .finally(() => setLoading(false));
+          loadRange(dateRange, { force: true });
         }}
       />
     </div>

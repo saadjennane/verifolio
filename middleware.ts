@@ -51,9 +51,12 @@ export async function middleware(request: NextRequest) {
     }
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims verifies the session JWT locally (signature check against the
+  // project's public keys, cached), instead of a network call to Supabase Auth
+  // on every request. Route handlers still call getUser() for their own checks.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const claims = claimsData?.claims;
+  const user = claims?.sub ? { id: claims.sub, email: (claims.email as string | undefined) ?? null } : null;
 
   // Rediriger vers /login si non authentifié
   if (!user) {

@@ -181,10 +181,12 @@ export async function updateCachedEventMetadata(
  * Enrich Google Calendar events with Verifolio entity data
  */
 export async function enrichEvents(
-  events: GoogleCalendarEvent[]
+  events: GoogleCalendarEvent[],
+  ctx?: { supabase: Awaited<ReturnType<typeof createClient>>; userId: string }
 ): Promise<EnrichedCalendarEvent[]> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  // Reuse the caller's client and user when given (saves an auth round trip)
+  const supabase = ctx?.supabase ?? (await createClient());
+  const user = ctx ? { id: ctx.userId } : (await supabase.auth.getUser()).data.user;
 
   if (!user || events.length === 0) {
     return events.map(e => ({ ...e, linkedEntities: {} }));

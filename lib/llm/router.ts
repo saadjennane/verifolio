@@ -1,6 +1,7 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { invalidRecipients, parseRecipients, sendCustomEmail, sendDocumentEmail } from '@/lib/email/agentEmail';
 import { listInbox, getEmail, replyEmail, markEmailHandled } from '@/lib/gmail/tools';
+import { listCalendarEventsTool, findFreeSlotsTool, createCalendarEventTool } from '@/lib/calendar/tools';
 import type { ToolName } from './tools';
 import { generateDocNumber, DEFAULT_PATTERNS } from '@/lib/numbering/generateDocNumber';
 import { getCurrencySymbol } from '@/lib/utils/currency';
@@ -145,6 +146,12 @@ async function executeToolCallInternal(
       return await sendEmailTool(supabase, userId, args);
     case 'send_custom_email':
       return await sendCustomEmailTool(supabase, userId, args);
+    case 'list_calendar_events':
+      return await listCalendarEventsTool(supabase, userId as string, args);
+    case 'find_free_slots':
+      return await findFreeSlotsTool(supabase, userId as string, args);
+    case 'create_calendar_event':
+      return await createCalendarEventTool(supabase, userId as string, args);
     case 'list_inbox':
       return userId ? await listInbox(supabase, userId, args) : { success: false, message: 'Utilisateur non authentifié' };
     case 'get_email':

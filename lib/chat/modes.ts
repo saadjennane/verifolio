@@ -70,6 +70,8 @@ export function getModeConfig(mode: ChatMode): ChatModeConfig {
 
 // Actions de lecture seules (autorisées en mode PLAN)
 export const READ_ONLY_TOOLS = [
+  'list_calendar_events',
+  'find_free_slots',
   'list_inbox',
   'get_email',
   'list_clients',
@@ -132,6 +134,7 @@ export const SAFE_WRITE_TOOLS = [
 
 // Actions critiques (toujours demander confirmation)
 export const CRITICAL_TOOLS = [
+  'create_calendar_event',
   'send_email',
   'send_custom_email',
   'reply_email',

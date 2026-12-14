@@ -101,6 +101,9 @@ const TOOL_LABELS: Record<string, string> = {
   // Actions
   send_email: 'Envoyer l\'email',
   send_custom_email: 'Envoyer l\'email',
+  list_calendar_events: 'Lire l\'agenda',
+  find_free_slots: 'Chercher un créneau libre',
+  create_calendar_event: 'Créer un rendez-vous',
   list_inbox: 'Lire la boîte mail',
   get_email: 'Lire l\'e-mail',
   reply_email: 'Répondre à l\'e-mail',

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { listEvents, createEvent } from '@/lib/calendar/google-calendar';
+import { createEvent } from '@/lib/calendar/google-calendar';
+import { CalendarNotConnectedError, getCalendarToken } from '@/lib/calendar/agenda';
 import { enrichEvents, linkEvent } from '@/lib/calendar/calendar-links';
 import type { CreateCalendarEventPayload } from '@/lib/calendar/types';
 
@@ -15,29 +16,42 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url);
-    const timeMin = searchParams.get('timeMin') || new Date().toISOString();
+    const params = new URLSearchParams({
+      timeMin: searchParams.get('timeMin') || new Date().toISOString(),
+      maxResults: String(Math.min(parseInt(searchParams.get('maxResults') || '50', 10) || 50, 250)),
+      singleEvents: 'true',
+      orderBy: 'startTime',
+    });
     const timeMax = searchParams.get('timeMax');
-    const maxResults = searchParams.get('maxResults');
+    if (timeMax) params.set('timeMax', timeMax);
     const calendarId = searchParams.get('calendarId') || 'primary';
 
-    const result = await listEvents({
-      calendarId,
-      timeMin,
-      timeMax: timeMax || undefined,
-      maxResults: maxResults ? parseInt(maxResults, 10) : 50,
-    });
+    // One request: connection status + events (the view no longer asks for the status first)
+    let token: string;
+    try {
+      token = await getCalendarToken(supabase, user.id);
+    } catch (error) {
+      if (error instanceof CalendarNotConnectedError) return NextResponse.json({ connected: false, events: [] });
+      throw error;
+    }
 
-    if (!result) {
+    const res = await fetch(
+      `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?${params}`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    if (!res.ok) {
+      console.error('Failed to list events:', res.status, await res.text());
       return NextResponse.json(
-        { error: 'Impossible de récupérer les événements. Vérifiez la connexion Google Calendar.' },
+        { error: 'Impossible de récupérer les événements. Vérifiez la connexion Google Agenda.' },
         { status: 400 }
       );
     }
+    const result = (await res.json()) as { items?: import('@/lib/calendar/types').GoogleCalendarEvent[]; nextPageToken?: string };
 
-    // Enrich events with Verifolio data
-    const enrichedEvents = await enrichEvents(result.items || []);
+    const enrichedEvents = await enrichEvents(result.items || [], { supabase, userId: user.id });
 
     return NextResponse.json({
+      connected: true,
       events: enrichedEvents,
       nextPageToken: result.nextPageToken,
     });

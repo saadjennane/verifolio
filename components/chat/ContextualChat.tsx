@@ -1090,5 +1090,8 @@ function describePendingAction(tool: string, args: Record<string, unknown>): str
     const to = String(args.to_email ?? args.to ?? '');
     return `Brouillon d'e-mail à ${to} — objet : « ${String(args.subject ?? '')} ».\n\n${String(args.body ?? '')}`;
   }
+  if (tool === 'create_calendar_event') {
+    return `Rendez-vous proposé : « ${String(args.title ?? '')} » le ${String(args.start ?? '')}${args.attendees ? ` avec ${String(args.attendees)}` : ''}, en attente de validation.`;
+  }
   return `Action proposée : ${tool}, en attente de confirmation.`;
 }

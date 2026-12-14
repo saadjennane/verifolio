@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Mail, Paperclip, Check, X, Loader2, AlertTriangle } from 'lucide-react';
+import { Mail, Paperclip, Check, X, Loader2, AlertTriangle, CalendarPlus } from 'lucide-react';
 import type { PendingAction } from '@/lib/chat/context';
 import { getStepLabelFromTool } from '@/lib/chat/working';
 
@@ -23,6 +23,16 @@ function str(v: unknown): string {
  */
 export function PendingActionCard({ action, onConfirm, onCancel }: Props) {
   const isEmail = EMAIL_TOOLS.has(action.tool);
+  const isEvent = action.tool === 'create_calendar_event';
+  const [ev, setEv] = useState({
+    title: str(action.args.title),
+    start: str(action.args.start).slice(0, 16),
+    end: str(action.args.end).slice(0, 16),
+    duration: String(action.args.duration_minutes ?? (action.args.end ? '' : 60)),
+    attendees: str(action.args.attendees),
+    location: str(action.args.location),
+    invite: action.args.send_invitations !== false,
+  });
   const toKey = action.tool === 'send_email' ? 'to_email' : 'to';
   const [to, setTo] = useState(str(action.args[toKey]));
   const [subject, setSubject] = useState(str(action.args.subject));
@@ -36,6 +46,21 @@ export function PendingActionCard({ action, onConfirm, onCancel }: Props) {
   const attachmentLabel = attachment === 'invoice' ? 'Facture (PDF)' : attachment === 'quote' ? 'Devis (PDF)' : '';
 
   const submit = () => {
+    if (isEvent) {
+      const { end: _end, duration_minutes: _d, ...rest } = action.args;
+      void _end;
+      void _d;
+      onConfirm({
+        ...rest,
+        title: ev.title,
+        start: ev.start,
+        ...(ev.end ? { end: ev.end } : { duration_minutes: Number(ev.duration) || 60 }),
+        attendees: ev.attendees,
+        location: ev.location,
+        send_invitations: ev.invite,
+      });
+      return;
+    }
     onConfirm(isEmail ? { ...action.args, [toKey]: to, subject, body } : action.args);
   };
 
@@ -45,8 +70,22 @@ export function PendingActionCard({ action, onConfirm, onCancel }: Props) {
   return (
     <div className="w-full max-w-[92%] rounded-2xl border border-primary/30 bg-card p-3.5 shadow-sm">
       <div className="mb-2.5 flex items-center gap-2 text-sm font-medium">
-        {isEmail ? <Mail className="h-4 w-4 text-primary" /> : <AlertTriangle className="h-4 w-4 text-amber-500" />}
-        <span>{action.tool === 'reply_email' ? 'Brouillon de réponse' : isEmail ? 'Brouillon d’e-mail' : `Confirmer : ${getStepLabelFromTool(action.tool, action.args)}`}</span>
+        {isEmail ? (
+          <Mail className="h-4 w-4 text-primary" />
+        ) : isEvent ? (
+          <CalendarPlus className="h-4 w-4 text-primary" />
+        ) : (
+          <AlertTriangle className="h-4 w-4 text-amber-500" />
+        )}
+        <span>
+          {action.tool === 'reply_email'
+            ? 'Brouillon de réponse'
+            : isEmail
+              ? 'Brouillon d’e-mail'
+              : isEvent
+                ? 'Nouveau rendez-vous (heure du Maroc)'
+                : `Confirmer : ${getStepLabelFromTool(action.tool, action.args)}`}
+        </span>
       </div>
 
       {isEmail ? (
@@ -73,6 +112,44 @@ export function PendingActionCard({ action, onConfirm, onCancel }: Props) {
               <Paperclip className="h-3 w-3" />
               {attachmentLabel}
             </div>
+          )}
+        </div>
+      ) : isEvent ? (
+        <div className="space-y-2">
+          <label className="block text-xs text-muted-foreground">
+            Titre
+            <input className={inputClass} value={ev.title} onChange={(e) => setEv({ ...ev, title: e.target.value })} disabled={!editable} />
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block text-xs text-muted-foreground">
+              Début
+              <input type="datetime-local" className={inputClass} value={ev.start} onChange={(e) => setEv({ ...ev, start: e.target.value })} disabled={!editable} />
+            </label>
+            {ev.end ? (
+              <label className="block text-xs text-muted-foreground">
+                Fin
+                <input type="datetime-local" className={inputClass} value={ev.end} onChange={(e) => setEv({ ...ev, end: e.target.value })} disabled={!editable} />
+              </label>
+            ) : (
+              <label className="block text-xs text-muted-foreground">
+                Durée (min)
+                <input type="number" min={5} step={15} className={inputClass} value={ev.duration} onChange={(e) => setEv({ ...ev, duration: e.target.value })} disabled={!editable} />
+              </label>
+            )}
+          </div>
+          <label className="block text-xs text-muted-foreground">
+            Invités (e-mails séparés par des virgules)
+            <input className={inputClass} value={ev.attendees} onChange={(e) => setEv({ ...ev, attendees: e.target.value })} disabled={!editable} />
+          </label>
+          <label className="block text-xs text-muted-foreground">
+            Lieu
+            <input className={inputClass} value={ev.location} onChange={(e) => setEv({ ...ev, location: e.target.value })} disabled={!editable} />
+          </label>
+          {ev.attendees.trim() && (
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              <input type="checkbox" checked={ev.invite} onChange={(e) => setEv({ ...ev, invite: e.target.checked })} disabled={!editable} />
+              Envoyer les invitations Google aux invités
+            </label>
           )}
         </div>
       ) : (
@@ -102,10 +179,10 @@ export function PendingActionCard({ action, onConfirm, onCancel }: Props) {
             <button
               type="button"
               onClick={submit}
-              disabled={isEmail && (!to.trim() || !subject.trim() || !body.trim())}
+              disabled={(isEmail && (!to.trim() || !subject.trim() || !body.trim())) || (isEvent && (!ev.title.trim() || !ev.start))}
               className="rounded-full bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
             >
-              {isEmail ? 'Envoyer' : 'Confirmer'}
+              {isEmail ? 'Envoyer' : isEvent ? 'Créer le rendez-vous' : 'Confirmer'}
             </button>
           </>
         )}

@@ -6,6 +6,7 @@ import { useTabsStore } from '@/lib/stores/tabs-store';
 import { Badge, Button, Card } from '@/components/ui';
 import { EntityTasksSection } from '@/components/tasks/EntityTasksSection';
 import { EntityEmailsSection } from '@/components/inbox/EntityEmailsSection';
+import { EntityAppointmentsSection } from '@/components/calendar/EntityAppointmentsSection';
 import { getCurrencySymbol } from '@/lib/utils/currency';
 import { Building2 } from 'lucide-react';
 import type { Client } from '@/lib/supabase/types';
@@ -584,6 +585,14 @@ export function ClientDetailTab({ clientId }: ClientDetailTabProps) {
         )}
 
         {/* Section Taches */}
+        {client && (
+          <Card className="mt-6">
+            <div className="p-6">
+              <EntityAppointmentsSection entityType="client" entityId={client.id} />
+            </div>
+          </Card>
+        )}
+
         {client && (
           <Card className="mt-6">
             <div className="p-6">

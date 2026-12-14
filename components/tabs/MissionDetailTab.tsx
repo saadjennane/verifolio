@@ -11,6 +11,7 @@ import { MissionContactsEditor } from '@/components/missions/MissionContactsEdit
 import { AdminChecklist, type ChecklistItem } from '@/components/ui/AdminChecklist';
 import { EntityTasksSection } from '@/components/tasks/EntityTasksSection';
 import { EntityEmailsSection } from '@/components/inbox/EntityEmailsSection';
+import { EntityAppointmentsSection } from '@/components/calendar/EntityAppointmentsSection';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { getCurrencySymbol } from '@/lib/utils/currency';
 import { getTagColorClass, type TagColor } from '@/lib/constants/badges-tags';
@@ -992,6 +993,13 @@ export function MissionDetailTab({ missionId }: MissionDetailTabProps) {
               onSelect={addBadge}
               existingBadges={mission.badges?.map(b => b.badge) || []}
             />
+          </div>
+        </Card>
+
+        {/* Rendez-vous */}
+        <Card className="lg:col-span-2">
+          <div className="p-6">
+            <EntityAppointmentsSection entityType="mission" entityId={missionId} />
           </div>
         </Card>
 
