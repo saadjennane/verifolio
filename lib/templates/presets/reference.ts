@@ -36,16 +36,20 @@ export function renderReference(context: RenderContext, colors: PresetColors): s
     <div class="document">
       <div class="document-content">
         ${renderHeader(context)}
+        <div class="gap"></div>
         <div class="meta-row">
           ${renderDocInfo(context, docLabel)}
           ${renderClient(context)}
         </div>
+        <div class="gap"></div>
         ${renderItems(context, currency)}
+        <div class="gap"></div>
         <div class="totals-row">
           ${renderTotals(context, currency)}
           ${renderAmountDue(context, currency)}
         </div>
         ${renderNotes(context)}
+        <div class="gap gap-last"></div>
         <div class="bottom-row">
           ${renderBank(context)}
           ${renderSignature()}
@@ -310,7 +314,11 @@ function getStyles(colors: PresetColors): string {
     body { font-family: ${getFontStack(fontFamily)}; font-size: 10pt; line-height: 1.5; color: #1f2937; background: #fff; }
 
     .document { width: 210mm; min-height: 297mm; margin: 0 auto; padding: 14mm 18mm 12mm; box-sizing: border-box; display: flex; flex-direction: column; background: #fff; }
-    .document-content { flex: 1 1 auto; }
+    /* Free space on a short document is shared between the blocks (.gap, capped),
+       the rest goes above the bank/signature row, so nothing piles up at the top. */
+    .document-content { flex: 1 1 auto; display: flex; flex-direction: column; }
+    .gap { flex: 1 1 0; min-height: 0; max-height: 16mm; }
+    .gap-last { max-height: 22mm; }
 
     ${getZoneInteractiveStyles()}
 
@@ -318,13 +326,13 @@ function getStyles(colors: PresetColors): string {
     .nw { white-space: nowrap; }
 
     /* Header */
-    .zone-header { margin-bottom: 7mm; }
+    .zone-header { margin-bottom: 8mm; }
     .logo { display: block; max-height: 20mm; max-width: 80mm; object-fit: contain; margin-bottom: 5mm; }
     .company-name { font-size: 15pt; font-weight: 700; color: ${accent}; }
     .company-name-large { font-size: 24pt; font-weight: 300; letter-spacing: 0.5px; }
 
     /* Meta */
-    .meta-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12mm; margin-bottom: 8mm; font-size: 10.5pt; line-height: 1.75; }
+    .meta-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12mm; margin-bottom: 9mm; font-size: 10.5pt; line-height: 1.75; }
     .meta-label { font-weight: 600; color: ${accent}; }
     .meta-date { font-weight: 700; }
     .zone-client { text-align: right; }
@@ -332,7 +340,7 @@ function getStyles(colors: PresetColors): string {
     .client-empty { color: #9ca3af; font-style: italic; }
 
     /* Items */
-    .zone-items { margin-bottom: 8mm; }
+    .zone-items { margin-bottom: 9mm; }
     table.items { width: 100%; border-collapse: collapse; }
     table.items th { background: ${accent}; color: #fff; font-weight: 700; font-size: 9.5pt; padding: 9px 12px; text-align: center; }
     table.items th.c-desc { text-align: center; }
@@ -344,7 +352,7 @@ function getStyles(colors: PresetColors): string {
     .items-empty { color: #9ca3af; font-style: italic; text-align: center; padding: 20px; }
 
     /* Totals */
-    .totals-row { display: flex; justify-content: space-between; align-items: stretch; gap: 10mm; margin-bottom: 8mm; }
+    .totals-row { display: flex; justify-content: space-between; align-items: stretch; gap: 10mm; margin-bottom: 9mm; }
     .zone-totals { flex: 0 0 44%; }
     table.totals { width: 100%; border-collapse: collapse; }
     table.totals td { padding: 8px 12px; border-bottom: 1px solid #e3e7ee; }
@@ -365,7 +373,7 @@ function getStyles(colors: PresetColors): string {
 
     /* Bank + signature */
     .block-title { font-size: 9pt; font-weight: 700; color: ${accent}; margin-bottom: 6px; }
-    .bottom-row { display: flex; justify-content: space-between; gap: 12mm; margin-bottom: 8mm; }
+    .bottom-row { display: flex; justify-content: space-between; gap: 12mm; margin: auto 0 8mm; }
     .zone-payment { font-size: 9.5pt; line-height: 1.7; }
     /* Label only; the empty space below is left for the stamp */
     .zone-signature { flex: 0 0 62mm; min-height: 30mm; text-align: right; }
