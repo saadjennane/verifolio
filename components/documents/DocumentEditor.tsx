@@ -15,6 +15,7 @@ import type { Client, Company, LineItemInput } from '@/lib/supabase/types';
 import type { TemplateConfig } from '@/lib/types/settings';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 import { isServiceType, type ServiceType } from '@/lib/constants/service-types';
+import { toVatWithholdingRate, type VatWithholdingRate } from '@/lib/invoices/vatWithholding';
 
 // ============================================================================
 // Types
@@ -37,6 +38,8 @@ export interface DocumentData {
   bc_number?: string;
   /** Discount amount HT, printed only when > 0 */
   discount_amount?: number;
+  /** Invoices: VAT withheld at source by the client (0, 75 or 100 % of the VAT) */
+  vat_withholding_rate?: VatWithholdingRate;
   total_ht: number;
   total_tva: number;
   total_ttc: number;
@@ -47,10 +50,15 @@ export interface DocumentData {
 interface SavedExtras {
   bc: boolean;
   discount: boolean;
+  withholding?: boolean;
 }
 
 function savedExtras(doc: DocumentData): SavedExtras {
-  return { bc: !!doc.bc_number?.trim(), discount: (Number(doc.discount_amount) || 0) > 0 };
+  return {
+    bc: !!doc.bc_number?.trim(),
+    discount: (Number(doc.discount_amount) || 0) > 0,
+    withholding: (doc.vat_withholding_rate || 0) > 0,
+  };
 }
 
 /**
@@ -65,6 +73,10 @@ function extraColumns(doc: DocumentData, saved: SavedExtras | null): Record<stri
   const discount = Number(doc.discount_amount) || 0;
   if (discount > 0) out.discount_amount = discount;
   else if (saved?.discount) out.discount_amount = 0;
+  // Migration 107; quotes have no such column (undefined there)
+  const withholding = doc.vat_withholding_rate;
+  if (withholding) out.vat_withholding_rate = withholding;
+  else if (withholding === 0 && saved?.withholding) out.vat_withholding_rate = 0;
   return out;
 }
 
@@ -105,6 +117,7 @@ const createEmptyDocument = (type: DocumentType, currency?: string): DocumentDat
   date_emission: new Date().toISOString().split('T')[0],
   date_validite: type === 'quote' ? '' : undefined,
   date_echeance: type === 'invoice' ? '' : undefined,
+  vat_withholding_rate: type === 'invoice' ? 0 : undefined,
   status: 'brouillon',
   devise: currency || DEFAULT_CURRENCY,
   total_ht: 0,
@@ -154,6 +167,13 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
   const [templateConfig, setTemplateConfig] = useState<Partial<TemplateConfig>>({});
   const [companyFields, setCompanyFields] = useState<{ key: string; label: string; value: string }[]>([]);
   const [clientFields, setClientFields] = useState<{ key: string; label: string; value: string }[]>([]);
+
+  // New invoice: start from the client's usual VAT withholding (editable on the invoice)
+  const clientWithholding = toVatWithholdingRate(client?.vat_withholding_rate);
+  useEffect(() => {
+    if (type !== 'invoice' || isEditing) return;
+    setDocument(prev => ({ ...prev, vat_withholding_rate: clientWithholding }));
+  }, [type, isEditing, client?.id, clientWithholding]);
 
   // Show modal automatically if entity is required but not provided
   const requiresDeal = type === 'quote' && !isEditing && !dealId;
@@ -275,7 +295,11 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
 
         // Find client
         const docClient = clientsData?.find(c => c.id === docData.client_id);
-        loadedExtras.current = { bc: !!docData.bc_number, discount: Number(docData.discount_amount) > 0 };
+        loadedExtras.current = {
+          bc: !!docData.bc_number,
+          discount: Number(docData.discount_amount) > 0,
+          withholding: Number(docData.vat_withholding_rate) > 0,
+        };
         if (docClient) setClient(docClient);
 
         setDocument({
@@ -289,6 +313,7 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
           service_type: isServiceType(docData.service_type) ? docData.service_type : null,
           bc_number: (docData.bc_number as string) || '',
           discount_amount: Number(docData.discount_amount) || 0,
+          vat_withholding_rate: type === 'invoice' ? toVatWithholdingRate(docData.vat_withholding_rate) : undefined,
           total_ht: Number(docData.total_ht),
           total_tva: Number(docData.total_tva),
           total_ttc: Number(docData.total_ttc),

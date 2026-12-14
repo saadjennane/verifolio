@@ -11,6 +11,20 @@ const ALLOWED_MIME_TYPES = [
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
 /**
+ * Two documents attached to an invoice share this route:
+ * - default: the stamped/signed invoice
+ * - ?kind=vat-certificate: the client's VAT withholding certificate (migration 107)
+ */
+const KINDS = {
+  stamped: { column: 'stamped_document_url', folder: 'stamped', label: 'Facture cachetee' },
+  'vat-certificate': { column: 'vat_withholding_certificate_url', folder: 'vat-certificate', label: 'Attestation de retenue' },
+} as const;
+
+function kindOf(request: NextRequest) {
+  return request.nextUrl.searchParams.get('kind') === 'vat-certificate' ? KINDS['vat-certificate'] : KINDS.stamped;
+}
+
+/**
  * POST /api/invoices/[id]/stamped-document
  * Upload stamped/signed invoice document
  */
@@ -20,6 +34,7 @@ export async function POST(
 ) {
   try {
     const { id: invoiceId } = await params;
+    const kind = kindOf(request);
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
@@ -30,7 +45,7 @@ export async function POST(
     // Verify invoice exists and belongs to user
     const { data: invoice, error: invoiceError } = await supabase
       .from('invoices')
-      .select('id, numero, stamped_document_url')
+      .select(`id, numero, ${kind.column}`)
       .eq('id', invoiceId)
       .eq('user_id', user.id)
       .single();
@@ -64,16 +79,17 @@ export async function POST(
     }
 
     // Delete previous stamped document if exists
-    if (invoice.stamped_document_url) {
+    const previous = (invoice as Record<string, string | null>)[kind.column];
+    if (previous) {
       await supabase.storage
         .from('verifolio-docs')
-        .remove([invoice.stamped_document_url]);
+        .remove([previous]);
     }
 
     // Generate storage path
     const ext = file.name.split('.').pop()?.toLowerCase() || 'pdf';
     const uuid = crypto.randomUUID();
-    const storagePath = `${user.id}/invoices/${invoiceId}/stamped/${uuid}.${ext}`;
+    const storagePath = `${user.id}/invoices/${invoiceId}/${kind.folder}/${uuid}.${ext}`;
 
     // Upload to Supabase Storage
     const { error: uploadError } = await supabase.storage
@@ -94,7 +110,7 @@ export async function POST(
     // Update invoice with stamped document URL
     const { error: updateError } = await supabase
       .from('invoices')
-      .update({ stamped_document_url: storagePath })
+      .update({ [kind.column]: storagePath })
       .eq('id', invoiceId);
 
     if (updateError) {
@@ -109,8 +125,8 @@ export async function POST(
 
     return NextResponse.json({
       data: {
-        stamped_document_url: storagePath,
-        message: 'Facture cachetee ajoutee avec succes',
+        [kind.column]: storagePath,
+        message: `${kind.label} ajoutee avec succes`,
       },
     });
   } catch (error) {
@@ -129,6 +145,7 @@ export async function GET(
 ) {
   try {
     const { id: invoiceId } = await params;
+    const kind = kindOf(request);
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
@@ -139,7 +156,7 @@ export async function GET(
     // Get invoice with stamped document URL
     const { data: invoice, error: invoiceError } = await supabase
       .from('invoices')
-      .select('stamped_document_url')
+      .select(kind.column)
       .eq('id', invoiceId)
       .eq('user_id', user.id)
       .single();
@@ -148,9 +165,10 @@ export async function GET(
       return NextResponse.json({ error: 'Facture non trouvee' }, { status: 404 });
     }
 
-    if (!invoice.stamped_document_url) {
+    const path = (invoice as Record<string, string | null>)[kind.column];
+    if (!path) {
       return NextResponse.json(
-        { error: 'Aucune facture cachetee pour ce document' },
+        { error: `${kind.label} : aucun document` },
         { status: 404 }
       );
     }
@@ -158,7 +176,7 @@ export async function GET(
     // Generate signed URL (1 hour validity)
     const { data: signedUrl, error: signedError } = await supabase.storage
       .from('verifolio-docs')
-      .createSignedUrl(invoice.stamped_document_url, 3600);
+      .createSignedUrl(path, 3600);
 
     if (signedError || !signedUrl) {
       console.error('Signed URL error:', signedError);
@@ -190,6 +208,7 @@ export async function DELETE(
 ) {
   try {
     const { id: invoiceId } = await params;
+    const kind = kindOf(request);
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
@@ -200,7 +219,7 @@ export async function DELETE(
     // Get invoice with stamped document URL
     const { data: invoice, error: invoiceError } = await supabase
       .from('invoices')
-      .select('stamped_document_url')
+      .select(kind.column)
       .eq('id', invoiceId)
       .eq('user_id', user.id)
       .single();
@@ -209,9 +228,10 @@ export async function DELETE(
       return NextResponse.json({ error: 'Facture non trouvee' }, { status: 404 });
     }
 
-    if (!invoice.stamped_document_url) {
+    const path = (invoice as Record<string, string | null>)[kind.column];
+    if (!path) {
       return NextResponse.json(
-        { error: 'Aucune facture cachetee a supprimer' },
+        { error: `${kind.label} : aucun document a supprimer` },
         { status: 404 }
       );
     }
@@ -219,7 +239,7 @@ export async function DELETE(
     // Delete from storage
     const { error: deleteError } = await supabase.storage
       .from('verifolio-docs')
-      .remove([invoice.stamped_document_url]);
+      .remove([path]);
 
     if (deleteError) {
       console.error('Storage delete error:', deleteError);
@@ -229,7 +249,7 @@ export async function DELETE(
     // Clear invoice stamped_document_url
     const { error: updateError } = await supabase
       .from('invoices')
-      .update({ stamped_document_url: null })
+      .update({ [kind.column]: null })
       .eq('id', invoiceId);
 
     if (updateError) {
@@ -241,7 +261,7 @@ export async function DELETE(
     }
 
     return NextResponse.json({
-      data: { message: 'Facture cachetee supprimee' },
+      data: { message: `${kind.label} supprimee` },
     });
   } catch (error) {
     console.error('DELETE /api/invoices/[id]/stamped-document error:', error);

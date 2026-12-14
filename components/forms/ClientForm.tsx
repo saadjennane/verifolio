@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { Button, Input, Select, PhoneInput, Textarea } from '@/components/ui';
 import type { Client, ClientType } from '@/lib/supabase/types';
 import type { CustomField } from '@/lib/types/settings';
+import { toVatWithholdingRate, type VatWithholdingRate } from '@/lib/invoices/vatWithholding';
 
 interface ClientFormProps {
   client?: Client;
@@ -24,6 +25,7 @@ export function ClientForm({ client, onSuccess, onCancel, embedded }: ClientForm
   const [telephone, setTelephone] = useState(client?.telephone || '');
   const [adresse, setAdresse] = useState(client?.adresse || '');
   const [vatEnabled, setVatEnabled] = useState(client?.vat_enabled ?? true);
+  const [vatWithholding, setVatWithholding] = useState<VatWithholdingRate>(toVatWithholdingRate(client?.vat_withholding_rate));
 
   // Custom fields
   const [customFields, setCustomFields] = useState<CustomField[]>([]);
@@ -111,6 +113,8 @@ export function ClientForm({ client, onSuccess, onCancel, embedded }: ClientForm
       telephone: telephone || null,
       adresse: adresse || null,
       vat_enabled: vatEnabled,
+      // Sent only when used or to clear it, so saving works before migration 107
+      ...(vatWithholding || client?.vat_withholding_rate ? { vat_withholding_rate: vatEnabled ? vatWithholding : 0 } : {}),
     };
 
     const { data: { user } } = await supabase.auth.getUser();
@@ -232,6 +236,25 @@ export function ClientForm({ client, onSuccess, onCancel, embedded }: ClientForm
           Client soumis à la TVA (appliquée par défaut sur les documents)
         </label>
       </div>
+
+      {/* Retenue de TVA à la source : pre-ticks the box on this client's new invoices */}
+      {vatEnabled && (
+        <div className="flex items-center gap-2">
+          <label htmlFor="vat_withholding_rate" className="text-sm text-gray-700">
+            Retenue de TVA à la source
+          </label>
+          <select
+            id="vat_withholding_rate"
+            value={vatWithholding}
+            onChange={(e) => setVatWithholding(toVatWithholdingRate(e.target.value))}
+            className="text-sm border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+          >
+            <option value={0}>Aucune</option>
+            <option value={100}>100 % (le client paie le HT)</option>
+            <option value={75}>75 % (attestation de régularité fiscale)</option>
+          </select>
+        </div>
+      )}
 
       {/* Custom fields */}
       {customFields.length > 0 && (

@@ -239,6 +239,11 @@ export const toolDefinitions = [
             type: 'string',
             description: 'Date d\'échéance (format YYYY-MM-DD)',
           },
+          vat_withholding_rate: {
+            type: 'number',
+            enum: [0, 75, 100],
+            description: 'Retenue de TVA à la source par le client, en % de la TVA (0, 75 ou 100). Omis : taux habituel du client. Le client paie alors le TTC moins la TVA retenue.',
+          },
           notes: {
             type: 'string',
             description: 'Notes additionnelles (optionnel)',
@@ -273,7 +278,7 @@ export const toolDefinitions = [
     type: 'function' as const,
     function: {
       name: 'update_invoice',
-      description: 'Modifier une facture existante (numéro, date, notes, etc.). La facture doit être en brouillon.',
+      description: 'Modifier une facture existante (numéro, date, notes, retenue de TVA à la source). La facture doit être en brouillon, sauf pour la seule retenue de TVA.',
       parameters: {
         type: 'object',
         properties: {
@@ -296,6 +301,11 @@ export const toolDefinitions = [
           date_echeance: {
             type: 'string',
             description: 'Nouvelle date d\'échéance (format YYYY-MM-DD)',
+          },
+          vat_withholding_rate: {
+            type: 'number',
+            enum: [0, 75, 100],
+            description: 'Retenue de TVA à la source (0, 75 ou 100 % de la TVA). Modifiable même si la facture est envoyée.',
           },
           notes: {
             type: 'string',

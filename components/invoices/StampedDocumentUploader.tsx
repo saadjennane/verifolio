@@ -5,17 +5,43 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Upload, Eye, RefreshCw, Trash2 } from 'lucide-react';
 
+type AttachmentKind = 'stamped' | 'vat-certificate';
+
+const TEXTS: Record<AttachmentKind, { added: string; removed: string; confirm: string; present: string; missing: string; add: string }> = {
+  stamped: {
+    added: 'Facture cachetee ajoutee',
+    removed: 'Facture cachetee supprimee',
+    confirm: 'Supprimer la facture cachetee ?',
+    present: 'Cachetee',
+    missing: 'Non cachetee',
+    add: 'Ajouter facture cachetee',
+  },
+  'vat-certificate': {
+    added: 'Attestation ajoutee',
+    removed: 'Attestation supprimee',
+    confirm: 'Supprimer l’attestation de retenue ?',
+    present: 'Attestation recue',
+    missing: 'Attestation a recevoir',
+    add: 'Ajouter l’attestation',
+  },
+};
+
 interface StampedDocumentUploaderProps {
   invoiceId: string;
   stampedDocumentUrl: string | null;
   onUploadComplete?: () => void;
+  /** Which invoice attachment: the stamped invoice (default) or the VAT withholding certificate */
+  kind?: AttachmentKind;
 }
 
 export function StampedDocumentUploader({
   invoiceId,
   stampedDocumentUrl,
   onUploadComplete,
+  kind = 'stamped',
 }: StampedDocumentUploaderProps) {
+  const t = TEXTS[kind];
+  const endpoint = `/api/invoices/${invoiceId}/stamped-document${kind === 'stamped' ? '' : `?kind=${kind}`}`;
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +75,7 @@ export function StampedDocumentUploader({
       const formData = new FormData();
       formData.append('file', file);
 
-      const res = await fetch(`/api/invoices/${invoiceId}/stamped-document`, {
+      const res = await fetch(endpoint, {
         method: 'POST',
         body: formData,
       });
@@ -61,7 +87,7 @@ export function StampedDocumentUploader({
         return;
       }
 
-      setSuccessMessage('Facture cachetee ajoutee');
+      setSuccessMessage(t.added);
       onUploadComplete?.();
     } catch (err) {
       console.error('Error uploading stamped document:', err);
@@ -79,7 +105,7 @@ export function StampedDocumentUploader({
     setError(null);
 
     try {
-      const res = await fetch(`/api/invoices/${invoiceId}/stamped-document`);
+      const res = await fetch(endpoint);
       const data = await res.json();
 
       if (res.ok && data.data?.url) {
@@ -94,14 +120,14 @@ export function StampedDocumentUploader({
   }
 
   async function handleDelete() {
-    if (!confirm('Supprimer la facture cachetee ?')) return;
+    if (!confirm(t.confirm)) return;
 
     setDeleting(true);
     setError(null);
     setSuccessMessage(null);
 
     try {
-      const res = await fetch(`/api/invoices/${invoiceId}/stamped-document`, {
+      const res = await fetch(endpoint, {
         method: 'DELETE',
       });
 
@@ -112,7 +138,7 @@ export function StampedDocumentUploader({
         return;
       }
 
-      setSuccessMessage('Facture cachetee supprimee');
+      setSuccessMessage(t.removed);
       onUploadComplete?.();
     } catch (err) {
       console.error('Error deleting stamped document:', err);
@@ -139,8 +165,8 @@ export function StampedDocumentUploader({
 
       {/* Status badge */}
       <div className="flex items-center gap-2 mb-3">
-        <Badge variant={hasDocument ? 'green' : 'gray'}>
-          {hasDocument ? 'Cachetee' : 'Non cachetee'}
+        <Badge variant={hasDocument ? 'green' : kind === 'stamped' ? 'gray' : 'yellow'}>
+          {hasDocument ? t.present : t.missing}
         </Badge>
       </div>
 
@@ -163,7 +189,7 @@ export function StampedDocumentUploader({
             loading={uploading}
           >
             <Upload className="w-4 h-4 mr-1.5" />
-            Ajouter facture cachetee
+            {t.add}
           </Button>
         ) : (
           <>

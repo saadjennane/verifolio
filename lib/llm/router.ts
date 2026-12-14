@@ -23,6 +23,7 @@ import {
 import type { TaskEntityType } from '@/lib/tasks/types';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 import { isServiceType } from '@/lib/constants/service-types';
+import { netToCollect, toVatWithholdingRate } from '@/lib/invoices/vatWithholding';
 
 type Supabase = SupabaseClient;
 
@@ -1080,6 +1081,23 @@ async function createInvoice(
     return { success: false, message: 'Veuillez spécifier un client' };
   }
 
+  // La mission (donc le deal) doit exister avant de créer la facture
+  const { data: mission } = await supabase
+    .from('missions')
+    .select('id, title')
+    .eq('id', missionId)
+    .maybeSingle();
+  if (!mission) {
+    return { success: false, message: 'Mission introuvable. Utilise list_missions pour trouver la bonne mission.' };
+  }
+
+  // Retenue de TVA à la source : taux donné, sinon celui du client
+  let withholdingRate = toVatWithholdingRate(args.vat_withholding_rate);
+  if (args.vat_withholding_rate === undefined) {
+    const { data: clientRow } = await supabase.from('clients').select('vat_withholding_rate').eq('id', clientId).maybeSingle();
+    withholdingRate = toVatWithholdingRate(clientRow?.vat_withholding_rate);
+  }
+
   // Récupérer les paramètres company
   const { data: company } = userId
     ? await supabase
@@ -1140,6 +1158,7 @@ async function createInvoice(
       user_id: userId || null,
       client_id: clientId,
       quote_id: quoteId || null,
+      mission_id: mission.id,
       numero,
       date_emission: new Date().toISOString().split('T')[0],
       date_echeance: dateEcheance || null,
@@ -1149,6 +1168,7 @@ async function createInvoice(
       total_tva: totalTVA,
       total_ttc: totalHT + totalTVA,
       notes: notes || null,
+      ...(withholdingRate ? { vat_withholding_rate: withholdingRate } : {}),
     })
     .select('*, client:clients(nom)')
     .single();
@@ -1165,34 +1185,25 @@ async function createInvoice(
 
   await supabase.from('invoice_line_items').insert(lineItemsWithInvoiceId);
 
-  // Lier à la mission si spécifié
-  let missionName = '';
-  if (missionId) {
-    // Vérifier que la mission existe et récupérer son nom
-    const { data: mission } = await supabase
-      .from('missions')
-      .select('name')
-      .eq('id', missionId)
-      .single();
-
-    if (mission) {
-      await supabase.from('mission_invoices').insert({
-        mission_id: missionId,
-        invoice_id: invoice.id,
-      });
-      missionName = mission.name;
-    }
-  }
+  // Lier à la mission (et donc à son deal)
+  await supabase.from('mission_invoices').insert({
+    mission_id: mission.id,
+    invoice_id: invoice.id,
+  });
+  const missionName = mission.title;
 
   // Note: Le compteur est maintenant géré automatiquement par generateDocNumber
 
   const clientNom = (invoice.client as { nom: string })?.nom || 'Client';
 
   const missionInfo = missionName ? `\nMission: ${missionName}` : '';
+  const withholdingInfo = withholdingRate
+    ? `\nRetenue de TVA à la source ${withholdingRate} % : net à percevoir ${netToCollect(totalHT + totalTVA, totalTVA, withholdingRate).toFixed(2)} ${getCurrencySymbol(currency)}`
+    : '';
   return {
     success: true,
     data: invoice,
-    message: `Facture ${numero} créée pour ${clientNom}.${missionInfo}\nTotal: ${(totalHT + totalTVA).toFixed(2)} ${getCurrencySymbol(currency)} TTC\n(ID: ${invoice.id})`,
+    message: `Facture ${numero} créée pour ${clientNom}.${missionInfo}\nTotal: ${(totalHT + totalTVA).toFixed(2)} ${getCurrencySymbol(currency)} TTC${withholdingInfo}\n(ID: ${invoice.id})`,
   };
 }
 
@@ -1234,7 +1245,9 @@ async function listInvoices(
   const invoiceList = data.map(i => {
     const clientNom = (i.client as { nom: string })?.nom || 'N/A';
     const currencySymbol = getCurrencySymbol(i.devise);
-    return `- ${i.numero} [ID: ${i.id}]: ${clientNom} - ${Number(i.total_ttc).toFixed(2)} ${currencySymbol} (${i.status})`;
+    const rate = toVatWithholdingRate(i.vat_withholding_rate);
+    const net = rate ? ` – retenue TVA ${rate} %, net à percevoir ${netToCollect(i.total_ttc, i.total_tva, rate).toFixed(2)} ${currencySymbol}` : '';
+    return `- ${i.numero} [ID: ${i.id}]: ${clientNom} - ${Number(i.total_ttc).toFixed(2)} ${currencySymbol} TTC${net} (${i.status})`;
   }).join('\n');
 
   return {
@@ -1255,6 +1268,9 @@ async function updateInvoice(
   const dateEmission = args.date_emission as string | undefined;
   const dateEcheance = args.date_echeance as string | undefined;
   const notes = args.notes as string | undefined;
+  const withholdingArg = args.vat_withholding_rate;
+  // La retenue concerne le paiement : modifiable même sur une facture envoyée
+  const onlyWithholding = withholdingArg !== undefined && !newNumero && !dateEmission && !dateEcheance && notes === undefined;
 
   // Rechercher par numéro si pas d'ID
   if (!invoiceId && invoiceNumero) {
@@ -1271,7 +1287,7 @@ async function updateInvoice(
     const { data: found } = await searchQuery.single();
     if (found) {
       invoiceId = found.id;
-      if (found.status !== 'brouillon') {
+      if (found.status !== 'brouillon' && !onlyWithholding) {
         return {
           success: false,
           message: `La facture ${invoiceNumero} est en statut "${found.status}". Seules les factures en brouillon peuvent être modifiées.`,
@@ -1295,16 +1311,22 @@ async function updateInvoice(
     return { success: false, message: 'Facture non trouvée.' };
   }
 
-  if (invoice.status !== 'brouillon') {
+  if (invoice.status !== 'brouillon' && !onlyWithholding) {
     return {
       success: false,
-      message: `La facture ${invoice.numero} est en statut "${invoice.status}". Seules les factures en brouillon peuvent être modifiées.`,
+      message: `La facture ${invoice.numero} est en statut "${invoice.status}". Seules les factures en brouillon peuvent être modifiées (sauf la retenue de TVA à la source).`,
     };
   }
 
   // Construire l'objet de mise à jour
   const updateData: Record<string, unknown> = {};
   const changes: string[] = [];
+
+  if (withholdingArg !== undefined) {
+    const rate = toVatWithholdingRate(withholdingArg);
+    updateData.vat_withholding_rate = rate;
+    changes.push(rate ? `Retenue de TVA à la source : ${rate} %` : 'Sans retenue de TVA à la source');
+  }
 
   if (newNumero) {
     updateData.numero = newNumero;

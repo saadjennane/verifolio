@@ -6,6 +6,7 @@ import type { Client, Company, LineItemInput } from '@/lib/supabase/types';
 import type { DocumentType, DocumentData, DocumentSettings } from './DocumentEditor';
 import type { TemplateConfig } from '@/lib/types/settings';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
+import { netToCollect, toVatWithholdingRate, vatWithholdingAmount, VAT_WITHHOLDING_LABEL } from '@/lib/invoices/vatWithholding';
 
 // ============================================================================
 // Types
@@ -578,6 +579,11 @@ export function DocumentEditorPage({
   const isInvoice = type === 'invoice';
   const title = isInvoice ? 'FACTURE' : 'DEVIS';
 
+  // Retenue de TVA à la source : the client pays the net, the invoice stays TTC
+  const withholdingRate = isInvoice ? toVatWithholdingRate(document.vat_withholding_rate) : 0;
+  const withheld = vatWithholdingAmount(document.total_tva, withholdingRate);
+  const amountDue = netToCollect(document.total_ttc, document.total_tva, withholdingRate);
+
   // State for numero editing
   const [isEditingNumero, setIsEditingNumero] = useState(false);
   const [tempNumero, setTempNumero] = useState(document.numero || '');
@@ -840,16 +846,16 @@ export function DocumentEditorPage({
               className="text-[9pt] font-semibold uppercase tracking-wide mb-1"
               style={{ color: primaryColor }}
             >
-              {isInvoice ? 'Montant total dû' : 'Total devis'}
+              {isInvoice ? (withholdingRate ? 'Net à percevoir' : 'Montant total dû') : 'Total devis'}
             </div>
             <div
               className="text-[18pt] font-bold"
               style={{ color: primaryColor }}
             >
-              {formatCurrency(document.total_ttc, currencySymbol)}
+              {formatCurrency(amountDue, currencySymbol)}
             </div>
             <div className="text-[8pt] text-gray-500 mt-2 italic">
-              {numberToWords(document.total_ttc, document.devise)}
+              {numberToWords(amountDue, document.devise)}
             </div>
           </div>
 
@@ -921,6 +927,40 @@ export function DocumentEditorPage({
                 {formatCurrency(document.total_ttc, currencySymbol)}
               </span>
             </div>
+
+            {isInvoice && settings.showTva && (
+              <div className="px-4 py-2 border-t border-gray-200 text-[9pt]">
+                <label className="flex items-center gap-2 text-gray-600 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={withholdingRate > 0}
+                    onChange={(e) => onUpdateDocument({ vat_withholding_rate: e.target.checked ? 100 : 0 })}
+                    className="rounded border-gray-300"
+                  />
+                  {VAT_WITHHOLDING_LABEL}
+                </label>
+                {withholdingRate > 0 && (
+                  <div className="mt-2 space-y-1">
+                    <div className="flex justify-between items-center">
+                      <select
+                        aria-label="Taux de retenue"
+                        value={withholdingRate}
+                        onChange={(e) => onUpdateDocument({ vat_withholding_rate: toVatWithholdingRate(e.target.value) })}
+                        className="bg-transparent border-0 focus:ring-0 p-0 pr-6 text-[9pt] text-gray-600"
+                      >
+                        <option value={100}>100 % de la TVA</option>
+                        <option value={75}>75 % (attestation de régularité)</option>
+                      </select>
+                      <span className="text-gray-900">− {formatCurrency(withheld, currencySymbol)}</span>
+                    </div>
+                    <div className="flex justify-between font-semibold text-gray-900">
+                      <span>Net à percevoir</span>
+                      <span>{formatCurrency(amountDue, currencySymbol)}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 

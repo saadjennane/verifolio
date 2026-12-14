@@ -131,6 +131,8 @@ export interface Client {
   adresse: string | null;
   notes: string | null;
   vat_enabled: boolean;
+  /** Retenue de TVA à la source pratiquée par ce client (0, 75 ou 100 %) */
+  vat_withholding_rate?: 0 | 75 | 100;
   logo_url: string | null;
   logo_source: ClientLogoSource | null;
   logo_updated_at: string | null;
@@ -188,6 +190,14 @@ export interface Invoice {
   pdf_url: string | null;
   stamped_document_url: string | null;
   vat_enabled: boolean;
+  /** Retenue de TVA à la source (0, 75 ou 100 % de la TVA), migration 107 */
+  vat_withholding_rate?: 0 | 75 | 100;
+  /** Calculé : TVA retenue par le client */
+  vat_withholding_amount?: number;
+  /** Calculé : net à percevoir (TTC moins la TVA retenue) */
+  amount_due?: number;
+  /** Attestation de retenue remise par le client (bucket verifolio-docs) */
+  vat_withholding_certificate_url?: string | null;
   created_at: string;
   updated_at: string;
 }

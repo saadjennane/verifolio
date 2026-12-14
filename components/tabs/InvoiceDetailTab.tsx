@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import type { InvoiceStatus, InvoiceWithClientAndItems, Company } from '@/lib/supabase/types';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
+import { netToCollect, toVatWithholdingRate, vatWithholdingAmount, VAT_WITHHOLDING_LABEL } from '@/lib/invoices/vatWithholding';
 import { INVOICE_STATUSES, statusConfig as toConfig, getInvoiceDisplayStatus } from '@/lib/constants/statuses';
 
 interface InvoiceDetailTabProps {
@@ -206,7 +207,10 @@ export function InvoiceDetailTab({ invoiceId }: InvoiceDetailTabProps) {
 
   const config = statusConfig[invoice ? getInvoiceDisplayStatus(invoice) : 'brouillon'] || statusConfig.brouillon;
   const currency = company?.default_currency || DEFAULT_CURRENCY;
-  const remaining = paymentSummary?.remaining ?? invoice?.total_ttc ?? 0;
+  const withholdingRate = toVatWithholdingRate(invoice?.vat_withholding_rate);
+  const withheld = vatWithholdingAmount(invoice?.total_tva || 0, withholdingRate);
+  const amountDue = netToCollect(invoice?.total_ttc || 0, invoice?.total_tva || 0, withholdingRate);
+  const remaining = paymentSummary?.remaining ?? amountDue;
   const totalPaid = paymentSummary?.total_paid ?? 0;
 
   return (
@@ -279,6 +283,13 @@ export function InvoiceDetailTab({ invoiceId }: InvoiceDetailTabProps) {
               <p className="text-lg font-semibold text-gray-900">
                 {formatCurrency(invoice?.total_ttc || 0, currency)}
               </p>
+              {withholdingRate > 0 && (
+                <p className="text-xs text-gray-500 mt-1">
+                  Retenue TVA {withholdingRate} % : − {formatCurrency(withheld, currency)}
+                  <br />
+                  Net à percevoir : <span className="font-medium text-gray-700">{formatCurrency(amountDue, currency)}</span>
+                </p>
+              )}
             </div>
             <div className="text-center">
               <p className="text-sm text-gray-500">Encaisse</p>
@@ -317,6 +328,34 @@ export function InvoiceDetailTab({ invoiceId }: InvoiceDetailTabProps) {
             }}
           />
         </div>
+
+        {/* VAT withholding certificate (client keeps the VAT and pays it to the DGI) */}
+        {withholdingRate > 0 && (
+          <div className="bg-white border border-gray-200 rounded-lg p-4 mb-6">
+            <h3 className="text-sm font-medium text-gray-900 mb-1">{VAT_WITHHOLDING_LABEL} ({withholdingRate} %)</h3>
+            <p className="text-xs text-gray-500 mb-3">
+              Le client verse {formatCurrency(withheld, currency)} de TVA à la DGI. Son attestation de retenue
+              permet de déduire ce montant de votre déclaration de TVA.
+            </p>
+            <StampedDocumentUploader
+              kind="vat-certificate"
+              invoiceId={invoiceId}
+              stampedDocumentUrl={invoice?.vat_withholding_certificate_url || null}
+              onUploadComplete={() => {
+                createClient()
+                  .from('invoices')
+                  .select('vat_withholding_certificate_url')
+                  .eq('id', invoiceId)
+                  .single()
+                  .then(({ data }) => {
+                    if (data && invoice) {
+                      setInvoice({ ...invoice, vat_withholding_certificate_url: data.vat_withholding_certificate_url });
+                    }
+                  });
+              }}
+            />
+          </div>
+        )}
 
         {/* Actions + Send History */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
