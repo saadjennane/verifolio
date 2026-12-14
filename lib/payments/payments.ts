@@ -117,7 +117,7 @@ export async function getPayment(
     .from('payments')
     .select(`
       *,
-      client:clients(id, nom),
+      client:clients!payments_client_id_fkey(id, nom),
       invoice:invoices(id, numero, total_ttc),
       mission:missions(id, title)
     `)
@@ -157,7 +157,7 @@ export async function listPayments(
     .from('payments')
     .select(`
       *,
-      client:clients(id, nom),
+      client:clients!payments_client_id_fkey(id, nom),
       invoice:invoices(id, numero, total_ttc),
       mission:missions(id, title)
     `)

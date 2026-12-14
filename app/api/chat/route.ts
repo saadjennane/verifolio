@@ -9,6 +9,7 @@ import { executeToolCall } from '@/lib/llm/router';
 import { getStepLabelFromTool } from '@/lib/chat/working';
 import { ChatRequestSchema, ContextIdSchema, ToolCallSchema, ToolResultSchema } from '@/lib/llm/schemas';
 import { getAgentTools, runAgent } from '@/lib/llm/claude/agent';
+import { buildPromptV2, isPromptV2Enabled } from '@/lib/llm/prompt/v2';
 import { pickChatModel } from '@/lib/llm/claude/models';
 import { createConfirmToken } from '@/lib/chat/confirm-token';
 
@@ -252,17 +253,37 @@ export async function POST(request: Request) {
 
     const executed: ToolExecutionResult[] = [];
 
+    const agentHistory = (history || []).map((m: { role: string; content: string }) => ({
+      role: m.role === 'assistant' ? ('assistant' as const) : ('user' as const),
+      content: m.content,
+    }));
+
+    // Prompt v2 (CHAT_PROMPT_V2): short base + domain packs + matching tools.
+    // Without the flag the original prompt and the full tool list are used.
+    let stablePrompt: string;
+    let tools: ReturnType<typeof getAgentTools>;
+    if (isPromptV2Enabled()) {
+      const v2 = buildPromptV2(mode, { message, history: agentHistory, contextId });
+      stablePrompt = v2.stablePrompt;
+      tools = v2.tools;
+      const d = v2.diagnostics;
+      console.log(
+        `[Chat API] Prompt v2: domains=${d.fallback ? 'all (fallback)' : d.domains.join(',')} ` +
+          `prompt=${d.promptChars} chars, tools=${d.toolCount} (${d.toolChars} chars)`
+      );
+    } else {
+      stablePrompt = getSystemPromptWithMode(mode);
+      tools = getAgentTools(mode);
+    }
+
     const outcome = await withTimeout(
       runAgent({
         client: anthropic,
         model,
-        stablePrompt: getSystemPromptWithMode(mode),
+        stablePrompt,
         dynamicPrompt: await getDynamicContextBlock(supabase, contextId),
-        tools: getAgentTools(mode),
-        history: (history || []).map((m: { role: string; content: string }) => ({
-          role: m.role === 'assistant' ? ('assistant' as const) : ('user' as const),
-          content: m.content,
-        })),
+        tools,
+        history: agentHistory,
         message,
         mode,
         runTool: async (id, name, input) => {

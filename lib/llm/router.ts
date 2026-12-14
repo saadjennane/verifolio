@@ -747,9 +747,49 @@ async function getClientOverview(
   const drafts = invoiceLines.filter(i => i.status === 'brouillon');
   if (drafts.length > 0) message += `\n**Brouillons de facture** : ${drafts.map(i => `${i.numero}${idTag(i.id)}`).join(', ')}`;
 
+  // Invoices of this client's missions addressed to another entity (e.g. a group's
+  // subsidiaries): shown apart so the mission figures and the debt line up
+  const ownIds = new Set(invoices.map(i => i.id));
+  const missionIds = missions.map(m => m.id);
+  let otherLines: Array<{ id: string; numero: string; status: string; devise: string | null; date_emission: string | null; remaining: number; daysLate: number; billedTo: string }> = [];
+  if (missionIds.length > 0) {
+    const [direct, linked] = await Promise.all([
+      supabase.from('invoices').select('id').in('mission_id', missionIds).is('deleted_at', null),
+      supabase.from('mission_invoices').select('invoice_id').in('mission_id', missionIds),
+    ]);
+    const otherIds = [
+      ...new Set([...(direct.data || []).map(r => r.id as string), ...(linked.data || []).map(r => r.invoice_id as string)]),
+    ].filter(id => !ownIds.has(id));
+    if (otherIds.length > 0) {
+      const { data: others } = await supabase
+        .from('invoices')
+        .select('id, numero, status, total_ttc, amount_due, devise, date_emission, date_echeance, client:clients!invoices_client_id_fkey(nom)')
+        .in('id', otherIds)
+        .is('deleted_at', null)
+        .neq('status', 'annulee');
+      const otherCollected = await loadCollectedByInvoice(supabase, (others || []).map(i => i.id));
+      otherLines = (others || []).map(i => {
+        const remaining = remainingOnInvoice(i, otherCollected.get(i.id) || 0);
+        const billed = (Array.isArray(i.client) ? i.client[0] : i.client) as { nom?: string } | null;
+        return { ...i, remaining, daysLate: daysOverdue(i, remaining), billedTo: billed?.nom || 'autre client' };
+      });
+    }
+  }
+  if (otherLines.length > 0) {
+    const otherUnpaid = otherLines.filter(i => i.remaining > 0);
+    message += `\n\n### Factures de ses missions adressées à d'autres entités (${otherLines.length})\n`;
+    message += otherLines
+      .map(i => `• ${i.numero}${idTag(i.id)} – facturée à ${i.billedTo} – ${i.status === 'payee' || i.remaining <= 0 ? 'réglée' : `reste ${money(i.remaining, i.devise)}`}${i.daysLate > 0 ? ` ⚠️ en retard de ${i.daysLate} j` : ''}`)
+      .join('\n');
+    if (otherUnpaid.length > 0) {
+      message = message.replace('**Reste dû** : aucun, ce client est à jour.', '**Reste dû** : aucun sur les factures à son nom.');
+      message += `\n**Reste dû sur ses missions via ces entités** : ${money(otherUnpaid.reduce((s, i) => s + i.remaining, 0))}`;
+    }
+  }
+
   return {
     success: true,
-    data: { client, contacts, deals, missions, quotes, invoices: invoiceLines, totalUnpaid, totalInvoicedHt },
+    data: { client, contacts, deals, missions, quotes, invoices: invoiceLines, otherInvoices: otherLines, totalUnpaid, totalInvoicedHt },
     message,
   };
 }
@@ -4927,7 +4967,7 @@ async function listPaymentsHandler(
     .from('payments')
     .select(`
       *,
-      client:clients(id, nom),
+      client:clients!payments_client_id_fkey(id, nom),
       invoice:invoices(id, numero)
     `)
     .eq('user_id', userId)
