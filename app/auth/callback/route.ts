@@ -14,6 +14,7 @@ export async function GET(request: NextRequest) {
   const origin = requestUrl.origin;
 
   console.log('[auth/callback] code:', code ? 'present' : 'missing', 'origin:', origin);
+  let exchangeError: string | null = null;
 
   if (code) {
     const cookieStore = await cookies();
@@ -44,6 +45,7 @@ export async function GET(request: NextRequest) {
     const exchangeStart = Date.now();
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     console.log('[auth/callback] exchangeCodeForSession:', Date.now() - exchangeStart, 'ms', error ? `error: ${error.message}` : 'success');
+    if (error) exchangeError = error.message;
 
     if (!error && data.user) {
       console.log('[auth/callback] User authenticated:', data.user.id.substring(0, 8));
@@ -84,7 +86,15 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // Erreur OAuth - rediriger vers login avec message d'erreur
-  console.log('[auth/callback] Failed - redirecting to login. Total time:', Date.now() - startTime, 'ms');
-  return NextResponse.redirect(`${origin}/login?error=oauth_error`);
+  // Erreur OAuth : renvoyer le motif (Supabase le passe en paramètre quand il refuse)
+  const reason =
+    requestUrl.searchParams.get('error_description') ||
+    requestUrl.searchParams.get('error') ||
+    exchangeError ||
+    (code ? 'échange du code refusé' : 'aucun code reçu');
+  console.error('[auth/callback] Échec :', reason, '| origin:', origin);
+  const target = new URL('/login', origin);
+  target.searchParams.set('error', 'oauth_error');
+  target.searchParams.set('reason', reason.slice(0, 200));
+  return NextResponse.redirect(target);
 }

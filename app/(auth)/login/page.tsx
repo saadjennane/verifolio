@@ -15,6 +15,7 @@ function LoginForm() {
   const [loading, setLoading] = useState(false);
 
   const oauthError = searchParams.get('error');
+  const oauthReason = searchParams.get('reason');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,7 +81,7 @@ function LoginForm() {
             {oauthError === 'not_allowed'
               ? 'Ce compte n’est pas autorisé à accéder à Verifolio.'
               : oauthError
-                ? 'Erreur de connexion avec Google'
+                ? `Erreur de connexion avec Google${oauthReason ? ` : ${oauthReason}` : ''}`
                 : error}
           </p>
         )}
