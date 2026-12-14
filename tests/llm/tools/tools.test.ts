@@ -499,15 +499,21 @@ describe('Tool: create_invoice', () => {
 });
 
 describe('Tool: mark_invoice_paid', () => {
-  it('marque une facture comme payée', async () => {
+  it('marque une facture envoyée comme payée et enregistre le reste dû comme encaissement', async () => {
     const mockInvoice = {
       id: 'invoice-1',
-      status: 'paid',
-      paid_at: new Date().toISOString(),
+      numero: 'FA-011-26',
+      status: 'envoyee',
+      client_id: 'client-1',
+      total_ttc: 15600,
+      amount_due: 13000,
+      devise: 'MAD',
     };
 
     const supabase = createMockSupabase({
       invoices: { singleData: mockInvoice },
+      payments: { selectData: [] },
+      mission_invoices: { selectData: [{ mission_id: 'mission-1' }] },
     });
 
     const result = await executeToolCall(
@@ -518,6 +524,19 @@ describe('Tool: mark_invoice_paid', () => {
     );
 
     expect(result.success).toBe(true);
+    expect(result.message).toMatch(/13\s000/);
+    const paymentInsert = (supabase.from as ReturnType<typeof vi.fn>).mock.results
+      .map(r => r.value as { insert: ReturnType<typeof vi.fn> })
+      .find(b => b.insert.mock.calls.length > 0);
+    expect(paymentInsert?.insert.mock.calls[0][0]).toMatchObject({ invoice_id: 'invoice-1', amount: 13000, payment_type: 'payment', mission_id: 'mission-1' });
+  });
+
+  it('refuse une facture brouillon', async () => {
+    const supabase = createMockSupabase({
+      invoices: { singleData: { id: 'invoice-1', numero: 'FA-012-26', status: 'brouillon', total_ttc: 100 } },
+    });
+    const result = await executeToolCall(supabase as never, TEST_USER_ID, 'mark_invoice_paid' as ToolName, { invoice_id: 'invoice-1' });
+    expect(result.success).toBe(false);
   });
 
   it('retourne erreur si invoice_id manquant', async () => {

@@ -21,7 +21,7 @@ describe('LLM Behavior: Mission Tools Definition', () => {
     expect(params?.properties).toHaveProperty('title');
     expect(params?.properties).toHaveProperty('description');
     expect(params?.properties).toHaveProperty('estimated_amount');
-    expect(params?.required).toContain('deal_id');
+    expect(params?.properties).toHaveProperty('client_id');
     expect(params?.required).toContain('title');
   });
 
@@ -87,11 +87,12 @@ describe('LLM Behavior: Mission Tools Contract', () => {
     expect(statusProp?.enum).toContain('cancelled');
   });
 
-  it('create_mission requiert deal_id (lien obligatoire avec deal)', () => {
+  it('create_mission part d\'un deal gagné, ou crée un deal gagné pour une mission directe', () => {
     const createMissionTool = toolDefinitions.find(t => t.function.name === 'create_mission');
-    const required = createMissionTool?.function.parameters?.required || [];
+    const description = createMissionTool?.function.description || '';
 
-    expect(required).toContain('deal_id');
+    expect(description).toMatch(/GAGNÉ/);
+    expect(description).toMatch(/Mission directe/);
   });
 });
 
@@ -184,11 +185,10 @@ describe('LLM Behavior: Missions Mode Permissions', () => {
 // ============================================================================
 
 describe('LLM Behavior: Mission Input Validation', () => {
-  it('create_mission requiert obligatoirement "deal_id" et "title"', () => {
+  it('create_mission requiert obligatoirement "title" (deal_id, ou client pour une mission directe)', () => {
     const createMissionTool = toolDefinitions.find(t => t.function.name === 'create_mission');
     const required = createMissionTool?.function.parameters?.required || [];
 
-    expect(required).toContain('deal_id');
     expect(required).toContain('title');
   });
 

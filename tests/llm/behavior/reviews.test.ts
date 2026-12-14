@@ -64,12 +64,14 @@ describe('LLM Behavior: Review Tools Contract', () => {
     expect(publishedProp?.type).toBe('boolean');
   });
 
-  it('create_review_request documente mission_id comme obligatoire', () => {
+  it('create_review_request part d\'une facture envoyée et laisse choisir les destinataires', () => {
     const createReviewRequest = toolDefinitions.find(t => t.function.name === 'create_review_request');
-    const missionIdProp = createReviewRequest?.function.parameters?.properties?.mission_id;
+    const props = createReviewRequest?.function.parameters?.properties || {};
 
-    // La description indique que c'est obligatoire
-    expect(missionIdProp?.description).toContain('OBLIGATOIRE');
+    expect(createReviewRequest?.function.description).toMatch(/facture envoyée/);
+    expect(props).toHaveProperty('invoice_id');
+    expect(props).toHaveProperty('contact_ids');
+    expect(props).toHaveProperty('confirm_same_mission');
   });
 });
 

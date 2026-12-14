@@ -1,6 +1,10 @@
 import { createClient } from '@/lib/supabase/server';
 import { type ContextType } from '@/lib/chat/context';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
+import { getCurrencySymbol } from '@/lib/utils/currency';
+import { loadMissionFinancials, type MissionFinancials } from '@/lib/missions/financials';
+import { loadCollectedByInvoice, remainingOnInvoice } from '@/lib/invoices/collected';
+import { daysOverdue } from '@/lib/invoices/overdue';
 
 // ============================================================================
 // Types
@@ -13,7 +17,7 @@ interface ParsedContext {
 
 interface EntityData {
   [key: string]: unknown;
-  client?: { name?: string } | null;
+  client?: { id?: string; nom?: string } | null;
 }
 
 // ============================================================================
@@ -94,7 +98,7 @@ export async function fetchEntityData(
     if (hasClient && clientId && typeof clientId === 'string') {
       const { data: clientData } = await supabase
         .from('clients')
-        .select('id, name, email, type')
+        .select('id, nom, email, type')
         .eq('id', clientId)
         .single();
 
@@ -115,265 +119,158 @@ export async function fetchEntityData(
 // Entity Summary Formatting
 // ============================================================================
 
-/**
- * Formate le statut en français
- */
+/** Status labels, keyed by the values actually stored in the database */
+const STATUS_LABELS: Partial<Record<ContextType, Record<string, string>>> = {
+  invoice: { brouillon: 'Brouillon', envoyee: 'Envoyée (en attente de paiement)', payee: 'Payée', annulee: 'Annulée' },
+  quote: { brouillon: 'Brouillon', envoye: 'Envoyé', accepted: 'Accepté', refused: 'Refusé' },
+  deal: { new: 'Nouveau', draft: 'En préparation', sent: 'Proposition envoyée', won: 'Gagné', lost: 'Perdu', archived: 'Archivé' },
+  mission: {
+    in_progress: 'En cours',
+    delivered: 'Livrée',
+    to_invoice: 'À facturer',
+    invoiced: 'Facturée',
+    paid: 'Payée',
+    closed: 'Clôturée',
+    cancelled: 'Annulée',
+  },
+  proposal: { DRAFT: 'Brouillon', SENT: 'Envoyée', ACCEPTED: 'Acceptée', REFUSED: 'Refusée' },
+  brief: { DRAFT: 'Brouillon', SENT: 'Envoyé', RESPONDED: 'Répondu' },
+};
+
 function formatStatus(status: string | undefined | null, type: ContextType): string {
   if (!status) return 'Inconnu';
-
-  const statusMaps: Record<string, Record<string, string>> = {
-    invoice: {
-      draft: 'Brouillon',
-      sent: 'Envoyée (en attente de paiement)',
-      paid: 'Payée',
-      cancelled: 'Annulée',
-    },
-    quote: {
-      draft: 'Brouillon',
-      sent: 'Envoyé',
-      accepted: 'Accepté',
-      rejected: 'Refusé',
-      expired: 'Expiré',
-    },
-    deal: {
-      neo: 'Nouveau',
-      draft: 'Brouillon',
-      qualified: 'Qualifié',
-      proposal: 'Proposition envoyée',
-      negotiation: 'Négociation',
-      won: 'Gagné',
-      lost: 'Perdu',
-    },
-    mission: {
-      draft: 'Brouillon',
-      in_progress: 'En cours',
-      delivered: 'Livrée',
-      ready_to_invoice: 'Prête à facturer',
-      completed: 'Terminée',
-      cancelled: 'Annulée',
-    },
-    proposal: {
-      draft: 'Brouillon',
-      sent: 'Envoyée',
-      viewed: 'Vue',
-      accepted: 'Acceptée',
-      rejected: 'Refusée',
-    },
-    brief: {
-      draft: 'Brouillon',
-      sent: 'Envoyé',
-      completed: 'Complété',
-    },
-    review: {
-      pending: 'En attente',
-      received: 'Reçue',
-      published: 'Publiée',
-    },
-  };
-
-  const map = statusMaps[type];
-  if (map && map[status]) {
-    return map[status];
-  }
-
-  return status.charAt(0).toUpperCase() + status.slice(1).replace(/_/g, ' ');
+  return STATUS_LABELS[type]?.[status] || status;
 }
 
-/**
- * Formate une date en français
- */
 function formatDate(dateStr: string | null | undefined): string {
   if (!dateStr) return 'Non définie';
+  const date = new Date(dateStr);
+  if (Number.isNaN(date.getTime())) return dateStr;
+  return date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+}
 
-  try {
-    const date = new Date(dateStr);
-    return date.toLocaleDateString('fr-FR', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    });
-  } catch {
-    return dateStr;
-  }
+function formatAmount(amount: number | string | null | undefined, currency?: string | null): string {
+  if (amount === null || amount === undefined || amount === '') return 'Non défini';
+  return `${(Number(amount) || 0).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} ${getCurrencySymbol(currency || DEFAULT_CURRENCY)}`;
+}
+
+const lines = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join('\n');
+
+/** Figures computed from documents and payments, added by getEntityContextSummary */
+export interface EntityExtras {
+  financials?: MissionFinancials;
+  remaining?: number;
+  daysLate?: number;
 }
 
 /**
- * Formate un montant en euros
+ * Formate les données d'une entité en résumé lisible pour le LLM.
+ * L'ID est toujours donné : le modèle peut l'utiliser directement dans ses outils.
  */
-function formatAmount(amount: number | null | undefined): string {
-  if (amount === null || amount === undefined) return 'Non défini';
-
-  return new Intl.NumberFormat('fr-FR', {
-    style: 'currency',
-    currency: DEFAULT_CURRENCY,
-  }).format(amount);
-}
-
-/**
- * Formate les données d'une entité en résumé lisible pour le LLM
- */
-export function formatEntitySummary(type: ContextType, data: EntityData): string {
-  const clientName = data.client?.name || (data as { name?: string }).name || 'Client inconnu';
+export function formatEntitySummary(type: ContextType, data: EntityData, extras: EntityExtras = {}): string {
+  const d = data as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const client = data.client as { id?: string; nom?: string } | null | undefined;
+  const clientLine = client?.nom ? `- Client : ${client.nom} (ID: ${client.id})` : '';
+  const head = (what: string) => `CONTEXTE ACTUEL :\nTu es sur ${what} (ID: ${d.id}).`;
 
   switch (type) {
-    case 'invoice': {
-      const invoice = data as {
-        numero?: string;
-        total_ttc?: number;
-        status?: string;
-        sent_at?: string;
-        due_date?: string;
-        paid_at?: string;
-        client?: { name?: string };
-      };
-      return `CONTEXTE ACTUEL :
-Tu es sur la page de la facture ${invoice.numero || 'N/A'}.
-- Client : ${invoice.client?.name || clientName}
-- Montant : ${formatAmount(invoice.total_ttc)}
-- Statut : ${formatStatus(invoice.status, 'invoice')}
-${invoice.sent_at ? `- Date d'envoi : ${formatDate(invoice.sent_at)}` : ''}
-${invoice.due_date ? `- Échéance : ${formatDate(invoice.due_date)}` : ''}
-${invoice.paid_at ? `- Payée le : ${formatDate(invoice.paid_at)}` : ''}`;
-    }
+    case 'invoice':
+      return lines(
+        head(`la page de la facture ${d.numero || 'N/A'}`),
+        clientLine,
+        `- Montant : ${formatAmount(d.total_ttc, d.devise)} TTC (${formatAmount(d.total_ht, d.devise)} HT)`,
+        Number(d.vat_withholding_rate) > 0 && `- Retenue de TVA à la source ${d.vat_withholding_rate} % : net à percevoir ${formatAmount(d.amount_due, d.devise)}`,
+        `- Statut : ${formatStatus(d.status, 'invoice')}`,
+        extras.remaining !== undefined && d.status === 'envoyee' && `- Reste dû : ${formatAmount(extras.remaining, d.devise)}`,
+        `- Émise le : ${formatDate(d.date_emission)}`,
+        d.date_echeance && `- Échéance : ${formatDate(d.date_echeance)}`,
+        extras.daysLate ? `- EN RETARD de ${extras.daysLate} jour(s)` : '',
+        d.mission_id && `- Mission liée (ID: ${d.mission_id})`
+      );
 
-    case 'quote': {
-      const quote = data as {
-        numero?: string;
-        total_ttc?: number;
-        status?: string;
-        sent_at?: string;
-        valid_until?: string;
-        client?: { name?: string };
-      };
-      return `CONTEXTE ACTUEL :
-Tu es sur la page du devis ${quote.numero || 'N/A'}.
-- Client : ${quote.client?.name || clientName}
-- Montant : ${formatAmount(quote.total_ttc)}
-- Statut : ${formatStatus(quote.status, 'quote')}
-${quote.sent_at ? `- Envoyé le : ${formatDate(quote.sent_at)}` : ''}
-${quote.valid_until ? `- Valide jusqu'au : ${formatDate(quote.valid_until)}` : ''}`;
-    }
+    case 'quote':
+      return lines(
+        head(`la page du devis ${d.numero || 'N/A'}`),
+        clientLine,
+        `- Montant : ${formatAmount(d.total_ttc, d.devise)} TTC`,
+        `- Statut : ${formatStatus(d.status, 'quote')}`,
+        `- Émis le : ${formatDate(d.date_emission)}`,
+        d.date_validite && `- Valide jusqu'au : ${formatDate(d.date_validite)}`,
+        d.deal_id && `- Deal lié (ID: ${d.deal_id})`
+      );
 
-    case 'deal': {
-      const deal = data as {
-        name?: string;
-        amount?: number;
-        status?: string;
-        created_at?: string;
-        client?: { name?: string };
-      };
-      return `CONTEXTE ACTUEL :
-Tu es sur la page du deal "${deal.name || 'Sans nom'}".
-- Client : ${deal.client?.name || clientName}
-- Montant estimé : ${formatAmount(deal.amount)}
-- Statut : ${formatStatus(deal.status, 'deal')}
-- Créé le : ${formatDate(deal.created_at)}`;
-    }
+    case 'deal':
+      return lines(
+        head(`la page du deal « ${d.title || 'Sans titre'} »`),
+        clientLine,
+        `- Montant : ${formatAmount(d.final_amount || d.estimated_amount)} HT`,
+        `- Statut : ${formatStatus(d.status, 'deal')}`,
+        `- Créé le : ${formatDate(d.created_at)}`,
+        d.mission_id ? `- Mission liée (ID: ${d.mission_id})` : '- Aucune mission liée'
+      );
 
     case 'mission': {
-      const mission = data as {
-        name?: string;
-        total?: number;
-        total_invoiced?: number;
-        status?: string;
-        delivered_at?: string;
-        client?: { name?: string };
-      };
-      const remaining = (mission.total || 0) - (mission.total_invoiced || 0);
-      return `CONTEXTE ACTUEL :
-Tu es sur la page de la mission "${mission.name || 'Sans nom'}".
-- Client : ${mission.client?.name || clientName}
-- Montant total : ${formatAmount(mission.total)}
-- Déjà facturé : ${formatAmount(mission.total_invoiced)}
-- Reste à facturer : ${formatAmount(remaining)}
-- Statut : ${formatStatus(mission.status, 'mission')}
-${mission.delivered_at ? `- Livrée le : ${formatDate(mission.delivered_at)}` : ''}`;
+      const f = extras.financials;
+      return lines(
+        head(`la page de la mission « ${d.title || 'Sans titre'} »`),
+        clientLine,
+        `- Statut : ${formatStatus(d.status, 'mission')}`,
+        f && `- Prévu : ${formatAmount(f.plannedHt)} HT`,
+        f && `- Facturé : ${formatAmount(f.invoicedHt)} HT${f.draftHt > 0 ? ` (+ ${formatAmount(f.draftHt)} HT en brouillon)` : ''}`,
+        f && `- Reste à facturer : ${formatAmount(f.toInvoiceHt)} HT`,
+        f && `- Encaissé : ${formatAmount(f.collected)} · reste à encaisser : ${formatAmount(f.toCollect)}`,
+        d.delivered_at && `- Livrée le : ${formatDate(d.delivered_at)}`,
+        d.deal_id && `- Deal lié (ID: ${d.deal_id})`
+      );
     }
 
-    case 'client': {
-      const client = data as {
-        name?: string;
-        type?: string;
-        email?: string;
-        phone?: string;
-        address?: string;
-      };
-      return `CONTEXTE ACTUEL :
-Tu es sur la fiche du client "${client.name || 'Sans nom'}".
-- Type : ${client.type === 'entreprise' ? 'Entreprise' : 'Particulier'}
-${client.email ? `- Email : ${client.email}` : ''}
-${client.phone ? `- Téléphone : ${client.phone}` : ''}
-${client.address ? `- Adresse : ${client.address}` : ''}`;
-    }
+    case 'client':
+      return lines(
+        head(`la fiche du client « ${d.nom || 'Sans nom'} »`),
+        `- Type : ${d.type === 'entreprise' ? 'Entreprise' : 'Particulier'}${d.is_supplier ? ', fournisseur' : ''}`,
+        d.email && `- Email : ${d.email}`,
+        d.telephone && `- Téléphone : ${d.telephone}`,
+        Number(d.vat_withholding_rate) > 0 && `- Retenue de TVA à la source par défaut : ${d.vat_withholding_rate} %`
+      );
 
-    case 'contact': {
-      const contact = data as {
-        first_name?: string;
-        last_name?: string;
-        email?: string;
-        phone?: string;
-        role?: string;
-      };
-      const fullName = [contact.first_name, contact.last_name].filter(Boolean).join(' ') || 'Sans nom';
-      return `CONTEXTE ACTUEL :
-Tu es sur la fiche du contact "${fullName}".
-${contact.role ? `- Fonction : ${contact.role}` : ''}
-${contact.email ? `- Email : ${contact.email}` : ''}
-${contact.phone ? `- Téléphone : ${contact.phone}` : ''}`;
-    }
+    case 'contact':
+      return lines(
+        head(`la fiche du contact « ${[d.prenom, d.nom].filter(Boolean).join(' ') || 'Sans nom'} »`),
+        d.email && `- Email : ${d.email}`,
+        d.telephone && `- Téléphone : ${d.telephone}`
+      );
 
-    case 'proposal': {
-      const proposal = data as {
-        title?: string;
-        status?: string;
-        sent_at?: string;
-        viewed_at?: string;
-        client?: { name?: string };
-      };
-      return `CONTEXTE ACTUEL :
-Tu es sur la page de la proposition "${proposal.title || 'Sans titre'}".
-- Client : ${proposal.client?.name || clientName}
-- Statut : ${formatStatus(proposal.status, 'proposal')}
-${proposal.sent_at ? `- Envoyée le : ${formatDate(proposal.sent_at)}` : ''}
-${proposal.viewed_at ? `- Vue le : ${formatDate(proposal.viewed_at)}` : ''}`;
-    }
+    case 'proposal':
+      return lines(
+        head(`la page de la proposition « ${d.title || 'Sans titre'} »`),
+        clientLine,
+        `- Statut : ${formatStatus(d.status, 'proposal')}`,
+        d.sent_at && `- Envoyée le : ${formatDate(d.sent_at)}`,
+        d.deal_id && `- Deal lié (ID: ${d.deal_id})`
+      );
 
-    case 'brief': {
-      const brief = data as {
-        title?: string;
-        status?: string;
-        sent_at?: string;
-        completed_at?: string;
-        client?: { name?: string };
-      };
-      return `CONTEXTE ACTUEL :
-Tu es sur la page du brief "${brief.title || 'Sans titre'}".
-- Client : ${brief.client?.name || clientName}
-- Statut : ${formatStatus(brief.status, 'brief')}
-${brief.sent_at ? `- Envoyé le : ${formatDate(brief.sent_at)}` : ''}
-${brief.completed_at ? `- Complété le : ${formatDate(brief.completed_at)}` : ''}`;
-    }
+    case 'brief':
+      return lines(
+        head(`la page du brief « ${d.title || 'Sans titre'} »`),
+        clientLine,
+        `- Statut : ${formatStatus(d.status, 'brief')}`,
+        d.sent_at && `- Envoyé le : ${formatDate(d.sent_at)}`,
+        d.responded_at && `- Répondu le : ${formatDate(d.responded_at)}`,
+        d.deal_id && `- Deal lié (ID: ${d.deal_id})`
+      );
 
-    case 'review': {
-      const review = data as {
-        rating?: number;
-        status?: string;
-        created_at?: string;
-        is_published?: boolean;
-        client?: { name?: string };
-      };
-      return `CONTEXTE ACTUEL :
-Tu es sur la page de l'avis client.
-- Client : ${review.client?.name || clientName}
-${review.rating ? `- Note : ${review.rating}/5` : ''}
-- Statut : ${formatStatus(review.status, 'review')}
-- Publié : ${review.is_published ? 'Oui' : 'Non'}
-- Reçu le : ${formatDate(review.created_at)}`;
-    }
+    case 'review':
+      return lines(
+        head("la page de l'avis client"),
+        clientLine,
+        d.reviewer_name && `- Auteur : ${d.reviewer_name}${d.reviewer_company ? ` (${d.reviewer_company})` : ''}`,
+        d.rating_overall && `- Note : ${d.rating_overall}/5`,
+        `- Publié : ${d.is_published ? 'Oui' : 'Non'}`,
+        `- Reçu le : ${formatDate(d.created_at)}`
+      );
 
     default:
-      return `CONTEXTE ACTUEL :
-Tu es sur une page de type "${type}".`;
+      return `CONTEXTE ACTUEL :\nTu es sur une page de type "${type}".`;
   }
 }
 
@@ -394,5 +291,20 @@ export async function getEntityContextSummary(
   const data = await fetchEntityData(supabase, parsed.type, parsed.id);
   if (!data) return null;
 
-  return formatEntitySummary(parsed.type, data);
+  const extras: EntityExtras = {};
+  try {
+    if (parsed.type === 'mission') {
+      const m = data as { id: string; final_amount?: number; estimated_amount?: number };
+      extras.financials = (await loadMissionFinancials(supabase, [m])).get(m.id);
+    } else if (parsed.type === 'invoice') {
+      const inv = data as { id: string; status: string; total_ttc: number; amount_due?: number; date_emission?: string; date_echeance?: string };
+      const collected = (await loadCollectedByInvoice(supabase, [inv.id])).get(inv.id) || 0;
+      extras.remaining = remainingOnInvoice(inv, collected);
+      extras.daysLate = daysOverdue(inv, extras.remaining);
+    }
+  } catch (err) {
+    console.error('[EntityContext] Figures unavailable:', err);
+  }
+
+  return formatEntitySummary(parsed.type, data, extras);
 }

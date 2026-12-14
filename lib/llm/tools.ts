@@ -164,7 +164,7 @@ export const toolDefinitions = [
         properties: {
           status: {
             type: 'string',
-            enum: ['brouillon', 'envoye'],
+            enum: ['brouillon', 'envoye', 'accepted', 'refused'],
             description: 'Filtrer par statut (optionnel)',
           },
         },
@@ -257,19 +257,25 @@ export const toolDefinitions = [
     type: 'function' as const,
     function: {
       name: 'list_invoices',
-      description: 'Lister les factures. Peut filtrer par statut ou rechercher par numéro.',
+      description: 'Lister les factures avec dates, reste dû et retard. Filtres : statut, numéro, client, mission, factures en retard.',
       parameters: {
         type: 'object',
         properties: {
           numero: {
             type: 'string',
-            description: 'Numéro de facture à rechercher (ex: FAC-0001, 001). Recherche partielle supportée.',
+            description: 'Numéro de facture à rechercher (ex: FA-011-26, 011). Recherche partielle supportée.',
           },
           status: {
             type: 'string',
-            enum: ['brouillon', 'envoyee', 'payee'],
+            enum: ['brouillon', 'envoyee', 'payee', 'annulee'],
             description: 'Filtrer par statut (optionnel)',
           },
+          overdue: {
+            type: 'boolean',
+            description: "true = seulement les factures en retard (échéance dépassée, ou 60 jours après l'émission sans échéance)",
+          },
+          client_id: { type: 'string', description: 'ID du client (optionnel)' },
+          mission_id: { type: 'string', description: 'ID de la mission (optionnel)' },
         },
       },
     },
@@ -369,7 +375,7 @@ export const toolDefinitions = [
     type: 'function' as const,
     function: {
       name: 'mark_invoice_paid',
-      description: 'Marquer une facture comme payée.',
+      description: "Marquer une facture envoyée comme payée : enregistre aussi l'encaissement du reste dû (date du jour par défaut).",
       parameters: {
         type: 'object',
         properties: {
@@ -379,8 +385,15 @@ export const toolDefinitions = [
           },
           invoice_numero: {
             type: 'string',
-            description: 'Numéro de la facture (pour recherche si invoice_id non fourni)',
+            description: 'Numéro exact de la facture (si invoice_id non fourni)',
           },
+          payment_date: { type: 'string', description: 'Date du paiement YYYY-MM-DD (défaut : aujourd’hui)' },
+          payment_method: {
+            type: 'string',
+            enum: ['virement', 'cheque', 'especes', 'cb', 'prelevement', 'autre'],
+            description: 'Moyen de paiement (défaut : virement)',
+          },
+          reference: { type: 'string', description: 'Référence du paiement (optionnel)' },
         },
       },
     },
@@ -596,7 +609,7 @@ export const toolDefinitions = [
     type: 'function' as const,
     function: {
       name: 'get_financial_summary',
-      description: 'Obtenir un résumé des factures CLIENTS: qui me doit de l\'argent, impayés clients, CA encaissé. UTILISER pour "qui me doit de l\'argent", "mes impayés clients", "factures non payées", "mon CA". Retourne les CLIENTS groupés par montant dû.',
+      description: 'Résumé des factures CLIENTS calculé sur les paiements réels : qui me doit de l\'argent (reste dû net de retenue de TVA, retards), CA encaissé et facturé HT de l\'année. UTILISER pour "qui me doit de l\'argent", "mes impayés", "factures non payées", "mon CA". La devise est incluse : inutile d\'appeler get_company_settings.',
       parameters: {
         type: 'object',
         properties: {
@@ -608,6 +621,10 @@ export const toolDefinitions = [
           client_name: {
             type: 'string',
             description: 'Filtrer par nom de client (optionnel)',
+          },
+          year: {
+            type: 'number',
+            description: 'Année pour le CA encaissé / facturé (défaut : année en cours)',
           },
         },
         required: ['query_type'],
@@ -1572,13 +1589,21 @@ export const toolDefinitions = [
     type: 'function' as const,
     function: {
       name: 'create_mission',
-      description: 'Créer une mission pour un deal. Une mission représente un projet en cours lié à un deal gagné.',
+      description: "Créer une mission depuis un deal GAGNÉ (deal_id). Si le deal n'est pas gagné, l'outil refuse : proposer de le passer en Gagné puis réessayer. Mission directe sans deal (client qui appelle directement) : donner client_id ou client_name, un deal gagné est créé avec la mission.",
       parameters: {
         type: 'object',
         properties: {
           deal_id: {
             type: 'string',
-            description: 'ID du deal parent (UUID)',
+            description: 'ID du deal gagné (UUID)',
+          },
+          client_id: {
+            type: 'string',
+            description: 'Mission directe sans deal : ID du client',
+          },
+          client_name: {
+            type: 'string',
+            description: 'Mission directe sans deal : nom du client',
           },
           title: {
             type: 'string',
@@ -1598,7 +1623,7 @@ export const toolDefinitions = [
             description: "Type de prestation : 'conseil' (missions de conseil) ou 'mentalisme' (spectacles, numéros, sets). À déduire de la demande ; ne pas deviner si c'est ambigu.",
           },
         },
-        required: ['deal_id', 'title'],
+        required: ['title'],
       },
     },
   },
@@ -1788,17 +1813,17 @@ export const toolDefinitions = [
     type: 'function' as const,
     function: {
       name: 'create_review_request',
-      description: 'Créer une demande d\'avis client. IMPORTANT: Toute demande d\'avis DOIT être liée à une mission (mission_id obligatoire). Envoie un formulaire au client pour collecter son témoignage.',
+      description: "Créer une demande d'avis client à partir d'une facture envoyée (une par facture). Sans contact_ids, renvoie les contacts du client (principal proposé) pour que l'utilisateur choisisse. Crée le lien public ; l'e-mail s'envoie ensuite avec send_custom_email.",
       parameters: {
         type: 'object',
         properties: {
           mission_id: {
             type: 'string',
-            description: 'ID de la mission (OBLIGATOIRE - demander à l\'utilisateur si non fourni)',
+            description: 'ID de la mission (sa dernière facture envoyée est utilisée si invoice_id absent)',
           },
           invoice_id: {
             type: 'string',
-            description: 'ID de la facture (alternative si mission_id non disponible)',
+            description: 'ID de la facture envoyée concernée',
           },
           title: {
             type: 'string',
@@ -1807,6 +1832,15 @@ export const toolDefinitions = [
           context_text: {
             type: 'string',
             description: 'Texte de contexte pour le client',
+          },
+          contact_ids: {
+            type: 'array',
+            items: { type: 'string' },
+            description: "IDs des contacts destinataires, choisis par l'utilisateur (contact principal proposé)",
+          },
+          confirm_same_mission: {
+            type: 'boolean',
+            description: "true seulement si l'utilisateur a validé une 2e demande pour la même mission",
           },
         },
         required: ['title'],

@@ -24,8 +24,70 @@ import type { TaskEntityType } from '@/lib/tasks/types';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 import { isServiceType } from '@/lib/constants/service-types';
 import { netToCollect, toVatWithholdingRate } from '@/lib/invoices/vatWithholding';
+import { loadMissionFinancials, describeMissionFinancials } from '@/lib/missions/financials';
+import { loadCollectedByInvoice, remainingOnInvoice } from '@/lib/invoices/collected';
+import { daysOverdue } from '@/lib/invoices/overdue';
+import * as proposalLib from '@/lib/proposals';
+import { appUrl } from '@/lib/config/appUrl';
 
 type Supabase = SupabaseClient;
+
+/** IDs shown to the model so it can chain tools (deal → mission → invoice, open_tab…) */
+const idTag = (id: string | null | undefined) => (id ? ` [ID: ${id}]` : '');
+
+/**
+ * Finds one invoice by ID or number. An exact number wins; a partial number
+ * is accepted only when it matches a single invoice (FA-1 must not hit FA-12).
+ */
+async function findInvoiceRef(
+  supabase: Supabase,
+  userId: string | null,
+  ref: { id?: unknown; numero?: unknown }
+): Promise<{ invoice: Record<string, any> } | { error: string }> { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const cols = '*, client:clients(nom)';
+  if (typeof ref.id === 'string' && ref.id) {
+    let q = supabase.from('invoices').select(cols).eq('id', ref.id).is('deleted_at', null);
+    if (userId) q = q.eq('user_id', userId);
+    const { data } = await q.maybeSingle();
+    return data ? { invoice: data } : { error: 'Facture non trouvée.' };
+  }
+  if (typeof ref.numero !== 'string' || !ref.numero.trim()) {
+    return { error: "Précisez l'ID ou le numéro de la facture." };
+  }
+  const numero = ref.numero.trim();
+  let q = supabase.from('invoices').select(cols).ilike('numero', `%${numero}%`).is('deleted_at', null).limit(10);
+  if (userId) q = q.eq('user_id', userId);
+  const { data } = await q;
+  const rows = data || [];
+  const exact = rows.filter(r => String(r.numero).toLowerCase() === numero.toLowerCase());
+  if (exact.length === 1) return { invoice: exact[0] };
+  if (rows.length === 1) return { invoice: rows[0] };
+  if (rows.length === 0) return { error: `Facture "${numero}" non trouvée.` };
+  return { error: `Plusieurs factures correspondent à "${numero}" : ${rows.map(r => r.numero).join(', ')}. Précisez le numéro exact.` };
+}
+
+/** A sent invoice whose amount due is fully collected becomes paid */
+async function settleInvoiceIfPaid(supabase: Supabase, invoiceId: string): Promise<{ status: string; remaining: number } | null> {
+  const { data: inv } = await supabase
+    .from('invoices')
+    .select('id, status, total_ttc, amount_due')
+    .eq('id', invoiceId)
+    .maybeSingle();
+  if (!inv) return null;
+  const collected = (await loadCollectedByInvoice(supabase, [inv.id])).get(inv.id) || 0;
+  const remaining = remainingOnInvoice(inv, collected);
+  if (inv.status === 'envoyee' && remaining <= 0.009) {
+    await supabase.from('invoices').update({ status: 'payee' }).eq('id', inv.id);
+    return { status: 'payee', remaining: 0 };
+  }
+  return { status: inv.status, remaining };
+}
+
+/** Amount with French separators and the right currency (MAD by default, never a hard-coded €) */
+function money(amount: number | string | null | undefined, currency?: string | null): string {
+  const n = Number(amount) || 0;
+  return `${n.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${getCurrencySymbol(currency)}`;
+}
 
 // Mapping des tools vers les types d'entité pour le logging
 const TOOL_TO_ENTITY: Record<string, { entityType: ActivityEntityType; action: ActivityAction }> = {
@@ -178,15 +240,15 @@ async function executeToolCallInternal(
     case 'delete_custom_field':
       return await deleteCustomField(supabase, userId, args);
     case 'list_templates':
-      return await listTemplates(supabase, userId, args);
+      return await listTemplates();
     case 'get_template_blocks':
-      return await getTemplateBlocks(supabase, userId, args);
+      return await getTemplateBlocks();
     case 'add_template_block':
-      return await addTemplateBlock(supabase, userId, args);
+      return await addTemplateBlock();
     case 'update_template_block':
-      return await updateTemplateBlock(supabase, userId, args);
+      return await updateTemplateBlock();
     case 'remove_template_block':
-      return await removeTemplateBlock(supabase, userId, args);
+      return await removeTemplateBlock();
     case 'create_contact':
       return await createContact(supabase, userId, args);
     case 'list_contacts':
@@ -376,7 +438,7 @@ async function createClient(
 }
 
 async function listClients(supabase: Supabase, userId: string | null): Promise<ToolResult> {
-  let query = supabase.from('clients').select('*').order('nom');
+  let query = supabase.from('clients').select('*').is('deleted_at', null).order('nom');
 
   // Filtrer par userId seulement si connecté
   if (userId) {
@@ -393,7 +455,9 @@ async function listClients(supabase: Supabase, userId: string | null): Promise<T
     return { success: true, data: [], message: 'Aucun client trouvé.' };
   }
 
-  const clientList = data.map(c => `- ${c.nom} (${c.type})${c.email ? ` - ${c.email}` : ''}`).join('\n');
+  const clientList = data
+    .map(c => `- ${c.nom}${idTag(c.id)} (${c.type}${c.is_supplier ? ', fournisseur' : ''})${c.email ? ` - ${c.email}` : ''}`)
+    .join('\n');
 
   return {
     success: true,
@@ -568,177 +632,123 @@ async function getClientOverview(
 
   // Fetch all related data in parallel
   const [dealsResult, missionsResult, quotesResult, invoicesResult, contactsResult] = await Promise.all([
-    // Deals for this client
     supabase
       .from('deals')
-      .select('id, title, status, estimated_value, created_at')
+      .select('id, title, status, estimated_amount, final_amount, mission_id, created_at')
       .eq('client_id', clientId)
       .eq('user_id', userId)
+      .is('deleted_at', null)
       .order('created_at', { ascending: false })
-      .limit(10),
-
-    // Missions for this client
+      .limit(15),
     supabase
       .from('missions')
-      .select('id, title, status, estimated_amount, created_at, deal:deals(title)')
+      .select('id, title, status, estimated_amount, final_amount, deal_id, created_at')
       .eq('client_id', clientId)
       .eq('user_id', userId)
+      .is('deleted_at', null)
       .order('created_at', { ascending: false })
-      .limit(10),
-
-    // Quotes for this client
+      .limit(15),
     supabase
       .from('quotes')
-      .select('id, numero, status, total_ttc, created_at')
+      .select('id, numero, status, total_ttc, deal_id, created_at')
       .eq('client_id', clientId)
       .eq('user_id', userId)
+      .is('deleted_at', null)
       .order('created_at', { ascending: false })
-      .limit(10),
-
-    // Invoices for this client
+      .limit(15),
     supabase
       .from('invoices')
-      .select('id, numero, status, total_ttc, date_echeance, created_at')
+      .select('id, numero, status, total_ht, total_ttc, amount_due, devise, date_emission, date_echeance, created_at')
       .eq('client_id', clientId)
       .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .limit(10),
-
-    // Primary contact
+      .is('deleted_at', null)
+      .order('date_emission', { ascending: false })
+      .limit(30),
     supabase
       .from('client_contacts')
-      .select('contact:contacts(id, nom, prenom, email, telephone)')
-      .eq('client_id', clientId)
-      .eq('is_primary', true)
-      .limit(1),
+      .select('is_primary, role, contact:contacts(id, nom, prenom, email, telephone)')
+      .eq('client_id', clientId),
   ]);
 
   const deals = dealsResult.data || [];
   const missions = missionsResult.data || [];
   const quotes = quotesResult.data || [];
-  const invoices = invoicesResult.data || [];
+  const invoices = (invoicesResult.data || []).filter(i => i.status !== 'annulee');
 
-  // Extract primary contact (handling Supabase join which may return array or object)
-  const contactData = contactsResult.data?.[0]?.contact;
-  let primaryContact: { nom: string; prenom: string; email: string | null } | null = null;
-  if (contactData) {
-    if (Array.isArray(contactData)) {
-      const first = contactData[0] as { nom?: string; prenom?: string; email?: string | null } | undefined;
-      if (first) {
-        primaryContact = { nom: first.nom || '', prenom: first.prenom || '', email: first.email || null };
-      }
-    } else {
-      const c = contactData as { nom?: string; prenom?: string; email?: string | null };
-      primaryContact = { nom: c.nom || '', prenom: c.prenom || '', email: c.email || null };
-    }
+  type ContactRow = { is_primary: boolean; role: string | null; contact: unknown };
+  const contacts = ((contactsResult.data || []) as ContactRow[])
+    .map(cc => {
+      const c = (Array.isArray(cc.contact) ? cc.contact[0] : cc.contact) as
+        | { id: string; nom?: string; prenom?: string; email?: string | null }
+        | undefined;
+      return c ? { ...c, is_primary: cc.is_primary, role: cc.role } : null;
+    })
+    .filter((c): c is NonNullable<typeof c> => !!c)
+    .sort((a, b) => Number(b.is_primary) - Number(a.is_primary));
+
+  // Real collections per invoice
+  const collected = await loadCollectedByInvoice(supabase, invoices.map(i => i.id));
+  const invoiceLines = invoices.map(i => {
+    const remaining = remainingOnInvoice(i, collected.get(i.id) || 0);
+    return { ...i, remaining, daysLate: daysOverdue(i, remaining) };
+  });
+  const unpaid = invoiceLines.filter(i => i.remaining > 0);
+  const totalUnpaid = unpaid.reduce((s, i) => s + i.remaining, 0);
+  const issued = invoiceLines.filter(i => i.status === 'envoyee' || i.status === 'payee');
+  const totalInvoicedHt = issued.reduce((s, i) => s + (Number(i.total_ht) || 0), 0);
+
+  const financials = await loadMissionFinancials(supabase, missions);
+  const dealLabels: Record<string, string> = { new: 'Nouveau', draft: 'En préparation', sent: 'Envoyé', won: 'Gagné', lost: 'Perdu', archived: 'Archivé' };
+  const missionLabels: Record<string, string> = { in_progress: 'En cours', delivered: 'Livrée', to_invoice: 'À facturer', invoiced: 'Facturée', paid: 'Payée', closed: 'Clôturée', cancelled: 'Annulée' };
+
+  let message = `## Situation de ${client.nom}${idTag(client.id)}\n\n`;
+  message += `**Coordonnées** : ${client.email || "pas d'e-mail"}${client.telephone ? ` | ${client.telephone}` : ''}\n`;
+  if (contacts.length > 0) {
+    message += `**Contacts** : ${contacts
+      .map(c => `${[c.prenom, c.nom].filter(Boolean).join(' ')}${c.is_primary ? ' (principal)' : ''}${c.role ? `, ${c.role}` : ''}${c.email ? ` <${c.email}>` : ''}${idTag(c.id)}`)
+      .join(' ; ')}\n`;
+  }
+  message += '\n';
+
+  message += `### Deals (${deals.length})\n`;
+  message += deals.length
+    ? deals
+        .map(d => `• ${d.title}${idTag(d.id)} – ${dealLabels[d.status] || d.status}${d.final_amount || d.estimated_amount ? ` – ${money(d.final_amount || d.estimated_amount)} HT` : ''}${d.mission_id ? ` – mission${idTag(d.mission_id)}` : ''}`)
+        .join('\n') + '\n\n'
+    : 'Aucun deal avec ce client.\n\n';
+
+  message += `### Missions (${missions.length})\n`;
+  message += missions.length
+    ? missions
+        .map(m => {
+          const f = financials.get(m.id);
+          return `• ${m.title}${idTag(m.id)} – ${missionLabels[m.status] || m.status}${f ? `\n  ${describeMissionFinancials(f, n => money(n))}` : ''}`;
+        })
+        .join('\n') + '\n\n'
+    : 'Aucune mission avec ce client.\n\n';
+
+  const openQuotes = quotes.filter(q => q.status === 'brouillon' || q.status === 'envoye');
+  if (openQuotes.length > 0) {
+    message += `### Devis en attente (${openQuotes.length})\n`;
+    message += openQuotes.map(q => `• ${q.numero || 'Sans numéro'}${idTag(q.id)} – ${money(q.total_ttc)} TTC (${q.status})`).join('\n') + '\n\n';
   }
 
-  // Calculate financial summary
-  const unpaidInvoices = invoices.filter((i) => i.status !== 'payee');
-  const totalUnpaid = unpaidInvoices.reduce((sum, i) => sum + (i.total_ttc || 0), 0);
-  const paidInvoices = invoices.filter((i) => i.status === 'payee');
-  const totalPaid = paidInvoices.reduce((sum, i) => sum + (i.total_ttc || 0), 0);
-
-  // Categorize deals
-  const activeDeals = deals.filter((d) => d.status === 'new' || d.status === 'sent');
-  const wonDeals = deals.filter((d) => d.status === 'won');
-  const lostDeals = deals.filter((d) => d.status === 'lost');
-
-  // Categorize missions
-  const activeMissions = missions.filter((m) => m.status === 'in_progress');
-  const deliveredMissions = missions.filter((m) => m.status === 'delivered' || m.status === 'to_invoice');
-
-  // Categorize quotes
-  const pendingQuotes = quotes.filter((q) => q.status === 'brouillon' || q.status === 'envoye');
-
-  // Build comprehensive message
-  let message = `## Situation de ${client.nom}\n\n`;
-
-  // Client info
-  message += `**Contact** : ${client.email || 'Pas d\'email'}`;
-  if (client.telephone) message += ` | ${client.telephone}`;
-  if (primaryContact) {
-    message += `\n**Contact principal** : ${primaryContact.prenom || ''} ${primaryContact.nom}`;
-    if (primaryContact.email) message += ` (${primaryContact.email})`;
-  }
-  message += '\n\n';
-
-  // Deals summary
-  if (deals.length > 0) {
-    message += `### Deals\n`;
-    if (activeDeals.length > 0) {
-      message += `**En cours** (${activeDeals.length}) :\n`;
-      activeDeals.forEach((d) => {
-        const value = d.estimated_value ? ` - ${d.estimated_value.toLocaleString('fr-FR')}€` : '';
-        message += `• ${d.title}${value}\n`;
-      });
-    }
-    if (wonDeals.length > 0) message += `✓ ${wonDeals.length} gagné(s)\n`;
-    if (lostDeals.length > 0) message += `✗ ${lostDeals.length} perdu(s)\n`;
-    message += '\n';
-  } else {
-    message += `### Deals\nAucun deal avec ce client.\n\n`;
-  }
-
-  // Missions summary
-  if (missions.length > 0) {
-    message += `### Missions\n`;
-    if (activeMissions.length > 0) {
-      message += `**En cours** (${activeMissions.length}) :\n`;
-      activeMissions.forEach((m) => {
-        const amount = m.estimated_amount ? ` - ${m.estimated_amount.toLocaleString('fr-FR')}€` : '';
-        message += `• ${m.title}${amount}\n`;
-      });
-    }
-    if (deliveredMissions.length > 0) {
-      message += `**Livrées/À facturer** (${deliveredMissions.length}) :\n`;
-      deliveredMissions.forEach((m) => {
-        message += `• ${m.title}\n`;
-      });
-    }
-    message += '\n';
-  } else {
-    message += `### Missions\nAucune mission avec ce client.\n\n`;
-  }
-
-  // Quotes summary
-  if (quotes.length > 0) {
-    message += `### Devis\n`;
-    if (pendingQuotes.length > 0) {
-      message += `**En attente** (${pendingQuotes.length}) :\n`;
-      pendingQuotes.forEach((q) => {
-        const amount = q.total_ttc ? ` - ${q.total_ttc.toLocaleString('fr-FR')}€` : '';
-        message += `• ${q.numero || 'Sans numéro'}${amount} (${q.status})\n`;
-      });
-    }
-    message += '\n';
-  }
-
-  // Financial summary
   message += `### Finances\n`;
-  if (unpaidInvoices.length > 0) {
-    message += `**Impayés** : ${totalUnpaid.toLocaleString('fr-FR')}€ (${unpaidInvoices.length} facture(s))\n`;
-    unpaidInvoices.forEach((i) => {
-      const overdue = i.date_echeance && new Date(i.date_echeance) < new Date() ? ' ⚠️ EN RETARD' : '';
-      message += `• ${i.numero || 'Sans numéro'} - ${(i.total_ttc || 0).toLocaleString('fr-FR')}€${overdue}\n`;
-    });
+  message += `**Facturé** : ${money(totalInvoicedHt)} HT (${issued.length} facture(s) émise(s))\n`;
+  if (unpaid.length > 0) {
+    message += `**Reste dû** : ${money(totalUnpaid)}\n`;
+    message += unpaid
+      .map(i => `• ${i.numero}${idTag(i.id)} – reste ${money(i.remaining, i.devise)} (émise le ${i.date_emission})${i.daysLate > 0 ? ` ⚠️ en retard de ${i.daysLate} j` : ''}`)
+      .join('\n');
   } else {
-    message += `**Impayés** : Aucun, ce client est à jour !\n`;
+    message += '**Reste dû** : aucun, ce client est à jour.';
   }
-  message += `**Total facturé** : ${(totalPaid + totalUnpaid).toLocaleString('fr-FR')}€`;
-  if (paidInvoices.length > 0) {
-    message += ` (dont ${totalPaid.toLocaleString('fr-FR')}€ encaissé)`;
-  }
+  const drafts = invoiceLines.filter(i => i.status === 'brouillon');
+  if (drafts.length > 0) message += `\n**Brouillons de facture** : ${drafts.map(i => `${i.numero}${idTag(i.id)}`).join(', ')}`;
 
   return {
     success: true,
-    data: {
-      client,
-      deals: { active: activeDeals.length, won: wonDeals.length, lost: lostDeals.length, items: deals },
-      missions: { active: activeMissions.length, delivered: deliveredMissions.length, items: missions },
-      quotes: { pending: pendingQuotes.length, items: quotes },
-      invoices: { unpaid: unpaidInvoices.length, totalUnpaid, totalPaid, items: invoices },
-    },
+    data: { client, contacts, deals, missions, quotes, invoices: invoiceLines, totalUnpaid, totalInvoicedHt },
     message,
   };
 }
@@ -801,13 +811,16 @@ async function createQuote(
   if (dealId) {
     const { data: deal } = await supabase
       .from('deals')
-      .select('name')
+      .select('title')
       .eq('id', dealId)
-      .single();
+      .eq('user_id', userId)
+      .is('deleted_at', null)
+      .maybeSingle();
 
-    if (deal) {
-      dealName = deal.name;
+    if (!deal) {
+      return { success: false, message: `Deal non trouvé${idTag(dealId)}. Utilise list_deals pour trouver le bon deal.` };
     }
+    dealName = deal.title;
   }
 
   // Récupérer les paramètres company
@@ -915,7 +928,8 @@ async function listQuotes(
 
   let query = supabase
     .from('quotes')
-    .select('*, client:clients(nom)')
+    .select('*, client:clients(nom), deal:deals(title)')
+    .is('deleted_at', null)
     .order('created_at', { ascending: false });
 
   if (userId) {
@@ -939,7 +953,8 @@ async function listQuotes(
   const quoteList = data.map(q => {
     const clientNom = (q.client as { nom: string })?.nom || 'N/A';
     const currencySymbol = getCurrencySymbol(q.devise);
-    return `- ${q.numero}: ${clientNom} - ${Number(q.total_ttc).toFixed(2)} ${currencySymbol} (${q.status})`;
+    const dealTitle = (q.deal as { title?: string } | null)?.title;
+    return `- ${q.numero}${idTag(q.id)}: ${clientNom}${dealTitle ? ` (deal « ${dealTitle} »${idTag(q.deal_id)})` : ''} - ${Number(q.total_ttc).toFixed(2)} ${currencySymbol} TTC (${q.status})`;
   }).join('\n');
 
   return {
@@ -1214,46 +1229,77 @@ async function listInvoices(
 ): Promise<ToolResult> {
   const status = args.status as string | undefined;
   const numero = args.numero as string | undefined;
+  const overdueOnly = args.overdue === true;
+  const clientId = args.client_id as string | undefined;
+  const missionId = args.mission_id as string | undefined;
 
   let query = supabase
     .from('invoices')
-    .select('*, client:clients(nom)')
-    .order('created_at', { ascending: false });
+    .select('*, client:clients(nom), mission:missions!invoices_mission_id_fkey(id, title), mission_invoices(mission:missions(id, title))')
+    .is('deleted_at', null)
+    .order('date_emission', { ascending: false });
 
   if (userId) {
     query = query.eq('user_id', userId);
   }
 
-  if (status) {
+  if (overdueOnly) {
+    query = query.eq('status', 'envoyee');
+  } else if (status) {
     query = query.eq('status', status);
   }
 
   if (numero) {
     query = query.ilike('numero', `%${numero}%`);
   }
+  if (clientId) {
+    query = query.eq('client_id', clientId);
+  }
 
-  const { data, error } = await query.limit(10);
+  const { data, error } = await query.limit(overdueOnly || missionId ? 200 : 20);
 
   if (error) {
     return { success: false, message: `Erreur: ${error.message}` };
   }
 
-  if (!data || data.length === 0) {
-    return { success: true, data: [], message: 'Aucune facture trouvée.' };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Supabase join rows
+  type InvoiceRow = Record<string, any>;
+  const missionOf = (i: InvoiceRow): { id: string; title: string } | null =>
+    i.mission || (i.mission_invoices as Array<{ mission: { id: string; title: string } | null }> | null)?.find(mi => mi.mission)?.mission || null;
+
+  let rows: InvoiceRow[] = data || [];
+  if (missionId) rows = rows.filter(i => missionOf(i)?.id === missionId);
+
+  const collected = await loadCollectedByInvoice(supabase, rows.map(i => i.id));
+  const enriched: InvoiceRow[] = rows.map(i => {
+    const remaining = remainingOnInvoice(i as { status: string; total_ttc: number; amount_due?: number }, collected.get(i.id) || 0);
+    return { ...i, remaining, days_overdue: daysOverdue(i as { status: string }, remaining) };
+  });
+  const list = overdueOnly ? enriched.filter(i => i.days_overdue > 0) : enriched;
+
+  if (list.length === 0) {
+    return { success: true, data: [], message: overdueOnly ? 'Aucune facture en retard.' : 'Aucune facture trouvée.' };
   }
 
-  const invoiceList = data.map(i => {
+  const invoiceList = list.map(i => {
     const clientNom = (i.client as { nom: string })?.nom || 'N/A';
-    const currencySymbol = getCurrencySymbol(i.devise);
     const rate = toVatWithholdingRate(i.vat_withholding_rate);
-    const net = rate ? ` – retenue TVA ${rate} %, net à percevoir ${netToCollect(i.total_ttc, i.total_tva, rate).toFixed(2)} ${currencySymbol}` : '';
-    return `- ${i.numero} [ID: ${i.id}]: ${clientNom} - ${Number(i.total_ttc).toFixed(2)} ${currencySymbol} TTC${net} (${i.status})`;
+    const parts = [
+      `${money(i.total_ttc, i.devise)} TTC`,
+      rate ? `retenue TVA ${rate} %, net ${money(i.amount_due ?? netToCollect(i.total_ttc, i.total_tva, rate), i.devise)}` : '',
+      i.status === 'envoyee' ? `reste dû ${money(i.remaining, i.devise)}` : '',
+      `émise le ${i.date_emission}`,
+      i.date_echeance ? `échéance ${i.date_echeance}` : '',
+      i.days_overdue > 0 ? `EN RETARD de ${i.days_overdue} j` : '',
+    ].filter(Boolean);
+    const mission = missionOf(i);
+    return `- ${i.numero}${idTag(i.id)}: ${clientNom} – ${parts.join(', ')} (${i.status})${mission ? ` – mission « ${mission.title} »${idTag(mission.id)}` : ''}`;
   }).join('\n');
 
   return {
     success: true,
-    data,
-    message: `${data.length} facture(s) trouvée(s):\n${invoiceList}`,
+    data: list,
+    message: `${list.length} facture(s)${overdueOnly ? ' en retard' : ''}:\n${invoiceList}`,
   };
 }
 
@@ -1386,45 +1432,18 @@ async function updateInvoiceStatus(
     return { success: false, message: `Statut invalide. Valeurs possibles: ${validStatuses.join(', ')}` };
   }
 
-  // Find invoice by ID or numero
-  let invoiceId = invoice_id as string | undefined;
-
-  if (!invoiceId && invoice_numero) {
-    const { data: found } = await supabase
-      .from('invoices')
-      .select('id')
-      .eq('user_id', userId)
-      .ilike('numero', `%${invoice_numero}%`)
-      .single();
-
-    if (found) {
-      invoiceId = found.id;
-    }
+  // Paying goes through mark_invoice_paid so that a payment is recorded
+  if (status === 'payee') {
+    return markInvoicePaid(supabase, userId, { invoice_id, invoice_numero });
   }
 
-  if (!invoiceId) {
-    return { success: false, message: 'Facture non trouvée. Précisez l\'ID ou le numéro de la facture.' };
-  }
-
-  // Get current invoice
-  const { data: currentInvoice } = await supabase
-    .from('invoices')
-    .select('*, client:clients(nom)')
-    .eq('id', invoiceId)
-    .eq('user_id', userId)
-    .single();
-
-  if (!currentInvoice) {
-    return { success: false, message: 'Facture non trouvée.' };
-  }
+  const found = await findInvoiceRef(supabase, userId, { id: invoice_id, numero: invoice_numero });
+  if ('error' in found) return { success: false, message: found.error };
+  const currentInvoice = found.invoice;
+  const invoiceId = currentInvoice.id as string;
 
   // Update status
   const updateData: Record<string, unknown> = { status: status as string };
-
-  // Set paid_at if marking as paid
-  if (status === 'payee') {
-    updateData.paid_at = new Date().toISOString();
-  }
 
   const { data, error } = await supabase
     .from('invoices')
@@ -1463,22 +1482,26 @@ async function convertQuoteToInvoice(
   const quoteNumero = args.quote_numero as string | undefined;
   const clientName = args.client_name as string | undefined;
 
-  // Rechercher par numéro si pas d'ID
+  // Rechercher par numéro si pas d'ID (numéro exact prioritaire, partiel seulement s'il est unique)
   if (!quoteId && quoteNumero) {
     let searchQuery = supabase
       .from('quotes')
-      .select('id')
+      .select('id, numero')
       .ilike('numero', `%${quoteNumero}%`)
-      .limit(1);
+      .is('deleted_at', null)
+      .limit(10);
 
     if (userId) {
       searchQuery = searchQuery.eq('user_id', userId);
     }
 
-    const { data: quoteData } = await searchQuery.single();
-
-    if (quoteData) {
-      quoteId = quoteData.id;
+    const { data: found } = await searchQuery;
+    const rows = found || [];
+    const exact = rows.filter(q => String(q.numero).toLowerCase() === quoteNumero.toLowerCase());
+    if (exact.length === 1) quoteId = exact[0].id;
+    else if (rows.length === 1) quoteId = rows[0].id;
+    else if (rows.length > 1) {
+      return { success: false, message: `Plusieurs devis correspondent à "${quoteNumero}" : ${rows.map(q => q.numero).join(', ')}. Précisez le numéro exact.` };
     }
   }
 
@@ -1527,6 +1550,29 @@ async function convertQuoteToInvoice(
     return { success: false, message: 'Devis non trouvé' };
   }
 
+  // Every invoice belongs to a mission: the quote's, else the mission of its deal
+  let missionId = (quote.mission_id as string | null) || null;
+  if (!missionId && quote.deal_id) {
+    const { data: deal } = await supabase.from('deals').select('id, title, status, mission_id').eq('id', quote.deal_id).maybeSingle();
+    missionId = deal?.mission_id || null;
+    if (!missionId) {
+      return {
+        success: false,
+        message:
+          `Le devis ${quote.numero} est rattaché au deal « ${deal?.title || '?'} »${idTag(quote.deal_id)}, qui n'a pas encore de mission. ` +
+          (deal?.status === 'won'
+            ? 'Crée la mission (create_mission), puis relance la conversion.'
+            : "Propose de passer le deal en Gagné (update_deal_status), de créer la mission (create_mission), puis relance la conversion."),
+      };
+    }
+  }
+  if (!missionId) {
+    return { success: false, message: `Le devis ${quote.numero} n'est rattaché à aucun deal ni mission : rattachez-le d'abord à un deal.` };
+  }
+
+  const { data: quoteClient } = await supabase.from('clients').select('vat_withholding_rate').eq('id', quote.client_id).maybeSingle();
+  const withholding = toVatWithholdingRate(quoteClient?.vat_withholding_rate);
+
   // Récupérer le pattern de numérotation
   const { data: company } = userId
     ? await supabase
@@ -1562,10 +1608,12 @@ async function convertQuoteToInvoice(
       user_id: userId || null,
       client_id: quote.client_id,
       quote_id: quote.id,
+      mission_id: missionId,
       numero,
       date_emission: new Date().toISOString().split('T')[0],
       status: 'brouillon',
       devise: quote.devise,
+      ...(withholding ? { vat_withholding_rate: withholding } : {}),
       total_ht: quote.total_ht,
       total_tva: quote.total_tva,
       total_ttc: quote.total_ttc,
@@ -1610,7 +1658,8 @@ async function convertQuoteToInvoice(
     await supabase.from('invoice_line_items').insert(invoiceItems);
   }
 
-  // Note: Le compteur est maintenant géré automatiquement par generateDocNumber
+  // Link table used by the mission page and the views
+  await supabase.from('mission_invoices').insert({ mission_id: missionId, invoice_id: invoice.id });
 
   const clientNom = (quote.client as { nom: string })?.nom || 'Client';
   const currencySymbol = getCurrencySymbol(quote.devise);
@@ -1618,7 +1667,9 @@ async function convertQuoteToInvoice(
   return {
     success: true,
     data: invoice,
-    message: `Facture ${numero} créée à partir du devis ${quote.numero} pour ${clientNom}.\nTotal: ${Number(quote.total_ttc).toFixed(2)} ${currencySymbol} TTC\n(ID: ${invoice.id})`,
+    message:
+      `Facture ${numero} (brouillon) créée à partir du devis ${quote.numero} pour ${clientNom}, liée à la mission${idTag(missionId)}.` +
+      `\nTotal: ${Number(quote.total_ttc).toFixed(2)} ${currencySymbol} TTC${withholding ? ` – retenue de TVA ${withholding} % appliquée` : ''}\n(ID: ${invoice.id})`,
   };
 }
 
@@ -1627,51 +1678,53 @@ async function markInvoicePaid(
   userId: string | null,
   args: Record<string, unknown>
 ): Promise<ToolResult> {
-  let invoiceId = args.invoice_id as string | undefined;
-  const invoiceNumero = args.invoice_numero as string | undefined;
+  const found = await findInvoiceRef(supabase, userId, { id: args.invoice_id, numero: args.invoice_numero });
+  if ('error' in found) return { success: false, message: found.error };
+  const invoice = found.invoice;
 
-  // Rechercher par numéro si pas d'ID
-  if (!invoiceId && invoiceNumero) {
-    let searchQuery = supabase
-      .from('invoices')
-      .select('id')
-      .ilike('numero', `%${invoiceNumero}%`)
-      .limit(1);
-
-    if (userId) {
-      searchQuery = searchQuery.eq('user_id', userId);
-    }
-
-    const { data: invoiceData } = await searchQuery.single();
-
-    if (invoiceData) {
-      invoiceId = invoiceData.id;
-    }
+  if (invoice.status === 'payee') {
+    return { success: true, data: invoice, message: `La facture ${invoice.numero} est déjà payée.` };
+  }
+  if (invoice.status !== 'envoyee') {
+    return {
+      success: false,
+      message: `La facture ${invoice.numero} est au statut « ${invoice.status} » : seule une facture envoyée peut être marquée payée.`,
+    };
   }
 
-  if (!invoiceId) {
-    return { success: false, message: 'Facture non trouvée. Veuillez préciser le numéro.' };
+  // The remaining amount is recorded as a real payment, so balances and treasury stay right
+  const collected = (await loadCollectedByInvoice(supabase, [invoice.id])).get(invoice.id) || 0;
+  const remaining = remainingOnInvoice(invoice as { status: string; total_ttc: number; amount_due?: number }, collected);
+  let paymentLine = '';
+  if (remaining > 0) {
+    const { data: links } = await supabase.from('mission_invoices').select('mission_id').eq('invoice_id', invoice.id).limit(1);
+    const { error: payError } = await supabase.from('payments').insert({
+      user_id: userId,
+      client_id: invoice.client_id,
+      invoice_id: invoice.id,
+      mission_id: invoice.mission_id || links?.[0]?.mission_id || null,
+      amount: remaining,
+      payment_date: (args.payment_date as string) || new Date().toISOString().split('T')[0],
+      payment_method: (args.payment_method as string) || 'virement',
+      payment_type: 'payment',
+      reference: (args.reference as string) || null,
+    });
+    if (payError) return { success: false, message: `Paiement non enregistré : ${payError.message}` };
+    paymentLine = ` Encaissement de ${money(remaining, invoice.devise)} enregistré${collected > 0 ? ` (en plus des ${money(collected, invoice.devise)} déjà reçus)` : ''}.`;
   }
 
-  let updateQuery = supabase
+  const { data: updated, error } = await supabase
     .from('invoices')
     .update({ status: 'payee' })
-    .eq('id', invoiceId);
-
-  if (userId) {
-    updateQuery = updateQuery.eq('user_id', userId);
-  }
-
-  const { data: invoice, error } = await updateQuery.select().single();
-
-  if (error || !invoice) {
-    return { success: false, message: 'Facture non trouvée' };
-  }
+    .eq('id', invoice.id)
+    .select()
+    .single();
+  if (error || !updated) return { success: false, message: `Erreur: ${error?.message || 'facture non mise à jour'}` };
 
   return {
     success: true,
-    data: invoice,
-    message: `Facture ${invoice.numero} marquée comme payée.`,
+    data: updated,
+    message: `Facture ${invoice.numero}${idTag(invoice.id)} marquée comme payée.${paymentLine}`,
   };
 }
 
@@ -1730,155 +1783,97 @@ async function getFinancialSummary(
 ): Promise<ToolResult> {
   const queryType = args.query_type as 'unpaid' | 'revenue' | 'by_client' | 'all';
   const clientName = args.client_name as string | undefined;
+  const year = Number(args.year) || new Date().getFullYear();
+  const inYear = (d: string | null | undefined) => !!d && d.slice(0, 4) === String(year);
 
-  // Récupérer la devise par défaut
   const { data: company } = userId
-    ? await supabase
-        .from('companies')
-        .select('default_currency')
-        .eq('user_id', userId)
-        .single()
+    ? await supabase.from('companies').select('default_currency').eq('user_id', userId).single()
     : { data: null };
+  const currency = company?.default_currency as string | undefined;
+  const fmt = (n: number) => money(n, currency);
 
-  const currencySymbol = getCurrencySymbol(company?.default_currency);
-
-  // Récupérer toutes les factures avec infos client
+  // Issued invoices only (drafts, cancelled and deleted ones are owed nothing)
   let query = supabase
     .from('invoices')
-    .select('*, client:clients(nom)');
-
-  if (userId) {
-    query = query.eq('user_id', userId);
-  }
+    .select('id, numero, status, client_id, date_emission, date_echeance, total_ht, total_ttc, amount_due, client:clients(nom)')
+    .in('status', ['envoyee', 'payee'])
+    .is('deleted_at', null);
+  if (userId) query = query.eq('user_id', userId);
 
   const { data: invoices, error } = await query;
+  if (error) return { success: false, message: `Erreur: ${error.message}` };
 
-  if (error) {
-    return { success: false, message: `Erreur: ${error.message}` };
-  }
-
-  if (!invoices || invoices.length === 0) {
-    return { success: true, data: [], message: 'Aucune facture trouvée.' };
-  }
-
-  // Filtrer par client si spécifié
-  let filteredInvoices = invoices;
+  let rows = invoices || [];
   if (clientName) {
     const lowerName = clientName.toLowerCase();
-    filteredInvoices = invoices.filter(inv => {
-      const nom = (inv.client as { nom: string })?.nom;
-      return nom?.toLowerCase().includes(lowerName);
+    rows = rows.filter(inv => (inv.client as unknown as { nom?: string } | null)?.nom?.toLowerCase().includes(lowerName));
+  }
+  if (rows.length === 0) return { success: true, data: [], message: 'Aucune facture émise trouvée.' };
+
+  // Real payments per invoice
+  const ids = rows.map(i => i.id);
+  const { data: payments } = await supabase
+    .from('payments')
+    .select('invoice_id, amount, payment_type, payment_status, payment_date')
+    .in('invoice_id', ids);
+  const paidByInvoice = new Map<string, number>();
+  let collectedInYear = 0;
+  for (const p of payments || []) {
+    if (!p.invoice_id || (p.payment_status && p.payment_status !== 'completed')) continue;
+    const sign = p.payment_type === 'refund' ? -1 : p.payment_type === 'payment' || p.payment_type === 'advance' ? 1 : 0;
+    const amount = sign * Math.abs(Number(p.amount) || 0);
+    paidByInvoice.set(p.invoice_id, (paidByInvoice.get(p.invoice_id) || 0) + amount);
+    if (inYear(p.payment_date)) collectedInYear += amount;
+  }
+
+  type Line = { id: string; numero: string; clientId: string; clientNom: string; remaining: number; daysLate: number };
+  const lines: Line[] = [];
+  let invoicedHtInYear = 0;
+  for (const inv of rows) {
+    const due = Number(inv.amount_due ?? inv.total_ttc) || 0;
+    const got = paidByInvoice.get(inv.id) || 0;
+    // Paid invoices with no recorded payment (imported history) count as collected on their issue date
+    if (inv.status === 'payee' && got < due && inYear(inv.date_emission)) collectedInYear += due - got;
+    if (inYear(inv.date_emission)) invoicedHtInYear += Number(inv.total_ht) || 0;
+    const remaining = remainingOnInvoice(inv, got);
+    lines.push({
+      id: inv.id,
+      numero: inv.numero,
+      clientId: inv.client_id || 'unknown',
+      clientNom: (inv.client as unknown as { nom?: string } | null)?.nom || 'Inconnu',
+      remaining,
+      daysLate: daysOverdue(inv, remaining),
     });
   }
+  const unpaid = lines.filter(l => l.remaining > 0);
+  const totalUnpaid = unpaid.reduce((s, l) => s + l.remaining, 0);
+  const totalLate = unpaid.filter(l => l.daysLate > 0).reduce((s, l) => s + l.remaining, 0);
 
-  // Calculer selon le type de requête
-  if (queryType === 'unpaid') {
-    const unpaid = filteredInvoices.filter((inv) => inv.status !== 'payee');
-
-    if (unpaid.length === 0) {
-      return {
-        success: true,
-        data: [],
-        message: 'Aucune facture impayée. Tous les clients sont à jour ! ✅',
-      };
-    }
-
-    // Grouper par client (ENTITÉS D'ABORD)
-    const byClient = new Map<
-      string,
-      { id: string; nom: string; total: number; invoices: typeof unpaid }
-    >();
-
-    unpaid.forEach((inv) => {
-      const clientId = inv.client_id || 'unknown';
-      const clientNom = (inv.client as { nom: string })?.nom || 'Inconnu';
-
-      if (!byClient.has(clientId)) {
-        byClient.set(clientId, {
-          id: clientId,
-          nom: clientNom,
-          total: 0,
-          invoices: [],
-        });
-      }
-      const entry = byClient.get(clientId)!;
-      entry.total += Number(inv.total_ttc) || 0;
-      entry.invoices.push(inv);
-    });
-
-    const total = unpaid.reduce(
-      (sum, inv) => sum + (Number(inv.total_ttc) || 0),
-      0
-    );
-    const clientCount = byClient.size;
-
-    let message = `💰 ${clientCount} client(s) te doi(ven)t ${total.toFixed(2)} ${currencySymbol} :\n\n`;
-
-    Array.from(byClient.values())
-      .sort((a, b) => b.total - a.total)
-      .forEach((entry) => {
-        message += `• **${entry.nom}** : ${entry.total.toFixed(2)} ${currencySymbol} (${entry.invoices.length} facture${entry.invoices.length > 1 ? 's' : ''})\n`;
-      });
-
-    return {
-      success: true,
-      data: { byClient: Object.fromEntries(byClient), total },
-      message,
-    };
+  const byClient = new Map<string, { nom: string; total: number; late: number; invoices: string[] }>();
+  for (const l of unpaid) {
+    const e = byClient.get(l.clientId) || { nom: l.clientNom, total: 0, late: 0, invoices: [] };
+    e.total += l.remaining;
+    if (l.daysLate > 0) e.late += l.remaining;
+    e.invoices.push(`${l.numero}${l.daysLate > 0 ? ` (retard ${l.daysLate} j)` : ''}${idTag(l.id)}`);
+    byClient.set(l.clientId, e);
   }
+  const clientLines = [...byClient.entries()]
+    .sort((a, b) => b[1].total - a[1].total)
+    .map(([id, e]) => `• **${e.nom}**${idTag(id)} : ${fmt(e.total)}${e.late > 0 ? ` dont ${fmt(e.late)} en retard` : ''} – ${e.invoices.join(', ')}`)
+    .join('\n');
 
-  if (queryType === 'revenue') {
-    const paid = filteredInvoices.filter(inv => inv.status === 'payee');
-    const total = paid.reduce((sum, inv) => sum + (Number(inv.total_ttc) || 0), 0);
+  const unpaidText =
+    unpaid.length === 0
+      ? 'Aucune facture impayée. Tous les clients sont à jour ✅'
+      : `💰 ${byClient.size} client(s) te doivent ${fmt(totalUnpaid)}${totalLate > 0 ? ` (dont ${fmt(totalLate)} en retard)` : ''} :\n${clientLines}`;
+  const revenueText = `📊 ${year} : encaissé ${fmt(collectedInYear)} (TTC, net de retenue de TVA) · facturé ${fmt(invoicedHtInYear)} HT`;
 
-    return {
-      success: true,
-      data: paid,
-      message: `📊 Chiffre d'affaires encaissé: ${total.toFixed(2)} ${currencySymbol} (${paid.length} facture(s) payée(s))`,
-    };
-  }
-
+  const data = { year, totalUnpaid, totalLate, collectedInYear, invoicedHtInYear, byClient: Object.fromEntries(byClient) };
+  if (queryType === 'unpaid') return { success: true, data, message: unpaidText };
+  if (queryType === 'revenue') return { success: true, data, message: revenueText };
   if (queryType === 'by_client' || queryType === 'all') {
-    // Grouper par client
-    const byClient = new Map<string, { total: number; unpaid: number; count: number }>();
-
-    filteredInvoices.forEach(inv => {
-      const clientNom = (inv.client as { nom: string })?.nom || 'Inconnu';
-      if (!byClient.has(clientNom)) {
-        byClient.set(clientNom, { total: 0, unpaid: 0, count: 0 });
-      }
-      const stats = byClient.get(clientNom)!;
-      const amount = Number(inv.total_ttc) || 0;
-      stats.total += amount;
-      stats.count += 1;
-      if (inv.status !== 'payee') {
-        stats.unpaid += amount;
-      }
-    });
-
-    const summary = Array.from(byClient.entries())
-      .map(([name, stats]) => {
-        const unpaidInfo = stats.unpaid > 0
-          ? `dont ${stats.unpaid.toFixed(2)} ${currencySymbol} impayé`
-          : 'tout payé';
-        return `• ${name}: ${stats.total.toFixed(2)} ${currencySymbol} (${unpaidInfo})`;
-      })
-      .join('\n');
-
-    const totalUnpaid = filteredInvoices
-      .filter(i => i.status !== 'payee')
-      .reduce((s, i) => s + (Number(i.total_ttc) || 0), 0);
-    const totalRevenue = filteredInvoices
-      .filter(i => i.status === 'payee')
-      .reduce((s, i) => s + (Number(i.total_ttc) || 0), 0);
-
-    return {
-      success: true,
-      data: { byClient: Object.fromEntries(byClient), totalUnpaid, totalRevenue },
-      message: `📊 Résumé financier:\n• CA encaissé: ${totalRevenue.toFixed(2)} ${currencySymbol}\n• Impayés: ${totalUnpaid.toFixed(2)} ${currencySymbol}\n\nPar client:\n${summary}`,
-    };
+    return { success: true, data, message: `${revenueText}\n\n${unpaidText}` };
   }
-
   return { success: false, message: 'Type de requête non reconnu.' };
 }
 
@@ -1904,9 +1899,11 @@ async function getDebtsToSuppliers(
   // Requête factures fournisseurs impayées
   let query = supabase
     .from('supplier_invoices')
-    .select('*, supplier:suppliers(id, nom)')
+    // Suppliers are rows of the clients table (is_supplier)
+    .select('*, supplier:clients!supplier_invoices_supplier_id_fkey(id, nom)')
     .neq('status', 'paid')
-    .neq('status', 'cancelled');
+    .neq('status', 'cancelled')
+    .is('deleted_at', null);
 
   if (userId) {
     query = query.eq('user_id', userId);
@@ -1936,6 +1933,24 @@ async function getDebtsToSuppliers(
     });
   }
 
+  // Supplier payments already made on each invoice (partial payments)
+  const { data: supplierPayments } = await supabase
+    .from('payments')
+    .select('supplier_invoice_id, amount, payment_type')
+    .in('supplier_invoice_id', filtered.map(i => i.id));
+  const paidOn = new Map<string, number>();
+  for (const p of supplierPayments || []) {
+    if (!p.supplier_invoice_id) continue;
+    const sign = p.payment_type === 'supplier_refund' ? -1 : 1;
+    paidOn.set(p.supplier_invoice_id, (paidOn.get(p.supplier_invoice_id) || 0) + sign * Math.abs(Number(p.amount) || 0));
+  }
+  const owed = (inv: { id: string; total_ttc: number | null }) =>
+    Math.max((Number(inv.total_ttc) || 0) - (paidOn.get(inv.id) || 0), 0);
+  filtered = filtered.filter(inv => owed(inv) > 0.009);
+  if (filtered.length === 0) {
+    return { success: true, data: [], message: 'Aucune dette envers les fournisseurs. Tout est réglé ! ✅' };
+  }
+
   // Grouper par fournisseur
   const bySupplier = new Map<
     string,
@@ -1956,14 +1971,11 @@ async function getDebtsToSuppliers(
       });
     }
     const entry = bySupplier.get(supplierId)!;
-    entry.total += Number(inv.total_ttc) || 0;
+    entry.total += owed(inv);
     entry.invoices.push(inv);
   });
 
-  const totalDebt = filtered.reduce(
-    (sum, inv) => sum + (Number(inv.total_ttc) || 0),
-    0
-  );
+  const totalDebt = filtered.reduce((sum, inv) => sum + owed(inv), 0);
   const supplierCount = bySupplier.size;
 
   // Format de réponse : ENTITÉS D'ABORD, puis optionnellement détails
@@ -1972,11 +1984,11 @@ async function getDebtsToSuppliers(
   Array.from(bySupplier.values())
     .sort((a, b) => b.total - a.total)
     .forEach((entry) => {
-      message += `• **${entry.nom}** : ${entry.total.toFixed(2)} ${currencySymbol}`;
+      message += `• **${entry.nom}**${idTag(entry.id)} : ${entry.total.toFixed(2)} ${currencySymbol}`;
       if (includeDetails && entry.invoices.length > 0) {
         message += '\n';
         entry.invoices.forEach((inv) => {
-          message += `  └ ${inv.numero || 'Sans numéro'} : ${Number(inv.total_ttc).toFixed(2)} ${currencySymbol}\n`;
+          message += `  └ ${inv.numero || 'Sans numéro'}${idTag(inv.id)} : reste ${owed(inv).toFixed(2)} ${currencySymbol}${inv.date_echeance ? ` (échéance ${inv.date_echeance})` : ''}\n`;
         });
       } else {
         message += ` (${entry.invoices.length} facture${entry.invoices.length > 1 ? 's' : ''})\n`;
@@ -2498,329 +2510,35 @@ async function deleteCustomField(
 // TEMPLATE HANDLERS
 // ============================================================================
 
-async function listTemplates(
-  supabase: Supabase,
-  userId: string | null,
-  args: Record<string, unknown>
-): Promise<ToolResult> {
-  if (!userId) {
-    return { success: false, message: 'Vous devez être connecté.' };
-  }
+/**
+ * Quotes and invoices all use one frozen layout (preset "reference", see
+ * lib/pdf/frozenTemplate.ts). The old block-based templates no longer drive the
+ * PDF, so these tools explain that instead of editing data nobody renders.
+ */
+const FROZEN_TEMPLATE_MESSAGE =
+  "Les devis et factures utilisent un modèle unique figé (« reference », celui de vos anciennes factures AS Media Group). " +
+  "Sa mise en page ne se modifie pas depuis l'assistant : elle se change dans le code, après validation sur des aperçus. " +
+  "Ce qui est réglable ici : coordonnées société, mentions et banque (update_company_settings), lignes et notes du document (update_invoice).";
 
-  const documentType = args.document_type as 'quote' | 'invoice' | 'all' | undefined;
-
-  let query = supabase
-    .from('templates')
-    .select('id, name, document_type, is_default, created_at')
-    .eq('user_id', userId)
-    .order('document_type');
-
-  if (documentType && documentType !== 'all') {
-    query = query.eq('document_type', documentType);
-  }
-
-  const { data: templates, error } = await query;
-
-  if (error) {
-    return { success: false, message: `Erreur: ${error.message}` };
-  }
-
-  if (!templates || templates.length === 0) {
-    return {
-      success: true,
-      data: [],
-      message: 'Aucun template configuré.\n\nVous pouvez créer des templates pour personnaliser vos devis et factures (header, footer, mentions légales, etc.)',
-    };
-  }
-
-  const typeLabels: Record<string, string> = { quote: 'Devis', invoice: 'Facture' };
-  const templateList = templates.map(t => {
-    const typeLabel = typeLabels[t.document_type] || t.document_type;
-    const defaultMark = t.is_default ? ' (par défaut)' : '';
-    return `• ${t.name} - ${typeLabel}${defaultMark}`;
-  }).join('\n');
-
-  return {
-    success: true,
-    data: templates,
-    message: `${templates.length} template(s):\n${templateList}`,
-  };
+async function listTemplates(): Promise<ToolResult> {
+  return { success: true, data: [{ preset: 'reference', frozen: true }], message: FROZEN_TEMPLATE_MESSAGE };
 }
 
-async function getTemplateBlocks(
-  supabase: Supabase,
-  userId: string | null,
-  args: Record<string, unknown>
-): Promise<ToolResult> {
-  if (!userId) {
-    return { success: false, message: 'Vous devez être connecté.' };
-  }
-
-  const documentType = args.document_type as 'quote' | 'invoice';
-
-  if (!documentType) {
-    return { success: false, message: 'Spécifiez le type de document (quote ou invoice).' };
-  }
-
-  // Récupérer le template par défaut pour ce type
-  const { data: template, error: templateError } = await supabase
-    .from('templates')
-    .select('id, name')
-    .eq('user_id', userId)
-    .eq('document_type', documentType)
-    .eq('is_default', true)
-    .single();
-
-  if (templateError || !template) {
-    return {
-      success: true,
-      data: [],
-      message: `Aucun template par défaut pour les ${documentType === 'quote' ? 'devis' : 'factures'}.\n\nCréez-en un dans les paramètres.`,
-    };
-  }
-
-  // Récupérer les blocs
-  const { data: blocks, error: blocksError } = await supabase
-    .from('template_blocks')
-    .select('id, block_type, content, order_index')
-    .eq('template_id', template.id)
-    .order('order_index');
-
-  if (blocksError) {
-    return { success: false, message: `Erreur: ${blocksError.message}` };
-  }
-
-  if (!blocks || blocks.length === 0) {
-    return {
-      success: true,
-      data: { template, blocks: [] },
-      message: `Template "${template.name}" n'a aucun bloc configuré.`,
-    };
-  }
-
-  const blockTypeLabels: Record<string, string> = {
-    header: 'En-tête',
-    company_info: 'Infos entreprise',
-    client_info: 'Infos client',
-    items: 'Lignes',
-    totals: 'Totaux',
-    footer: 'Pied de page',
-    custom: 'Personnalisé',
-  };
-
-  const blockList = blocks.map(b => {
-    const label = blockTypeLabels[b.block_type] || b.block_type;
-    const contentPreview = b.content ? b.content.substring(0, 50) + (b.content.length > 50 ? '...' : '') : '(vide)';
-    return `• ${label}: ${contentPreview}`;
-  }).join('\n');
-
-  return {
-    success: true,
-    data: { template, blocks },
-    message: `Template "${template.name}" - ${blocks.length} bloc(s):\n${blockList}`,
-  };
+async function getTemplateBlocks(): Promise<ToolResult> {
+  return { success: true, data: { preset: 'reference', frozen: true }, message: FROZEN_TEMPLATE_MESSAGE };
 }
 
-async function getOrCreateDefaultTemplate(
-  supabase: Supabase,
-  userId: string,
-  documentType: 'quote' | 'invoice'
-): Promise<{ id: string; name: string } | null> {
-  // Chercher le template par défaut
-  const { data: existing } = await supabase
-    .from('templates')
-    .select('id, name')
-    .eq('user_id', userId)
-    .eq('document_type', documentType)
-    .eq('is_default', true)
-    .single();
-
-  if (existing) return existing;
-
-  // Créer un template par défaut
-  const name = documentType === 'quote' ? 'Devis standard' : 'Facture standard';
-  const { data: created, error } = await supabase
-    .from('templates')
-    .insert({
-      user_id: userId,
-      name,
-      document_type: documentType,
-      is_default: true,
-    })
-    .select('id, name')
-    .single();
-
-  if (error) return null;
-  return created;
+async function addTemplateBlock(): Promise<ToolResult> {
+  return { success: false, message: FROZEN_TEMPLATE_MESSAGE };
 }
 
-async function addTemplateBlock(
-  supabase: Supabase,
-  userId: string | null,
-  args: Record<string, unknown>
-): Promise<ToolResult> {
-  if (!userId) {
-    return { success: false, message: 'Vous devez être connecté.' };
-  }
-
-  const documentType = args.document_type as 'quote' | 'invoice';
-  const blockType = args.block_type as string;
-  const content = args.content as string;
-  const position = args.position as 'start' | 'end' | undefined;
-
-  if (!documentType || !blockType || !content) {
-    return { success: false, message: 'Paramètres manquants (document_type, block_type, content).' };
-  }
-
-  // Obtenir ou créer le template par défaut
-  const template = await getOrCreateDefaultTemplate(supabase, userId, documentType);
-  if (!template) {
-    return { success: false, message: 'Impossible de créer le template.' };
-  }
-
-  // Récupérer les blocs existants pour déterminer l'ordre
-  const { data: existingBlocks } = await supabase
-    .from('template_blocks')
-    .select('order_index')
-    .eq('template_id', template.id)
-    .order('order_index', { ascending: position !== 'start' });
-
-  let orderIndex = 0;
-  if (existingBlocks && existingBlocks.length > 0) {
-    if (position === 'start') {
-      // Décaler tous les blocs existants
-      const minOrder = existingBlocks[0].order_index;
-      orderIndex = minOrder - 1;
-    } else {
-      // Ajouter à la fin
-      const maxOrder = existingBlocks[existingBlocks.length - 1].order_index;
-      orderIndex = maxOrder + 1;
-    }
-  }
-
-  const { data: block, error } = await supabase
-    .from('template_blocks')
-    .insert({
-      template_id: template.id,
-      block_type: blockType,
-      content,
-      order_index: orderIndex,
-    })
-    .select()
-    .single();
-
-  if (error) {
-    return { success: false, message: `Erreur: ${error.message}` };
-  }
-
-  const typeLabel = documentType === 'quote' ? 'devis' : 'factures';
-
-  return {
-    success: true,
-    data: block,
-    message: `Bloc "${blockType}" ajouté au template ${typeLabel}.\nContenu: "${content.substring(0, 50)}${content.length > 50 ? '...' : ''}"`,
-  };
+async function updateTemplateBlock(): Promise<ToolResult> {
+  return { success: false, message: FROZEN_TEMPLATE_MESSAGE };
 }
 
-async function updateTemplateBlock(
-  supabase: Supabase,
-  userId: string | null,
-  args: Record<string, unknown>
-): Promise<ToolResult> {
-  if (!userId) {
-    return { success: false, message: 'Vous devez être connecté.' };
-  }
-
-  const documentType = args.document_type as 'quote' | 'invoice';
-  const blockType = args.block_type as string;
-  const content = args.content as string;
-
-  if (!documentType || !blockType || content === undefined) {
-    return { success: false, message: 'Paramètres manquants.' };
-  }
-
-  // Trouver le template par défaut
-  const { data: template } = await supabase
-    .from('templates')
-    .select('id')
-    .eq('user_id', userId)
-    .eq('document_type', documentType)
-    .eq('is_default', true)
-    .single();
-
-  if (!template) {
-    return { success: false, message: `Aucun template pour les ${documentType === 'quote' ? 'devis' : 'factures'}.` };
-  }
-
-  // Mettre à jour le bloc
-  const { data: block, error } = await supabase
-    .from('template_blocks')
-    .update({ content, updated_at: new Date().toISOString() })
-    .eq('template_id', template.id)
-    .eq('block_type', blockType)
-    .select()
-    .single();
-
-  if (error || !block) {
-    return { success: false, message: `Bloc "${blockType}" non trouvé dans ce template.` };
-  }
-
-  return {
-    success: true,
-    data: block,
-    message: `Bloc "${blockType}" mis à jour.`,
-  };
+async function removeTemplateBlock(): Promise<ToolResult> {
+  return { success: false, message: FROZEN_TEMPLATE_MESSAGE };
 }
-
-async function removeTemplateBlock(
-  supabase: Supabase,
-  userId: string | null,
-  args: Record<string, unknown>
-): Promise<ToolResult> {
-  if (!userId) {
-    return { success: false, message: 'Vous devez être connecté.' };
-  }
-
-  const documentType = args.document_type as 'quote' | 'invoice';
-  const blockType = args.block_type as string;
-
-  if (!documentType || !blockType) {
-    return { success: false, message: 'Paramètres manquants.' };
-  }
-
-  // Trouver le template par défaut
-  const { data: template } = await supabase
-    .from('templates')
-    .select('id')
-    .eq('user_id', userId)
-    .eq('document_type', documentType)
-    .eq('is_default', true)
-    .single();
-
-  if (!template) {
-    return { success: false, message: `Aucun template pour les ${documentType === 'quote' ? 'devis' : 'factures'}.` };
-  }
-
-  const { error } = await supabase
-    .from('template_blocks')
-    .delete()
-    .eq('template_id', template.id)
-    .eq('block_type', blockType);
-
-  if (error) {
-    return { success: false, message: `Erreur: ${error.message}` };
-  }
-
-  return {
-    success: true,
-    data: { deleted: blockType },
-    message: `Bloc "${blockType}" supprimé du template.`,
-  };
-}
-
-// ============================================================================
-// CONTACT HANDLERS
-// ============================================================================
 
 async function findContactByName(
   supabase: Supabase,
@@ -2908,6 +2626,7 @@ async function listContacts(
         contact:contacts(id, nom, email, telephone)
       `)
       .eq('client_id', clientId);
+    // client_contacts rows carry the link; the contact itself is shown with its ID below
 
     if (error) {
       return { success: false, message: `Erreur: ${error.message}` };
@@ -2918,7 +2637,7 @@ async function listContacts(
     }
 
     const contactList = data.map(cc => {
-      const c = cc.contact as { nom: string; email: string | null; telephone: string | null };
+      const c = cc.contact as { id: string; nom: string; email: string | null; telephone: string | null };
       const flags = [
         cc.is_primary ? 'Principal' : null,
         cc.handles_billing ? 'Facturation' : null,
@@ -2927,7 +2646,7 @@ async function listContacts(
       ].filter(Boolean);
       const roleInfo = cc.role ? ` - ${cc.role}` : '';
       const flagsInfo = flags.length > 0 ? ` [${flags.join(', ')}]` : '';
-      return `- ${c.nom}${roleInfo}${flagsInfo}${c.email ? ` (${c.email})` : ''}`;
+      return `- ${c.nom}${idTag(c.id)}${roleInfo}${flagsInfo}${c.email ? ` (${c.email})` : ''}`;
     }).join('\n');
 
     return {
@@ -2937,7 +2656,7 @@ async function listContacts(
     };
   } else {
     // List all contacts
-    let query = supabase.from('contacts').select('*').order('nom');
+    let query = supabase.from('contacts').select('*').is('deleted_at', null).order('nom');
     if (userId) {
       query = query.eq('user_id', userId);
     }
@@ -2953,7 +2672,7 @@ async function listContacts(
     }
 
     const contactList = data.map(c =>
-      `- ${c.nom}${c.email ? ` (${c.email})` : ''}${c.telephone ? ` - ${c.telephone}` : ''}`
+      `- ${c.nom}${idTag(c.id)}${c.email ? ` (${c.email})` : ''}${c.telephone ? ` - ${c.telephone}` : ''}`
     ).join('\n');
 
     return {
@@ -3308,18 +3027,28 @@ async function findProposalTemplateByName(
   userId: string | null,
   name: string
 ): Promise<{ id: string; name: string } | null> {
-  let query = supabase
-    .from('proposal_templates')
-    .select('id, name')
-    .ilike('name', `%${name}%`)
-    .limit(1);
+  if (!userId) return null;
+  // User templates and system templates, as in the UI
+  const templates = await proposalLib.listProposalTemplates(supabase, userId);
+  const lower = name.toLowerCase();
+  return (
+    templates.find(t => t.name.toLowerCase() === lower) ||
+    templates.find(t => t.name.toLowerCase().includes(lower)) ||
+    null
+  );
+}
 
-  if (userId) {
-    query = query.eq('user_id', userId);
-  }
+const PROPOSAL_STATUS_LABELS: Record<string, string> = {
+  DRAFT: 'Brouillon',
+  SENT: 'Envoyée',
+  ACCEPTED: 'Acceptée',
+  REFUSED: 'Refusée',
+};
 
-  const { data } = await query.single();
-  return data;
+/** Accepts draft/sent/accepted/refused in any case, as the DB stores upper case */
+function toProposalStatus(value: unknown): 'DRAFT' | 'SENT' | 'ACCEPTED' | 'REFUSED' | null {
+  const v = typeof value === 'string' ? value.toUpperCase() : '';
+  return v === 'DRAFT' || v === 'SENT' || v === 'ACCEPTED' || v === 'REFUSED' ? v : null;
 }
 
 async function listProposalTemplates(
@@ -3330,39 +3059,23 @@ async function listProposalTemplates(
     return { success: false, message: 'Vous devez être connecté.' };
   }
 
-  const { data: templates, error } = await supabase
-    .from('proposal_templates')
-    .select('id, name, style_key, accent_color')
-    .eq('user_id', userId)
-    .order('name');
-
-  if (error) {
-    return { success: false, message: `Erreur: ${error.message}` };
-  }
-
-  if (!templates || templates.length === 0) {
+  const templates = await proposalLib.listProposalTemplates(supabase, userId);
+  if (templates.length === 0) {
     return {
       success: true,
       data: [],
-      message: 'Aucun template de proposition.\n\nCréez-en un avec create_proposal_template.',
+      message: 'Aucun modèle de proposition.\n\nCréez-en un avec create_proposal_template.',
     };
   }
 
-  const styleLabels: Record<string, string> = {
-    classic: 'Classique',
-    modern: 'Moderne',
-    elegant: 'Élégant',
-  };
-
-  const templateList = templates.map(t => {
-    const styleLabel = styleLabels[t.style_key] || t.style_key;
-    return `• ${t.name} (${styleLabel})`;
-  }).join('\n');
+  const templateList = templates
+    .map(t => `• ${t.name}${idTag(t.id)} (style ${t.preset_id || 'classic'}${t.is_system ? ', modèle système' : ''}${t.is_default ? ', par défaut' : ''})`)
+    .join('\n');
 
   return {
     success: true,
     data: templates,
-    message: `${templates.length} template(s) de proposition:\n${templateList}`,
+    message: `${templates.length} modèle(s) de proposition:\n${templateList}`,
   };
 }
 
@@ -3375,33 +3088,27 @@ async function createProposalTemplate(
     return { success: false, message: 'Vous devez être connecté.' };
   }
 
-  const name = args.name as string;
-  const styleKey = (args.style_key as string) || 'classic';
-  const accentColor = (args.accent_color as string) || '#111111';
-
-  if (!name?.trim()) {
-    return { success: false, message: 'Le nom du template est requis.' };
+  const name = (args.name as string | undefined)?.trim();
+  if (!name) {
+    return { success: false, message: 'Le nom du modèle est requis.' };
   }
+  const styleKey = ['classic', 'modern', 'elegant'].includes(args.style_key as string) ? (args.style_key as string) : 'classic';
 
-  const { data, error } = await supabase
-    .from('proposal_templates')
-    .insert({
-      user_id: userId,
-      name: name.trim(),
-      style_key: styleKey,
-      accent_color: accentColor,
-    })
-    .select()
-    .single();
-
-  if (error) {
-    return { success: false, message: `Erreur: ${error.message}` };
+  const created = await proposalLib.createProposalTemplate(supabase, userId, {
+    name,
+    theme: args.accent_color ? { accentColor: args.accent_color as string } : undefined,
+  });
+  if (!created.success || !created.data) {
+    return { success: false, message: `Erreur: ${created.error || 'modèle non créé'}` };
+  }
+  if (styleKey !== 'classic') {
+    await supabase.from('proposal_templates').update({ preset_id: styleKey }).eq('id', created.data.id);
   }
 
   return {
     success: true,
-    data,
-    message: `Template "${data.name}" créé avec style ${styleKey}.`,
+    data: created.data,
+    message: `Modèle "${created.data.name}"${idTag(created.data.id)} créé (style ${styleKey}).`,
   };
 }
 
@@ -3416,73 +3123,29 @@ async function addProposalTemplateSection(
 
   let templateId = args.template_id as string | undefined;
   const templateName = args.template_name as string | undefined;
-  const title = args.title as string;
-  const body = args.body as string;
-  const mediaType = (args.media_type as string) || 'none';
-  const mediaUrl = args.media_url as string | undefined;
+  const title = (args.title as string | undefined)?.trim();
+  const body = (args.body as string | undefined)?.trim();
 
-  // Resolve template
   if (!templateId && templateName) {
     const template = await findProposalTemplateByName(supabase, userId, templateName);
-    if (template) {
-      templateId = template.id;
-    } else {
-      return { success: false, message: `Template "${templateName}" non trouvé.` };
-    }
+    if (!template) return { success: false, message: `Modèle "${templateName}" non trouvé.` };
+    templateId = template.id;
   }
+  if (!templateId) return { success: false, message: 'Modèle requis (template_id ou template_name).' };
+  if (!title || !body) return { success: false, message: 'Titre et contenu requis.' };
 
-  if (!templateId) {
-    return { success: false, message: 'Template requis.' };
-  }
-
-  if (!title?.trim() || !body?.trim()) {
-    return { success: false, message: 'Titre et contenu requis.' };
-  }
-
-  // Verify template ownership
-  const { data: template } = await supabase
-    .from('proposal_templates')
-    .select('id, name')
-    .eq('id', templateId)
-    .eq('user_id', userId)
-    .single();
-
-  if (!template) {
-    return { success: false, message: 'Template non trouvé.' };
-  }
-
-  // Get max sort_order
-  const { data: maxSection } = await supabase
-    .from('proposal_template_sections')
-    .select('sort_order')
-    .eq('template_id', templateId)
-    .order('sort_order', { ascending: false })
-    .limit(1)
-    .single();
-
-  const sortOrder = (maxSection?.sort_order ?? -1) + 1;
-
-  const { data, error } = await supabase
-    .from('proposal_template_sections')
-    .insert({
-      template_id: templateId,
-      title: title.trim(),
-      body: body.trim(),
-      sort_order: sortOrder,
-      media_type: mediaType,
-      media_url: mediaUrl || null,
-    })
-    .select()
-    .single();
-
-  if (error) {
-    return { success: false, message: `Erreur: ${error.message}` };
+  const added = await proposalLib.addTemplateSection(supabase, userId, templateId, { title, body });
+  if (!added.success || !added.data) {
+    return {
+      success: false,
+      message: added.error === 'Template not found' ? 'Modèle non trouvé (les modèles système ne sont pas modifiables).' : `Erreur: ${added.error}`,
+    };
   }
 
   return {
     success: true,
-    data,
-    message: `Section "${title}" ajoutée au template "${template.name}".`,
+    data: added.data,
+    message: `Section "${title}" ajoutée au modèle${idTag(templateId)}.`,
   };
 }
 
@@ -3497,60 +3160,33 @@ async function listProposalsHandler(
 
   let clientId = args.client_id as string | undefined;
   const clientName = args.client_name as string | undefined;
-  const status = args.status as string | undefined;
-
-  // Resolve client
   if (!clientId && clientName) {
     const client = await findClientByName(supabase, userId, clientName);
-    if (client) {
-      clientId = client.id;
-    } else {
-      return { success: false, message: `Client "${clientName}" non trouvé.` };
-    }
+    if (!client) return { success: false, message: `Client "${clientName}" non trouvé.` };
+    clientId = client.id;
   }
 
-  let query = supabase
-    .from('proposals')
-    .select(`
-      *,
-      client:clients(nom),
-      template:proposal_templates(name)
-    `)
-    .eq('user_id', userId)
-    .order('created_at', { ascending: false });
+  const proposals = await proposalLib.listProposals(supabase, userId, {
+    client_id: clientId,
+    deal_id: (args.deal_id as string) || undefined,
+    status: toProposalStatus(args.status) || undefined,
+  });
 
-  if (clientId) {
-    query = query.eq('client_id', clientId);
-  }
-
-  if (status) {
-    query = query.eq('status', status);
-  }
-
-  const { data: proposals, error } = await query.limit(20);
-
-  if (error) {
-    return { success: false, message: `Erreur: ${error.message}` };
-  }
-
-  if (!proposals || proposals.length === 0) {
+  if (proposals.length === 0) {
     return { success: true, data: [], message: 'Aucune proposition trouvée.' };
   }
 
-  const statusLabels: Record<string, string> = {
-    draft: 'Brouillon',
-    sent: 'Envoyée',
-    commented: 'En discussion',
-    accepted: 'Acceptée',
-    refused: 'Refusée',
+  type Row = (typeof proposals)[number] & {
+    client?: { nom?: string } | null;
+    deal?: { id?: string; title?: string } | null;
   };
-
-  const proposalList = proposals.map(p => {
-    const clientNom = (p.client as { nom: string })?.nom || 'N/A';
-    const templateName = (p.template as { name: string })?.name || 'N/A';
-    const statusLabel = statusLabels[p.status] || p.status;
-    return `• ${clientNom} - "${templateName}" (${statusLabel})`;
-  }).join('\n');
+  const proposalList = (proposals as Row[])
+    .slice(0, 20)
+    .map(p => {
+      const statusLabel = PROPOSAL_STATUS_LABELS[p.status] || p.status;
+      return `• ${p.title}${idTag(p.id)} – ${p.client?.nom || 'N/A'} (${statusLabel})${p.deal?.id ? ` – deal « ${p.deal.title} »${idTag(p.deal.id)}` : ''}`;
+    })
+    .join('\n');
 
   return {
     success: true,
@@ -3569,119 +3205,42 @@ async function createProposalHandler(
   }
 
   const dealId = args.deal_id as string | undefined;
-  let clientId = args.client_id as string | undefined;
-  const clientName = args.client_name as string | undefined;
-  let templateId = args.template_id as string | undefined;
-  const templateName = args.template_name as string | undefined;
-  const variables = (args.variables as Record<string, string>) || {};
-  const linkedQuoteId = args.linked_quote_id as string | undefined;
-
-  // Vérifier que deal_id est fourni
   if (!dealId) {
     return {
       success: false,
-      message: 'deal_id obligatoire. À quel deal/opportunité veux-tu rattacher cette proposition ? Utilise list_deals pour voir les deals existants.'
+      message: 'deal_id obligatoire : une proposition est toujours rattachée à un deal. Utilise list_deals pour trouver son ID.',
     };
   }
 
-  // Récupérer le deal et son client
-  const { data: deal, error: dealError } = await supabase
-    .from('deals')
-    .select('id, name, client_id')
-    .eq('id', dealId)
-    .eq('user_id', userId)
-    .single();
-
-  if (dealError || !deal) {
-    return { success: false, message: `Deal non trouvé (ID: ${dealId}).` };
-  }
-
-  // Utiliser le client_id du deal si non fourni
-  if (!clientId) {
-    clientId = deal.client_id;
-  }
-
-  // Resolve client by name if needed
-  if (!clientId && clientName) {
-    const client = await findClientByName(supabase, userId, clientName);
-    if (client) {
-      clientId = client.id;
-    } else {
-      return { success: false, message: `Client "${clientName}" non trouvé.` };
-    }
-  }
-
-  if (!clientId) {
-    return { success: false, message: 'Client requis.' };
-  }
-
-  // Resolve template
+  let templateId = args.template_id as string | undefined;
+  const templateName = args.template_name as string | undefined;
   if (!templateId && templateName) {
     const template = await findProposalTemplateByName(supabase, userId, templateName);
-    if (template) {
-      templateId = template.id;
-    } else {
-      return { success: false, message: `Template "${templateName}" non trouvé.` };
-    }
+    if (!template) return { success: false, message: `Modèle "${templateName}" non trouvé.` };
+    templateId = template.id;
   }
-
   if (!templateId) {
-    // List available templates
-    const { data: templates } = await supabase
-      .from('proposal_templates')
-      .select('name')
-      .eq('user_id', userId);
-
-    if (templates && templates.length > 0) {
-      const templateList = templates.map(t => `• ${t.name}`).join('\n');
-      return {
-        success: false,
-        message: `Template requis. Templates disponibles:\n${templateList}`,
-      };
+    // Default template, else ask
+    const templates = await proposalLib.listProposalTemplates(supabase, userId);
+    const fallback = templates.find(t => t.is_default) || (templates.length === 1 ? templates[0] : undefined);
+    if (!fallback) {
+      return templates.length
+        ? { success: false, message: `Quel modèle utiliser ?\n${templates.map(t => `• ${t.name}${idTag(t.id)}`).join('\n')}` }
+        : { success: false, message: "Aucun modèle de proposition disponible : créez-en un d'abord." };
     }
-    return { success: false, message: 'Aucun template disponible. Créez-en un d\'abord.' };
+    templateId = fallback.id;
   }
 
-  // Generate public token
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-  let publicToken = '';
-  for (let i = 0; i < 32; i++) {
-    publicToken += chars.charAt(Math.floor(Math.random() * chars.length));
+  const created = await proposalLib.createProposalFromDeal(supabase, userId, dealId, templateId, args.title as string | undefined);
+  if (!created.success || !created.data) {
+    const reason = created.error === 'Deal not found' ? 'deal non trouvé' : created.error === 'Template not found' ? 'modèle non trouvé' : created.error;
+    return { success: false, message: `Proposition non créée : ${reason}.` };
   }
-
-  const { data: proposal, error } = await supabase
-    .from('proposals')
-    .insert({
-      user_id: userId,
-      deal_id: dealId,
-      client_id: clientId,
-      template_id: templateId,
-      variables,
-      linked_quote_id: linkedQuoteId || null,
-      public_token: publicToken,
-      status: 'draft',
-    })
-    .select(`
-      *,
-      client:clients(nom),
-      template:proposal_templates(name),
-      deal:deals(name)
-    `)
-    .single();
-
-  if (error) {
-    return { success: false, message: `Erreur: ${error.message}` };
-  }
-
-  const clientData = proposal.client;
-  const clientNom = ((Array.isArray(clientData) ? clientData[0] : clientData) as { nom: string } | null)?.nom;
-  const templateNameResult = (proposal.template as { name: string })?.name;
-  const dealName = ((Array.isArray(proposal.deal) ? proposal.deal[0] : proposal.deal) as { name: string } | null)?.name;
 
   return {
     success: true,
-    data: proposal,
-    message: `Proposition créée pour "${clientNom}" (deal: "${dealName}") avec template "${templateNameResult}".\n\nStatut: Brouillon\n(ID: ${proposal.id})\n\nUtilisez set_proposal_recipients pour ajouter des destinataires, puis set_proposal_status pour l'envoyer.`,
+    data: created.data,
+    message: `Proposition "${created.data.title}"${idTag(created.data.id)} créée en brouillon pour le deal${idTag(dealId)}.\nÉtapes suivantes : get_client_contacts_for_proposal puis set_proposal_recipients pour les destinataires.`,
   };
 }
 
@@ -3772,53 +3331,16 @@ async function setProposalRecipientsHandler(
 
   const proposalId = args.proposal_id as string;
   const contactIds = args.contact_ids as string[];
+  if (!proposalId) return { success: false, message: 'ID de proposition requis.' };
+  if (!Array.isArray(contactIds)) return { success: false, message: 'Liste de contact_ids requise.' };
 
-  if (!proposalId) {
-    return { success: false, message: 'ID de proposition requis.' };
-  }
-
-  if (!Array.isArray(contactIds)) {
-    return { success: false, message: 'Liste de contact_ids requise.' };
-  }
-
-  // Verify proposal ownership
-  const { data: proposal } = await supabase
-    .from('proposals')
-    .select('id')
-    .eq('id', proposalId)
-    .eq('user_id', userId)
-    .single();
-
-  if (!proposal) {
-    return { success: false, message: 'Proposition non trouvée.' };
-  }
-
-  // Delete existing recipients
-  await supabase
-    .from('proposal_recipients')
-    .delete()
-    .eq('proposal_id', proposalId);
-
-  // Insert new recipients
-  if (contactIds.length > 0) {
-    const recipients = contactIds.map(contactId => ({
-      proposal_id: proposalId,
-      contact_id: contactId,
-    }));
-
-    const { error } = await supabase
-      .from('proposal_recipients')
-      .insert(recipients);
-
-    if (error) {
-      return { success: false, message: `Erreur: ${error.message}` };
-    }
-  }
+  const res = await proposalLib.setProposalRecipients(supabase, userId, proposalId, contactIds);
+  if (!res.success) return { success: false, message: `Erreur: ${res.error || 'proposition non trouvée'}` };
 
   return {
     success: true,
     data: { proposal_id: proposalId, recipient_count: contactIds.length },
-    message: `${contactIds.length} destinataire(s) défini(s) pour la proposition.`,
+    message: `${contactIds.length} destinataire(s) défini(s) pour la proposition${idTag(proposalId)}.`,
   };
 }
 
@@ -3832,46 +3354,21 @@ async function setProposalStatusHandler(
   }
 
   const proposalId = args.proposal_id as string;
-  const status = args.status as 'draft' | 'sent';
+  const status = toProposalStatus(args.status);
+  if (!proposalId) return { success: false, message: 'ID de proposition requis.' };
+  if (!status) return { success: false, message: 'Statut invalide : draft, sent, accepted ou refused.' };
 
-  if (!proposalId) {
-    return { success: false, message: 'ID de proposition requis.' };
-  }
+  const res = await proposalLib.setProposalStatus(supabase, userId, proposalId, status);
+  if (!res.success || !res.data) return { success: false, message: 'Proposition non trouvée.' };
 
-  if (!status || !['draft', 'sent'].includes(status)) {
-    return { success: false, message: 'Statut invalide. Utilisez "draft" ou "sent".' };
-  }
-
-  const now = new Date().toISOString();
-  const updateData: Record<string, unknown> = { status };
-
-  if (status === 'sent') {
-    updateData.sent_at = now;
-  }
-
-  const { data: proposal, error } = await supabase
-    .from('proposals')
-    .update(updateData)
-    .eq('id', proposalId)
-    .eq('user_id', userId)
-    .select(`
-      *,
-      client:clients(nom)
-    `)
-    .single();
-
-  if (error || !proposal) {
-    return { success: false, message: 'Proposition non trouvée.' };
-  }
-
-  const clientData = proposal.client;
-  const clientNom = ((Array.isArray(clientData) ? clientData[0] : clientData) as { nom: string } | null)?.nom;
-  const statusLabel = status === 'sent' ? 'envoyée' : 'en brouillon';
-
+  const note =
+    status === 'SENT'
+      ? "\nAucun e-mail n'a été envoyé : partagez le lien (get_proposal_public_link) ou envoyez-le avec send_custom_email."
+      : '';
   return {
     success: true,
-    data: proposal,
-    message: `Proposition pour "${clientNom}" marquée comme ${statusLabel}.`,
+    data: res.data,
+    message: `Proposition "${res.data.title}"${idTag(res.data.id)} : ${PROPOSAL_STATUS_LABELS[status].toLowerCase()}.${note}`,
   };
 }
 
@@ -3885,39 +3382,23 @@ async function getProposalPublicLink(
   }
 
   const proposalId = args.proposal_id as string;
+  if (!proposalId) return { success: false, message: 'ID de proposition requis.' };
 
-  if (!proposalId) {
-    return { success: false, message: 'ID de proposition requis.' };
-  }
-
-  const { data: proposal, error } = await supabase
+  const { data: proposal } = await supabase
     .from('proposals')
-    .select(`
-      public_token,
-      status,
-      client:clients(nom)
-    `)
+    .select('id, title, public_token, status')
     .eq('id', proposalId)
-    .eq('user_id', userId)
-    .single();
+    .eq('owner_user_id', userId)
+    .is('deleted_at', null)
+    .maybeSingle();
+  if (!proposal) return { success: false, message: 'Proposition non trouvée.' };
 
-  if (error || !proposal) {
-    return { success: false, message: 'Proposition non trouvée.' };
-  }
-
-  const clientData = proposal.client;
-  const clientNom = ((Array.isArray(clientData) ? clientData[0] : clientData) as { nom: string } | null)?.nom;
-  const publicLink = `/p/${proposal.public_token}`;
+  const publicLink = `${appUrl()}/p/${proposal.public_token}`;
 
   return {
     success: true,
-    data: {
-      proposal_id: proposalId,
-      public_token: proposal.public_token,
-      public_link: publicLink,
-      status: proposal.status,
-    },
-    message: `Lien public pour la proposition "${clientNom}":\n${publicLink}\n\nStatut: ${proposal.status}`,
+    data: { proposal_id: proposal.id, public_token: proposal.public_token, public_link: publicLink, status: proposal.status },
+    message: `Lien public de "${proposal.title}" : ${publicLink}\nStatut : ${PROPOSAL_STATUS_LABELS[proposal.status] || proposal.status}`,
   };
 }
 
@@ -4247,9 +3728,11 @@ async function listDeals(
     .select(`
       id, title, status, estimated_amount, final_amount,
       created_at, sent_at, won_at, lost_at,
+      mission_id,
       client:clients(id, nom)
     `)
     .eq('user_id', userId)
+    .is('deleted_at', null)
     .order('created_at', { ascending: false });
 
   if (status) {
@@ -4291,9 +3774,10 @@ async function listDeals(
 
   const summary = deals.map(d => {
     const amount = d.final_amount || d.estimated_amount;
-    const amountStr = amount ? ` - ${amount}€` : '';
+    const amountStr = amount ? ` - ${money(amount)} HT` : '';
     const clientNom = (d.client as { nom?: string } | null)?.nom || 'N/A';
-    return `• ${d.title} (${clientNom}) ${statusLabels[d.status] || d.status}${amountStr}`;
+    const mission = d.mission_id ? ` – mission${idTag(d.mission_id)}` : '';
+    return `• ${d.title}${idTag(d.id)} (${clientNom}) ${statusLabels[d.status] || d.status}${amountStr}${mission}`;
   }).join('\n');
 
   return {
@@ -4320,7 +3804,7 @@ async function getDeal(
       *,
       client:clients(id, nom, email),
       deal_contacts(contact:contacts(id, nom, email)),
-      quotes(id, numero, status)
+      quotes(id, numero, status, total_ttc, deleted_at)
     `)
     .eq('id', deal_id)
     .eq('user_id', userId)
@@ -4340,12 +3824,33 @@ async function getDeal(
   };
 
   const amount = data.final_amount || data.estimated_amount;
-  const amountStr = amount ? `${amount}€` : 'Non défini';
+  const amountStr = amount ? `${money(amount)} HT` : 'Non défini';
+  type DealQuote = { id: string; numero: string; status: string; total_ttc: number; deleted_at: string | null };
+  const quotes =
+    ((data.quotes as DealQuote[] | null) || [])
+      .filter(q => !q.deleted_at)
+      .map(q => `${q.numero} (${q.status}, ${money(q.total_ttc)} TTC)${idTag(q.id)}`)
+      .join(', ') || 'aucun';
+  const contacts =
+    ((data.deal_contacts as Array<{ contact: { id: string; nom: string; email: string | null } | null }> | null) || [])
+      .map(dc => dc.contact)
+      .filter(Boolean)
+      .map(c => `${c!.nom}${c!.email ? ` <${c!.email}>` : ''}${idTag(c!.id)}`)
+      .join(', ') || 'aucun';
 
   return {
     success: true,
     data,
-    message: `Deal: ${data.title}\nClient: ${data.client?.nom}\nStatut: ${statusLabels[data.status]}\nMontant: ${amountStr}\nDescription: ${data.description || 'Aucune'}`,
+    message: [
+      `Deal: ${data.title}${idTag(data.id)}`,
+      `Client: ${data.client?.nom || 'N/A'}${idTag(data.client?.id)}`,
+      `Statut: ${statusLabels[data.status] || data.status}`,
+      `Montant: ${amountStr}`,
+      `Mission: ${data.mission_id ? `liée${idTag(data.mission_id)}` : 'aucune'}`,
+      `Devis: ${quotes}`,
+      `Contacts: ${contacts}`,
+      `Description: ${data.description || 'Aucune'}`,
+    ].join('\n'),
   };
 }
 
@@ -4421,48 +3926,97 @@ async function createMission(
   userId: string | null,
   args: Record<string, unknown>
 ): Promise<ToolResult> {
-  const { deal_id, title, description, estimated_amount } = args;
+  const { title, description } = args;
+  let dealId = args.deal_id as string | undefined;
   const service_type = isServiceType(args.service_type) ? args.service_type : null;
 
-  if (!deal_id || !title) {
-    return { success: false, message: 'ID du deal et titre de la mission requis.' };
+  if (!title) {
+    return { success: false, message: 'Titre de la mission requis.' };
   }
 
-  // Vérifier que le deal existe
-  const { data: deal, error: dealError } = await supabase
+  // Direct mission (client called directly): a won deal is created with it, so
+  // every mission and its documents stay attached to a deal
+  let createdDeal = false;
+  if (!dealId) {
+    let clientId = args.client_id as string | undefined;
+    if (!clientId && args.client_name) {
+      const client = await findClientByName(supabase, userId, args.client_name as string);
+      if (!client) return { success: false, message: `Client "${args.client_name}" non trouvé.` };
+      clientId = client.id;
+    }
+    if (!clientId) {
+      return { success: false, message: 'Précisez le deal (deal_id) ou, pour une mission directe, le client (client_id ou client_name).' };
+    }
+    const { data: deal, error: dealError } = await supabase
+      .from('deals')
+      .insert({
+        user_id: userId,
+        client_id: clientId,
+        title: title as string,
+        description: (description as string) || null,
+        estimated_amount: (args.estimated_amount as number) || null,
+        service_type,
+        status: 'won',
+        won_at: new Date().toISOString(),
+      })
+      .select('id')
+      .single();
+    if (dealError || !deal) return { success: false, message: `Deal non créé : ${dealError?.message}` };
+    dealId = deal.id as string;
+    createdDeal = true;
+  }
+
+  const { data: deal } = await supabase
     .from('deals')
-    .select('id, client_id, title')
-    .eq('id', deal_id)
+    .select('id, client_id, title, status, mission_id, estimated_amount, final_amount, service_type')
+    .eq('id', dealId)
     .eq('user_id', userId)
-    .single();
+    .is('deleted_at', null)
+    .maybeSingle();
+  if (!deal) return { success: false, message: 'Deal non trouvé.' };
 
-  if (dealError || !deal) {
-    return { success: false, message: 'Deal non trouvé.' };
+  // One mission per deal: give back the existing one
+  const { data: existing } = await supabase
+    .from('missions')
+    .select('id, title, deleted_at')
+    .eq('deal_id', deal.id)
+    .maybeSingle();
+  if (existing && !existing.deleted_at) {
+    if (!deal.mission_id) await supabase.from('deals').update({ mission_id: existing.id }).eq('id', deal.id);
+    return {
+      success: true,
+      data: existing,
+      message: `Ce deal a déjà une mission : « ${existing.title} »${idTag(existing.id)}.`,
+    };
+  }
+  if (existing?.deleted_at) {
+    return { success: false, message: `La mission de ce deal est dans la corbeille${idTag(existing.id)} : restaurez-la plutôt que d'en créer une nouvelle.` };
   }
 
-  // Vérifier qu'il n'y a pas déjà une mission pour ce deal
-  const { data: existingMission } = await supabase
-    .from('missions')
-    .select('id')
-    .eq('deal_id', deal_id)
-    .single();
-
-  if (existingMission) {
-    return { success: false, message: 'Une mission existe déjà pour ce deal.' };
+  // A mission starts from a won deal
+  if (deal.status !== 'won') {
+    return {
+      success: false,
+      message:
+        `Le deal « ${deal.title} »${idTag(deal.id)} n'est pas gagné (statut : ${deal.status}). ` +
+        "Une mission se lance depuis un deal gagné : propose à l'utilisateur de passer le deal en Gagné " +
+        '(update_deal_status, status "won"), puis relance create_mission.',
+    };
   }
 
   const { data, error } = await supabase
     .from('missions')
     .insert({
       user_id: userId,
-      deal_id: deal_id as string,
+      deal_id: deal.id,
       client_id: deal.client_id,
       title: title as string,
       description: (description as string) || null,
-      estimated_amount: (estimated_amount as number) || null,
-      service_type,
+      estimated_amount: (args.estimated_amount as number) || deal.final_amount || deal.estimated_amount || null,
+      service_type: service_type || deal.service_type || null,
       status: 'in_progress',
       started_at: new Date().toISOString(),
+      visible_on_verifolio: false,
     })
     .select()
     .single();
@@ -4471,16 +4025,25 @@ async function createMission(
     return { success: false, message: `Erreur: ${error.message}` };
   }
 
-  // Lier la mission au deal
-  await supabase
-    .from('deals')
-    .update({ mission_id: data.id })
-    .eq('id', deal_id);
+  // Same links as the "Créer la mission" button: deal ↔ mission, contacts, tags
+  const [contacts, tags] = await Promise.all([
+    supabase.from('deal_contacts').select('contact_id, role, is_primary').eq('deal_id', deal.id),
+    supabase.from('deal_tags').select('tag, color').eq('deal_id', deal.id),
+    supabase.from('deals').update({ mission_id: data.id }).eq('id', deal.id),
+  ]);
+  if (contacts.data?.length) {
+    await supabase.from('mission_contacts').insert(contacts.data.map(c => ({ ...c, mission_id: data.id })));
+  }
+  if (tags.data?.length) {
+    await supabase.from('mission_tags').insert(tags.data.map(t => ({ ...t, mission_id: data.id })));
+  }
 
   return {
     success: true,
     data,
-    message: `Mission "${data.title}" créée avec succès. Statut: En cours.\n(ID: ${data.id})`,
+    message:
+      `Mission "${data.title}"${idTag(data.id)} créée (en cours), liée au deal « ${deal.title} »${idTag(deal.id)}.` +
+      (createdDeal ? ' Mission directe : un deal gagné a été créé avec elle.' : ''),
   };
 }
 
@@ -4504,9 +4067,10 @@ async function listMissions(
       id, title, status, estimated_amount, final_amount,
       started_at, delivered_at, invoiced_at, paid_at,
       client:clients(id, nom),
-      deal:deals(id, title)
+      deal:deals!missions_deal_id_fkey(id, title)
     `)
     .eq('user_id', userId)
+    .is('deleted_at', null)
     .order('created_at', { ascending: false });
 
   if (status) {
@@ -4546,11 +4110,13 @@ async function listMissions(
     cancelled: '❌ Annulée',
   };
 
+  const financials = await loadMissionFinancials(supabase, missions);
   const summary = missions.map(m => {
-    const amount = m.final_amount || m.estimated_amount;
-    const amountStr = amount ? ` - ${amount}€` : '';
     const clientNom = (m.client as { nom?: string } | null)?.nom || 'N/A';
-    return `• ${m.title} (${clientNom}) ${statusLabels[m.status] || m.status}${amountStr}`;
+    const deal = m.deal as { id?: string; title?: string } | null;
+    const f = financials.get(m.id);
+    const figures = f ? `\n  ${describeMissionFinancials(f, n => money(n))}` : '';
+    return `• ${m.title}${idTag(m.id)} (${clientNom}) ${statusLabels[m.status] || m.status}${deal?.id ? ` – deal${idTag(deal.id)}` : ''}${figures}`;
   }).join('\n');
 
   return {
@@ -4576,8 +4142,8 @@ async function getMission(
     .select(`
       *,
       client:clients(id, nom, email),
-      deal:deals(id, title, status),
-      mission_invoices(invoice:invoices(id, numero, status, total_ttc))
+      deal:deals!missions_deal_id_fkey(id, title, status),
+      mission_invoices(invoice:invoices(id, numero, status, total_ttc, deleted_at))
     `)
     .eq('id', mission_id)
     .eq('user_id', userId)
@@ -4597,13 +4163,26 @@ async function getMission(
     cancelled: 'Annulée',
   };
 
-  const amount = data.final_amount || data.estimated_amount;
-  const invoices = data.mission_invoices?.map((mi: { invoice: { numero: string; status: string } }) => mi.invoice?.numero).filter(Boolean).join(', ') || 'Aucune';
+  type LinkedInvoice = { id: string; numero: string; status: string; deleted_at: string | null } | null;
+  const invoices =
+    (data.mission_invoices as Array<{ invoice: LinkedInvoice }> | null)
+      ?.map(mi => mi.invoice)
+      .filter((i): i is NonNullable<LinkedInvoice> => !!i && !i.deleted_at)
+      .map(i => `${i.numero} (${i.status})${idTag(i.id)}`)
+      .join(', ') || 'Aucune';
+  const f = (await loadMissionFinancials(supabase, [data])).get(data.id);
 
   return {
     success: true,
     data,
-    message: `Mission: ${data.title}\nClient: ${data.client?.nom}\nStatut: ${statusLabels[data.status]}\nMontant: ${amount ? `${amount}€` : 'Non défini'}\nFactures: ${invoices}`,
+    message: [
+      `Mission: ${data.title}${idTag(data.id)}`,
+      `Client: ${data.client?.nom || 'N/A'}${idTag(data.client?.id)}`,
+      `Deal: ${data.deal ? `${data.deal.title}${idTag(data.deal.id)}` : 'aucun'}`,
+      `Statut: ${statusLabels[data.status] || data.status}`,
+      f ? `Chiffres: ${describeMissionFinancials(f, n => money(n))}` : '',
+      `Factures: ${invoices}`,
+    ].filter(Boolean).join('\n'),
   };
 }
 
@@ -4843,7 +4422,8 @@ async function listBriefs(
 
   const summary = briefs.map(b => {
     const clientNom = (b.client as { nom?: string } | null)?.nom || 'N/A';
-    return `• ${b.title} (${clientNom}) ${statusLabels[b.status] || b.status}`;
+    const deal = b.deal as { id?: string; title?: string } | null;
+    return `• ${b.title}${idTag(b.id)} (${clientNom}) ${statusLabels[b.status] || b.status}${deal?.id ? ` – deal « ${deal.title} »${idTag(deal.id)}` : ''}`;
   }).join('\n');
 
   return {
@@ -4904,7 +4484,7 @@ async function sendBrief(
   return {
     success: true,
     data: { ...data, public_url: publicUrl },
-    message: `Brief "${brief.title}" envoyé au client ${brief.client?.nom}.\nLien public: ${publicUrl}`,
+    message: `Brief "${brief.title}" prêt à être partagé avec ${brief.client?.nom} (statut : envoyé).\nLien public: ${publicUrl}\nAucun e-mail n'est parti : propose d'envoyer ce lien avec send_custom_email.`,
   };
 }
 
@@ -4989,99 +4569,124 @@ async function createReviewRequest(
   userId: string | null,
   args: Record<string, unknown>
 ): Promise<ToolResult> {
-  const { mission_id, invoice_id, title, context_text } = args;
+  const { title, context_text } = args;
+  const contactIds = Array.isArray(args.contact_ids) ? (args.contact_ids as string[]) : [];
 
   if (!title) {
-    return { success: false, message: 'Titre de la demande d\'avis requis.' };
+    return { success: false, message: "Titre de la demande d'avis requis." };
   }
 
-  let invoiceIdToUse = invoice_id as string | undefined;
-  let clientId: string | undefined;
-
-  // Si mission_id fourni, trouver la facture associée
-  if (mission_id && !invoiceIdToUse) {
-    const { data: missionInvoice } = await supabase
+  // Rule: one request per issued invoice; the mission's latest one when only the mission is given
+  let invoiceId = args.invoice_id as string | undefined;
+  if (!invoiceId && args.mission_id) {
+    const { data: links } = await supabase
       .from('mission_invoices')
-      .select('invoice_id, mission:missions(client_id)')
-      .eq('mission_id', mission_id)
-      .limit(1)
-      .single();
+      .select('invoice:invoices(id, status, date_emission, deleted_at)')
+      .eq('mission_id', args.mission_id as string);
+    type L = { invoice: { id: string; status: string; date_emission: string; deleted_at: string | null } | null };
+    const issued = ((links || []) as unknown as L[])
+      .map(l => l.invoice)
+      .filter((i): i is NonNullable<L['invoice']> => !!i && !i.deleted_at && (i.status === 'envoyee' || i.status === 'payee'))
+      .sort((a, b) => b.date_emission.localeCompare(a.date_emission));
+    invoiceId = issued[0]?.id;
+  }
+  if (!invoiceId) {
+    return { success: false, message: "Précisez la facture (invoice_id) ou une mission ayant une facture envoyée : une demande d'avis part d'une facture envoyée." };
+  }
 
-    if (missionInvoice) {
-      invoiceIdToUse = missionInvoice.invoice_id;
-      clientId = (missionInvoice.mission as { client_id?: string } | null)?.client_id;
+  const { data: invoice } = await supabase
+    .from('invoices')
+    .select('id, numero, status, client_id, mission_id, mission_invoices(mission_id)')
+    .eq('id', invoiceId)
+    .eq('user_id', userId)
+    .is('deleted_at', null)
+    .maybeSingle();
+  if (!invoice) return { success: false, message: 'Facture non trouvée.' };
+  if (invoice.status !== 'envoyee' && invoice.status !== 'payee') {
+    return { success: false, message: `La facture ${invoice.numero} n'est pas envoyée : la demande d'avis se fait une fois la facture envoyée.` };
+  }
+  const missionId =
+    (invoice.mission_id as string | null) ||
+    ((invoice.mission_invoices as Array<{ mission_id: string }> | null)?.[0]?.mission_id ?? null);
+
+  // One per invoice
+  const { data: sameInvoice } = await supabase.from('review_requests').select('id').eq('invoice_id', invoice.id).maybeSingle();
+  if (sameInvoice) {
+    return { success: false, message: `Une demande d'avis existe déjà pour la facture ${invoice.numero}${idTag(sameInvoice.id)}.` };
+  }
+  // A second invoice of the same mission needs the user's explicit go-ahead
+  if (missionId && args.confirm_same_mission !== true) {
+    const { data: sameMission } = await supabase.from('review_requests').select('id, title').eq('mission_id', missionId).limit(1);
+    if (sameMission?.length) {
+      return {
+        success: false,
+        message:
+          `Une demande d'avis existe déjà pour cette mission (« ${sameMission[0].title} »${idTag(sameMission[0].id)}). ` +
+          "Demande à l'utilisateur s'il en veut une autre pour cette facture ; si oui, relance avec confirm_same_mission: true.",
+      };
     }
   }
 
-  // Si toujours pas de facture, prendre la dernière facture payée
-  if (!invoiceIdToUse) {
-    const { data: lastInvoice } = await supabase
-      .from('invoices')
-      .select('id, client_id')
-      .eq('user_id', userId)
-      .eq('status', 'paid')
-      .order('updated_at', { ascending: false })
-      .limit(1)
-      .single();
-
-    if (lastInvoice) {
-      invoiceIdToUse = lastInvoice.id;
-      clientId = lastInvoice.client_id;
+  // Recipients: proposed (main contact first), always chosen by the user
+  const { data: clientContacts } = await supabase
+    .from('client_contacts')
+    .select('is_primary, contact:contacts(id, nom, prenom, email)')
+    .eq('client_id', invoice.client_id);
+  type CC = { is_primary: boolean; contact: { id: string; nom: string; prenom: string | null; email: string | null } | null };
+  const available = ((clientContacts || []) as unknown as CC[])
+    .filter(c => c.contact?.email)
+    .sort((a, b) => Number(b.is_primary) - Number(a.is_primary));
+  if (contactIds.length === 0) {
+    if (available.length === 0) {
+      return { success: false, message: "Aucun contact avec e-mail pour ce client : ajoutez-en un avant de demander un avis." };
     }
+    const list = available
+      .map(c => `• ${[c.contact!.prenom, c.contact!.nom].filter(Boolean).join(' ')} <${c.contact!.email}>${c.is_primary ? ' (principal)' : ''}${idTag(c.contact!.id)}`)
+      .join('\n');
+    return {
+      success: false,
+      message: `À qui envoyer la demande d'avis ? Je propose le contact principal ; plusieurs destinataires sont possibles.\n${list}\nRelance avec contact_ids.`,
+    };
+  }
+  const recipients = available.filter(c => contactIds.includes(c.contact!.id));
+  if (recipients.length !== contactIds.length) {
+    return { success: false, message: "Certains contacts choisis n'appartiennent pas à ce client ou n'ont pas d'e-mail." };
   }
 
-  if (!invoiceIdToUse) {
-    return { success: false, message: 'Aucune facture payée trouvée. Spécifiez mission_id ou invoice_id.' };
-  }
-
-  // Récupérer les infos de la facture si clientId pas encore défini
-  if (!clientId) {
-    const { data: invoice } = await supabase
-      .from('invoices')
-      .select('client_id')
-      .eq('id', invoiceIdToUse)
-      .single();
-
-    clientId = invoice?.client_id;
-  }
-
-  if (!clientId) {
-    return { success: false, message: 'Client non trouvé pour cette facture.' };
-  }
-
-  // Générer un token public
   const publicToken = crypto.randomUUID().replace(/-/g, '').substring(0, 32);
-
   const { data, error } = await supabase
     .from('review_requests')
     .insert({
       user_id: userId,
-      invoice_id: invoiceIdToUse,
-      client_id: clientId,
+      invoice_id: invoice.id,
+      mission_id: missionId,
+      client_id: invoice.client_id,
       title: title as string,
       context_text: (context_text as string) || null,
-      status: 'sent',
+      status: 'pending',
       public_token: publicToken,
     })
-    .select(`
-      *,
-      client:clients(nom)
-    `)
+    .select('*, client:clients(nom)')
     .single();
 
   if (error) {
-    if (error.code === '23505') {
-      return { success: false, message: 'Une demande d\'avis existe déjà pour cette facture.' };
-    }
+    if (error.code === '23505') return { success: false, message: "Une demande d'avis existe déjà pour cette facture." };
     return { success: false, message: `Erreur: ${error.message}` };
   }
 
-  const publicUrl = `/r/${publicToken}`;
+  await supabase.from('review_request_recipients').insert(
+    recipients.map(r => ({ review_request_id: data.id, contact_id: r.contact!.id, email: r.contact!.email }))
+  );
 
+  const publicUrl = `${appUrl()}/r/${publicToken}`;
+  const emails = recipients.map(r => r.contact!.email).join(', ');
   return {
     success: true,
-    data: { ...data, public_url: publicUrl },
-    message: `Demande d'avis "${data.title}" créée pour ${data.client?.nom}.\nLien public: ${publicUrl}\n(ID: ${data.id})`,
+    data: { ...data, public_url: publicUrl, recipients: emails },
+    message:
+      `Demande d'avis "${data.title}"${idTag(data.id)} créée pour ${data.client?.nom} (facture ${invoice.numero}).\n` +
+      `Lien : ${publicUrl}\nDestinataires : ${emails}\n` +
+      "Aucun e-mail n'est encore parti : propose d'envoyer ce lien avec send_custom_email.",
   };
 }
 
@@ -5145,7 +4750,7 @@ async function listReviewRequests(
   let query = supabase
     .from('review_requests')
     .select(`
-      id, title, status, sent_at, last_reminded_at,
+      id, title, status, sent_at, last_reminded_at, invoice_id, mission_id,
       client:clients(id, nom)
     `)
     .eq('user_id', userId)
@@ -5177,7 +4782,7 @@ async function listReviewRequests(
 
   const summary = data.map(r => {
     const clientNom = (r.client as { nom?: string } | null)?.nom || 'N/A';
-    return `• ${r.title} (${clientNom}) ${statusLabels[r.status] || r.status}`;
+    return `• ${r.title}${idTag(r.id)} (${clientNom}) ${statusLabels[r.status] || r.status}${r.invoice_id ? ` – facture${idTag(r.invoice_id)}` : ''}${r.mission_id ? ` – mission${idTag(r.mission_id)}` : ''}`;
   }).join('\n');
 
   return {
@@ -5246,24 +4851,35 @@ async function createPayment(
     }
   }
 
-  // Résoudre invoice_id depuis le numéro si nécessaire
-  let resolvedInvoiceId = invoice_id as string | undefined;
-  if (!resolvedInvoiceId && invoice_numero) {
-    const { data: invoices } = await supabase
-      .from('invoices')
-      .select('id, numero, client_id')
-      .eq('user_id', userId)
-      .eq('numero', invoice_numero)
-      .limit(1);
-
-    if (invoices && invoices.length > 0) {
-      resolvedInvoiceId = invoices[0].id;
-      // Auto-set client_id from invoice if not provided
-      if (!resolvedClientId) {
-        resolvedClientId = invoices[0].client_id;
+  // Résoudre la facture (ID ou numéro exact)
+  let resolvedInvoiceId: string | undefined;
+  let resolvedMissionId = (mission_id as string) || null;
+  let invoiceCurrency: string | null = null;
+  if (invoice_id || invoice_numero) {
+    const found = await findInvoiceRef(supabase, userId, { id: invoice_id, numero: invoice_numero });
+    if ('error' in found) return { success: false, message: found.error };
+    const inv = found.invoice;
+    if (inv.status === 'brouillon' || inv.status === 'annulee') {
+      return { success: false, message: `La facture ${inv.numero} est au statut « ${inv.status} » : un paiement ne peut être rattaché qu'à une facture envoyée.` };
+    }
+    resolvedInvoiceId = inv.id;
+    invoiceCurrency = inv.devise || null;
+    if (!resolvedClientId) resolvedClientId = inv.client_id;
+    if (!resolvedMissionId) {
+      const { data: links } = await supabase.from('mission_invoices').select('mission_id').eq('invoice_id', inv.id).limit(1);
+      resolvedMissionId = inv.mission_id || links?.[0]?.mission_id || null;
+    }
+    // No overpayment on an invoice: the extra must be recorded as an advance
+    const type = (payment_type as string) || 'payment';
+    if (type === 'payment' || type === 'advance') {
+      const collected = (await loadCollectedByInvoice(supabase, [inv.id])).get(inv.id) || 0;
+      const remaining = remainingOnInvoice(inv as { status: string; total_ttc: number; amount_due?: number }, collected);
+      if (Math.abs(Number(amount)) > remaining + 0.009) {
+        return {
+          success: false,
+          message: `Le montant dépasse le reste dû sur ${inv.numero} (${money(remaining, inv.devise)}). Enregistrez le surplus comme avance sur le client.`,
+        };
       }
-    } else {
-      return { success: false, message: `Facture "${invoice_numero}" non trouvée` };
     }
   }
 
@@ -5278,7 +4894,7 @@ async function createPayment(
       user_id: userId,
       client_id: resolvedClientId || null,
       invoice_id: resolvedInvoiceId || null,
-      mission_id: (mission_id as string) || null,
+      mission_id: resolvedMissionId,
       amount: amount as number,
       payment_date: (payment_date as string) || new Date().toISOString().split('T')[0],
       payment_method: (payment_method as string) || 'virement',
@@ -5295,11 +4911,17 @@ async function createPayment(
 
   const typeLabel = PAYMENT_TYPE_LABELS[data.payment_type] || data.payment_type;
   const methodLabel = PAYMENT_METHOD_LABELS[data.payment_method] || data.payment_method;
+  const settled = resolvedInvoiceId ? await settleInvoiceIfPaid(supabase, resolvedInvoiceId) : null;
+  const after = settled
+    ? settled.status === 'payee'
+      ? ' La facture est maintenant soldée (payée).'
+      : ` Reste dû sur la facture : ${money(settled.remaining, invoiceCurrency)}.`
+    : '';
 
   return {
     success: true,
     data,
-    message: `${typeLabel} de ${Math.abs(data.amount).toFixed(2)} € enregistré (${methodLabel})`,
+    message: `${typeLabel} de ${money(Math.abs(data.amount), invoiceCurrency)} enregistré (${methodLabel})${idTag(data.id)}.${after}`,
   };
 }
 
@@ -5365,8 +4987,8 @@ async function listPaymentsHandler(
     const typeLabel = PAYMENT_TYPE_LABELS[p.payment_type] || p.payment_type;
     const methodLabel = PAYMENT_METHOD_LABELS[p.payment_method] || p.payment_method;
     const sign = p.amount >= 0 ? '+' : '';
-    const invoiceInfo = invoiceNum ? ` → ${invoiceNum}` : '';
-    return `• ${p.payment_date}: ${sign}${p.amount.toFixed(2)} € (${typeLabel}, ${methodLabel}) - ${clientNom}${invoiceInfo}`;
+    const invoiceInfo = invoiceNum ? ` → ${invoiceNum}${idTag(p.invoice_id)}` : ' (non rattaché à une facture)';
+    return `• ${p.payment_date}: ${sign}${money(p.amount)} (${typeLabel}, ${methodLabel}) - ${clientNom}${invoiceInfo}${idTag(p.id)}`;
   }).join('\n');
 
   return {
@@ -5413,7 +5035,7 @@ async function updatePaymentHandler(
   return {
     success: true,
     data,
-    message: `Paiement modifié: ${data.amount.toFixed(2)} € le ${data.payment_date}`,
+    message: `Paiement modifié: ${money(data.amount)} le ${data.payment_date}`,
   };
 }
 
@@ -5454,7 +5076,7 @@ async function deletePaymentHandler(
 
   return {
     success: true,
-    message: `${typeLabel} de ${Math.abs(payment.amount).toFixed(2)} € du ${payment.payment_date} supprimé`,
+    message: `${typeLabel} de ${money(Math.abs(payment.amount))} du ${payment.payment_date} supprimé`,
   };
 }
 
@@ -5511,11 +5133,11 @@ async function getClientPaymentBalanceHandler(
     success: true,
     data,
     message: `Solde ${clientNom || data.nom}:\n` +
-      `• Facturé: ${Number(data.total_invoiced).toFixed(2)} €\n` +
-      `• Payé sur factures: ${Number(data.total_paid_invoices).toFixed(2)} €\n` +
-      `• Avances: ${Number(data.total_advances).toFixed(2)} €\n` +
-      `• Remboursements: ${Number(data.total_refunds).toFixed(2)} €\n` +
-      `• ${balanceStatus}: ${Math.abs(Number(data.balance)).toFixed(2)} €`,
+      `• Facturé: ${money(Number(data.total_invoiced))}\n` +
+      `• Payé sur factures: ${money(Number(data.total_paid_invoices))}\n` +
+      `• Avances: ${money(Number(data.total_advances))}\n` +
+      `• Remboursements: ${money(Number(data.total_refunds))}\n` +
+      `• ${balanceStatus}: ${money(Math.abs(Number(data.balance)))}`,
   };
 }
 
@@ -5530,32 +5152,22 @@ async function getMissionPaymentsHandler(
     return { success: false, message: 'ID de la mission requis' };
   }
 
-  // Get mission summary from the view
-  const { data, error } = await supabase
-    .from('mission_payment_summary')
-    .select('*')
-    .eq('mission_id', mission_id)
+  const { data: mission } = await supabase
+    .from('missions')
+    .select('id, title, final_amount, estimated_amount')
+    .eq('id', mission_id)
     .eq('user_id', userId)
-    .single();
-
-  if (error) {
-    return { success: false, message: `Erreur: ${error.message}` };
+    .maybeSingle();
+  if (!mission) {
+    return { success: false, message: 'Mission non trouvée' };
   }
 
-  if (!data) {
-    return { success: true, data: null, message: 'Mission non trouvée' };
-  }
-
-  const remainingStatus = Number(data.remaining) > 0 ? '⚠️ Reste' : '✅ Complet';
-
+  // Same figures as the mission page and the assistant context
+  const f = (await loadMissionFinancials(supabase, [mission])).get(mission.id);
   return {
     success: true,
-    data,
-    message: `Paiements mission "${data.title}":\n` +
-      `• Total facturé: ${Number(data.total_invoiced).toFixed(2)} €\n` +
-      `• Total payé: ${Number(data.total_paid).toFixed(2)} €\n` +
-      `• Avances: ${Number(data.total_advances).toFixed(2)} €\n` +
-      `• ${remainingStatus}: ${Math.abs(Number(data.remaining)).toFixed(2)} €`,
+    data: { mission_id: mission.id, title: mission.title, ...f },
+    message: `Mission "${mission.title}"${idTag(mission.id)} : ${f ? describeMissionFinancials(f, n => money(n)) : 'aucun chiffre'}`,
   };
 }
 
@@ -5621,7 +5233,7 @@ async function getInvoicePaymentsHandler(
   const paymentsList = payments && payments.length > 0
     ? '\n\nPaiements:\n' + payments.map(p => {
         const methodLabel = PAYMENT_METHOD_LABELS[p.payment_method] || p.payment_method;
-        return `• ${p.payment_date}: ${p.amount.toFixed(2)} € (${methodLabel})`;
+        return `• ${p.payment_date}: ${money(p.amount)} (${methodLabel})`;
       }).join('\n')
     : '';
 
@@ -5629,9 +5241,9 @@ async function getInvoicePaymentsHandler(
     success: true,
     data: { ...data, payments },
     message: `Facture ${data.numero} - ${statusLabel}\n` +
-      `• Total TTC: ${Number(data.total_ttc).toFixed(2)} €\n` +
-      `• Payé: ${Number(data.total_paid).toFixed(2)} €\n` +
-      `• Reste: ${Number(data.remaining).toFixed(2)} €${paymentsList}`,
+      `• Total TTC: ${money(Number(data.total_ttc))}\n` +
+      `• Payé: ${money(Number(data.total_paid))}\n` +
+      `• Reste: ${money(Number(data.remaining))}${paymentsList}`,
   };
 }
 
