@@ -38,7 +38,6 @@ export interface AgentParams {
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
   message: string;
   mode: ChatMode;
-  confirmedAction?: boolean;
   runTool: (id: string, name: string, input: Record<string, unknown>) => Promise<ToolRun>;
 }
 
@@ -104,9 +103,10 @@ export async function runAgent(p: AgentParams): Promise<AgentOutcome> {
 
     // Permissions are checked before anything runs
     for (const use of toolUses) {
-      const permission = getToolPermission(use.name, p.mode);
+      const permission = getToolPermission(use.name, p.mode, (use.input as Record<string, unknown>) || {});
       if (permission === 'forbidden') return { kind: 'forbidden', tool: use.name };
-      if (permission === 'confirm' && !p.confirmedAction) {
+      // Confirmed actions never go through the model again: /api/chat/confirm runs them
+      if (permission === 'confirm') {
         return {
           kind: 'confirm',
           tool: use.name,

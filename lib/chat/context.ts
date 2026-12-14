@@ -44,6 +44,8 @@ export interface PendingAction {
   tool: string;
   args: Record<string, unknown>;
   mode: 'plan' | 'auto' | 'demander';
+  /** Signed by the server: required by /api/chat/confirm */
+  token?: string;
   status: 'pending' | 'running' | 'done' | 'cancelled' | 'error';
   error?: string;
 }

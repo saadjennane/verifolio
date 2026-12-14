@@ -70,18 +70,42 @@ describe('runAgent', () => {
     expect(runTool).not.toHaveBeenCalled();
   });
 
-  it('runs the critical tool once the action is confirmed', async () => {
+  it('never runs a critical tool inside the loop (confirmation goes through /api/chat/confirm)', async () => {
     const { client } = fakeClient([
       {
         stop_reason: 'tool_use',
         content: [{ type: 'tool_use', id: 't9', name: 'send_email', input: {} } as Anthropic.ToolUseBlock],
       },
-      { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Envoyé.' } as Anthropic.TextBlock] },
     ]);
     const runTool = vi.fn(async () => ({ content: 'ok' }));
-    const out = await runAgent({ ...base, client, message: 'Envoie', confirmedAction: true, runTool });
+    const out = await runAgent({ ...base, client, message: 'Oui, envoie', runTool });
+    expect(runTool).not.toHaveBeenCalled();
+    expect(out).toMatchObject({ kind: 'confirm', tool: 'send_email' });
+  });
+
+  it('asks before closing a mission in auto mode, but not for other mission statuses', async () => {
+    const closing = fakeClient([
+      {
+        stop_reason: 'tool_use',
+        content: [{ type: 'tool_use', id: 'm1', name: 'update_mission_status', input: { mission_id: 'm', status: 'closed' } } as Anthropic.ToolUseBlock],
+      },
+    ]);
+    const runTool = vi.fn(async () => ({ content: 'ok' }));
+    expect(await runAgent({ ...base, client: closing.client, message: 'Clôture', runTool })).toMatchObject({
+      kind: 'confirm',
+      tool: 'update_mission_status',
+    });
+    expect(runTool).not.toHaveBeenCalled();
+
+    const delivered = fakeClient([
+      {
+        stop_reason: 'tool_use',
+        content: [{ type: 'tool_use', id: 'm2', name: 'update_mission_status', input: { mission_id: 'm', status: 'delivered' } } as Anthropic.ToolUseBlock],
+      },
+      { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Livrée.' } as Anthropic.TextBlock] },
+    ]);
+    expect(await runAgent({ ...base, client: delivered.client, message: 'Livrée', runTool })).toMatchObject({ kind: 'done' });
     expect(runTool).toHaveBeenCalledOnce();
-    expect(out).toMatchObject({ kind: 'done', text: 'Envoyé.' });
   });
 
   it('forbids write tools in plan mode', async () => {

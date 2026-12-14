@@ -53,8 +53,6 @@ export const ChatRequestSchema = z.object({
   history: z.array(ChatHistoryItemSchema).optional(),
   mode: z.enum(['plan', 'auto', 'demander']).optional(),
   contextId: z.string().nullable().optional(),
-  confirmedAction: z.boolean().optional(),
-  confirmedToolCallId: z.string().optional(),
   stream: z.boolean().optional(),
 });
 

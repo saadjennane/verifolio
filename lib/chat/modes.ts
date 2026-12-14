@@ -68,100 +68,122 @@ export function getModeConfig(mode: ChatMode): ChatModeConfig {
 // Tool Classifications
 // ============================================================================
 
-// Actions de lecture seules (autorisées en mode PLAN)
+// Every tool of lib/llm/tools.ts is listed in exactly one of the three lists
+// below (checked by tests/lib/chat-permissions.test.ts). Unknown names fall
+// back to a confirmation in AUTO/DEMANDER and are forbidden in PLAN.
+
+// Lectures et navigation : autorisées dans tous les modes (seuls outils exposés en PLAN)
 export const READ_ONLY_TOOLS = [
+  // Clients et contacts
+  'list_clients',
+  'get_client_overview',
+  'list_contacts',
+  'get_contact_for_context',
+  'get_client_contacts_for_proposal',
+  // Devis, factures, finances
+  'list_quotes',
+  'list_invoices',
+  'get_financial_summary',
+  'get_debts_to_suppliers',
+  'list_payments',
+  'get_client_payment_balance',
+  'get_mission_payments',
+  'get_invoice_payments',
+  // Deals, missions, briefs, propositions
+  'list_deals',
+  'get_deal',
+  'list_missions',
+  'get_mission',
+  'list_briefs',
+  'list_brief_templates',
+  'list_proposals',
+  'list_proposal_templates',
+  'proposal_list_pages',
+  'get_proposal_public_link',
+  'proposal_rewrite_content', // transforme un texte, n'écrit rien
+  // Avis
+  'list_reviews',
+  'list_review_requests',
+  // Tâches
+  'get_entity_tasks',
+  'list_task_templates',
+  'list_task_template_categories',
+  'get_task_template',
+  // Agenda et e-mails
   'list_calendar_events',
   'find_free_slots',
   'list_inbox',
   'get_email',
-  'list_clients',
-  'get_client',
-  'list_contacts',
-  'get_contact',
-  'get_contact_for_context',
-  'list_quotes',
-  'get_quote',
-  'list_invoices',
-  'get_invoice',
-  'list_proposals',
-  'get_proposal',
-  'get_proposal_public_link',
-  'list_briefs',
-  'get_brief',
-  'list_missions',
-  'get_mission',
-  'list_templates',
-  'get_template',
-  'get_template_blocks',
+  // Paramètres et modèles
   'get_company_settings',
-  'get_financial_summary',
-  'list_activities',
-  'get_activity',
-  'list_review_templates',
-  'get_review_template',
+  'list_custom_fields',
+  'list_templates',
+  'get_template_blocks',
+  // Navigation (ouvre un onglet, ne modifie rien)
+  'open_tab',
 ];
 
-// Actions sûres (autorisées en mode AUTO sans confirmation)
+// Écritures sûres et réversibles : sans confirmation en AUTO, carte en DEMANDER
 export const SAFE_WRITE_TOOLS = [
   'mark_email_handled',
   'create_client',
   'update_client',
   'create_contact',
   'update_contact',
+  'update_client_contact',
   'link_contact_to_client',
+  'unlink_contact_from_client',
+  'create_deal',
+  'update_deal_status',
+  'create_mission',
+  'update_mission_status', // sauf clôture/annulation : voir CONFIRM_WHEN
   'create_quote',
-  'update_quote',
   'create_invoice',
   'update_invoice',
-  'create_proposal',
-  'update_proposal',
   'create_brief',
-  'update_brief',
-  'create_mission',
-  'update_mission',
-  'create_todo',
-  'update_todo',
-  'complete_todo',
-  'create_template',
-  'update_template',
+  'create_proposal',
+  'create_proposal_template',
+  'add_template_section',
+  'set_proposal_recipients',
+  'proposal_create_page',
+  'proposal_update_page',
   'add_template_block',
   'update_template_block',
-  'create_activity',
-  'update_activity',
-  'create_review_template',
-  'update_review_template',
+  'create_custom_field',
+  'update_custom_field_value',
+  'create_task_template',
+  'update_task_template',
+  'apply_task_template',
 ];
 
-// Actions critiques (toujours demander confirmation)
+// Envois, argent, suppressions, statuts définitifs : toujours une carte de confirmation
 export const CRITICAL_TOOLS = [
-  'create_calendar_event',
   'send_email',
   'send_custom_email',
   'reply_email',
-  'send_proposal',
-  'send_quote',
-  'send_invoice',
+  'create_calendar_event',
   'send_brief',
-  'send_review_request',
-  'delete_client',
-  'delete_contact',
-  'delete_quote',
-  'delete_invoice',
-  'delete_proposal',
-  'delete_brief',
-  'delete_mission',
-  'delete_template',
-  'archive_client',
-  'mark_invoice_paid',
-  'mark_invoice_cancelled',
+  'update_brief_status',
   'set_proposal_status',
-  'set_quote_status',
   'update_quote_status',
   'update_invoice_status',
-  'update_brief_status',
   'convert_quote_to_invoice',
-  'close_mission',
+  'mark_invoice_paid',
+  'create_payment',
+  'update_payment',
+  'delete_payment',
+  'create_review_request',
+  'update_company_settings',
+  'delete_custom_field',
+  'remove_template_block',
+  'delete_task_template',
 ];
+
+/** Safe tools that still need a confirmation for some arguments */
+const CONFIRM_WHEN: Record<string, (args: Record<string, unknown>) => boolean> = {
+  // Clôturer ou annuler une mission : uniquement après validation
+  update_mission_status: (args) => args.status === 'closed' || args.status === 'cancelled',
+};
 
 // ============================================================================
 // Mode-Based Tool Permissions
@@ -169,7 +191,11 @@ export const CRITICAL_TOOLS = [
 
 export type ToolPermission = 'allowed' | 'confirm' | 'forbidden';
 
-export function getToolPermission(tool: string, mode: ChatMode): ToolPermission {
+export function getToolPermission(
+  tool: string,
+  mode: ChatMode,
+  args: Record<string, unknown> = {}
+): ToolPermission {
   // En mode PLAN, seules les lectures sont autorisées
   if (mode === 'plan') {
     return READ_ONLY_TOOLS.includes(tool) ? 'allowed' : 'forbidden';
@@ -178,7 +204,7 @@ export function getToolPermission(tool: string, mode: ChatMode): ToolPermission 
   // En mode AUTO
   if (mode === 'auto') {
     if (READ_ONLY_TOOLS.includes(tool)) return 'allowed';
-    if (SAFE_WRITE_TOOLS.includes(tool)) return 'allowed';
+    if (SAFE_WRITE_TOOLS.includes(tool)) return CONFIRM_WHEN[tool]?.(args) ? 'confirm' : 'allowed';
     if (CRITICAL_TOOLS.includes(tool)) return 'confirm';
     return 'confirm'; // Par défaut, demander confirmation pour les outils inconnus
   }
@@ -247,46 +273,25 @@ Après l'exécution, informe simplement l'utilisateur : "Facture créée : FAC-2
 MAUVAIS EXEMPLE ❌ : "Je vais créer une facture pour X. Confirmer ?"
 BON EXEMPLE ✅ : [Appeler create_invoice] → "Facture FAC-2025-042 créée (3 000 €). L'envoyer ?"
 
-### Actions critiques (confirmation requise):
-- Envoyer un email ou document (send_*)
-- Marquer une facture comme payée (mark_invoice_paid)
-- Supprimer un élément (delete_*)
-- Conversions définitives (convert_quote_to_invoice)
-
-Pour ces actions UNIQUEMENT, demande:
-**🔔 Action nécessitant confirmation**
-[Description de l'action]
-Confirmer ? (Oui / Modifier / Non)
+### Actions critiques (envois, paiements, suppressions, statuts définitifs, clôture):
+Appelle directement l'outil : l'application affiche elle-même une carte de confirmation
+à l'utilisateur, qui valide ou annule. N'écris JAMAIS "Confirmer ?" dans ta réponse :
+ce serait une double confirmation.
 `;
 
     case 'demander':
       return `
 ## MODE ACTUEL: DEMANDER 🔒
 
-Tu es en mode DEMANDER. Tu dois:
-1. LIRE et analyser la demande
-2. DEMANDER CONFIRMATION avant CHAQUE action d'écriture
-3. Attendre la validation explicite de l'utilisateur
-
-### Format pour chaque action:
-
-**🔔 Action proposée**
-[Description précise de ce qui va être fait]
-
-Données:
-- Champ 1: valeur
-- Champ 2: valeur
-- ...
-
-**Confirmer ?**
-- ✅ Oui - Exécuter
-- ✏️ Modifier - Ajuster les données
-- ❌ Non - Annuler
+Tu es en mode DEMANDER : chaque action d'écriture est validée par l'utilisateur.
 
 ### Règles:
-- UNE action à la fois
-- Attendre la réponse avant de proposer la suivante
-- Les lectures (list_*, get_*) ne nécessitent pas de confirmation
+- Les lectures (list_*, get_*, open_tab) s'exécutent sans confirmation.
+- Pour une écriture, appelle directement l'outil avec des données complètes :
+  l'application affiche une carte de confirmation (valider / annuler).
+- N'écris JAMAIS "Confirmer ?" ni une liste "Oui / Modifier / Non" dans ta réponse :
+  la carte suffit, sinon l'utilisateur confirme deux fois.
+- UNE action d'écriture à la fois.
 `;
 
     default:

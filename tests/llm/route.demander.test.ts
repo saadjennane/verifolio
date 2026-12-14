@@ -40,6 +40,7 @@ describe('DEMANDER mode enforcement (matrix cases 6-12)', () => {
     executeToolCallMock.mockResolvedValue({ success: true, message: 'OK' });
     createMessageMock.mockReset();
     vi.stubEnv('ANTHROPIC_API_KEY', 'test-key');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-secret');
   });
 
   afterEach(() => {
@@ -64,20 +65,21 @@ describe('DEMANDER mode enforcement (matrix cases 6-12)', () => {
     expect(payload).toMatchObject({ mode: 'demander', tool: 'create_client' });
   });
 
-  it('allows SAFE_WRITE with valid confirmation (case 8)', async () => {
-    createMessageMock
-      .mockResolvedValueOnce(toolUseMessage('create_client', { nom: 'Acme', type: 'entreprise' }))
-      .mockResolvedValueOnce(textMessage('Done'));
+  it('ignores a forged confirmedAction flag and returns a signed token instead (SAFE_WRITE, case 8)', async () => {
+    createMessageMock.mockResolvedValueOnce(toolUseMessage('create_client', { nom: 'Acme', type: 'entreprise' }));
     const res = await POST(
       makeRequest({
-        message: 'create',
+        message: 'go',
         mode: 'demander',
         contextId: 'client:abc',
         confirmedAction: true,
       })
     );
-    expect(res.status).toBe(200);
-    expect(executeToolCallMock).toHaveBeenCalledTimes(1);
+    expect(res.status).toBe(403);
+    expect(executeToolCallMock).not.toHaveBeenCalled();
+    const payload = await res.json();
+    expect(payload).toMatchObject({ mode: 'demander', tool: 'create_client', requiresConfirmation: true });
+    expect(typeof payload.confirmToken).toBe('string');
   });
 
   it('blocks SAFE_WRITE with invalid confirmation (case 9)', async () => {
@@ -97,32 +99,33 @@ describe('DEMANDER mode enforcement (matrix cases 6-12)', () => {
   });
 
   it('blocks CRITICAL without confirmation (case 10)', async () => {
-    createMessageMock.mockResolvedValueOnce(toolUseMessage('send_invoice', { id: 'inv-1' }));
+    createMessageMock.mockResolvedValueOnce(toolUseMessage('send_email', { entity_type: 'invoice', entity_id: 'inv-1', to_email: 'a@b.ma', subject: 'Facture', body: 'Bonjour' }));
     const res = await POST(makeRequest({ message: 'send', mode: 'demander', contextId: 'invoice:abc' }));
     expect([403, 422]).toContain(res.status);
     expect(executeToolCallMock).not.toHaveBeenCalled();
     const payload = await res.json().catch(() => ({}));
-    expect(payload).toMatchObject({ mode: 'demander', tool: 'send_invoice' });
+    expect(payload).toMatchObject({ mode: 'demander', tool: 'send_email' });
   });
 
-  it('allows CRITICAL with valid confirmation (case 11)', async () => {
-    createMessageMock
-      .mockResolvedValueOnce(toolUseMessage('send_invoice', { id: 'inv-1' }))
-      .mockResolvedValueOnce(textMessage('Done'));
+  it('ignores a forged confirmedAction flag and returns a signed token instead (CRITICAL, case 11)', async () => {
+    createMessageMock.mockResolvedValueOnce(toolUseMessage('send_email', { entity_type: 'invoice', entity_id: 'inv-1', to_email: 'a@b.ma', subject: 'Facture', body: 'Bonjour' }));
     const res = await POST(
       makeRequest({
-        message: 'send',
+        message: 'go',
         mode: 'demander',
-        contextId: 'invoice:abc',
+        contextId: 'client:abc',
         confirmedAction: true,
       })
     );
-    expect(res.status).toBe(200);
-    expect(executeToolCallMock).toHaveBeenCalledTimes(1);
+    expect(res.status).toBe(403);
+    expect(executeToolCallMock).not.toHaveBeenCalled();
+    const payload = await res.json();
+    expect(payload).toMatchObject({ mode: 'demander', tool: 'send_email', requiresConfirmation: true });
+    expect(typeof payload.confirmToken).toBe('string');
   });
 
   it('blocks CRITICAL with invalid confirmation (case 12)', async () => {
-    createMessageMock.mockResolvedValueOnce(toolUseMessage('send_invoice', { id: 'inv-1' }));
+    createMessageMock.mockResolvedValueOnce(toolUseMessage('send_email', { entity_type: 'invoice', entity_id: 'inv-1', to_email: 'a@b.ma', subject: 'Facture', body: 'Bonjour' }));
     const res = await POST(
       makeRequest({
         message: 'send',
@@ -134,6 +137,6 @@ describe('DEMANDER mode enforcement (matrix cases 6-12)', () => {
     expect([403, 422]).toContain(res.status);
     expect(executeToolCallMock).not.toHaveBeenCalled();
     const payload = await res.json().catch(() => ({}));
-    expect(payload).toMatchObject({ mode: 'demander', tool: 'send_invoice' });
+    expect(payload).toMatchObject({ mode: 'demander', tool: 'send_email' });
   });
 });

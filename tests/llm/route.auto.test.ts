@@ -40,6 +40,7 @@ describe('AUTO mode enforcement (matrix cases 13-17)', () => {
     executeToolCallMock.mockResolvedValue({ success: true, message: 'OK' });
     createMessageMock.mockReset();
     vi.stubEnv('ANTHROPIC_API_KEY', 'test-key');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-secret');
   });
 
   afterEach(() => {
@@ -65,32 +66,33 @@ describe('AUTO mode enforcement (matrix cases 13-17)', () => {
   });
 
   it('blocks CRITICAL without confirmation (case 15)', async () => {
-    createMessageMock.mockResolvedValueOnce(toolUseMessage('send_invoice', { id: 'inv-1' }));
+    createMessageMock.mockResolvedValueOnce(toolUseMessage('send_email', { entity_type: 'invoice', entity_id: 'inv-1', to_email: 'a@b.ma', subject: 'Facture', body: 'Bonjour' }));
     const res = await POST(makeRequest({ message: 'send', mode: 'auto', contextId: 'invoice:abc' }));
     expect([403, 422]).toContain(res.status);
     expect(executeToolCallMock).not.toHaveBeenCalled();
     const payload = await res.json().catch(() => ({}));
-    expect(payload).toMatchObject({ mode: 'auto', tool: 'send_invoice' });
+    expect(payload).toMatchObject({ mode: 'auto', tool: 'send_email' });
   });
 
-  it('allows CRITICAL with valid confirmation (case 16)', async () => {
-    createMessageMock
-      .mockResolvedValueOnce(toolUseMessage('send_invoice', { id: 'inv-1' }))
-      .mockResolvedValueOnce(textMessage('Done'));
+  it('ignores a forged confirmedAction flag and returns a signed token instead (CRITICAL, case 16)', async () => {
+    createMessageMock.mockResolvedValueOnce(toolUseMessage('send_email', { entity_type: 'invoice', entity_id: 'inv-1', to_email: 'a@b.ma', subject: 'Facture', body: 'Bonjour' }));
     const res = await POST(
       makeRequest({
-        message: 'send',
+        message: 'go',
         mode: 'auto',
-        contextId: 'invoice:abc',
+        contextId: 'client:abc',
         confirmedAction: true,
       })
     );
-    expect(res.status).toBe(200);
-    expect(executeToolCallMock).toHaveBeenCalledTimes(1);
+    expect(res.status).toBe(403);
+    expect(executeToolCallMock).not.toHaveBeenCalled();
+    const payload = await res.json();
+    expect(payload).toMatchObject({ mode: 'auto', tool: 'send_email', requiresConfirmation: true });
+    expect(typeof payload.confirmToken).toBe('string');
   });
 
   it('blocks CRITICAL with invalid confirmation (case 17)', async () => {
-    createMessageMock.mockResolvedValueOnce(toolUseMessage('send_invoice', { id: 'inv-1' }));
+    createMessageMock.mockResolvedValueOnce(toolUseMessage('send_email', { entity_type: 'invoice', entity_id: 'inv-1', to_email: 'a@b.ma', subject: 'Facture', body: 'Bonjour' }));
     const res = await POST(
       makeRequest({
         message: 'send',
@@ -102,6 +104,6 @@ describe('AUTO mode enforcement (matrix cases 13-17)', () => {
     expect([403, 422]).toContain(res.status);
     expect(executeToolCallMock).not.toHaveBeenCalled();
     const payload = await res.json().catch(() => ({}));
-    expect(payload).toMatchObject({ mode: 'auto', tool: 'send_invoice' });
+    expect(payload).toMatchObject({ mode: 'auto', tool: 'send_email' });
   });
 });

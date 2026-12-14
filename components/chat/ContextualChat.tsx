@@ -422,10 +422,13 @@ export function ContextualChat() {
   ) => {
     updateMessage(messageId, { pendingAction: { ...action, args, status: 'running', error: undefined } });
     try {
+      if (!action.token) {
+        throw new Error('Cette proposition a expiré : redemandez-la à l’assistant.');
+      }
       const res = await fetch('/api/chat/confirm', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tool: action.tool, args, mode: action.mode }),
+        body: JSON.stringify({ token: action.token, args }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
@@ -674,7 +677,7 @@ export function ContextualChat() {
           addMessage({
             role: 'assistant',
             content: describePendingAction(data.tool, args),
-            pendingAction: { tool: data.tool, args, mode, status: 'pending' },
+            pendingAction: { tool: data.tool, args, mode, token: data.confirmToken, status: 'pending' },
           });
           return;
         }

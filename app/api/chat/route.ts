@@ -10,6 +10,7 @@ import { getStepLabelFromTool } from '@/lib/chat/working';
 import { ChatRequestSchema, ContextIdSchema, ToolCallSchema, ToolResultSchema } from '@/lib/llm/schemas';
 import { getAgentTools, runAgent } from '@/lib/llm/claude/agent';
 import { pickChatModel } from '@/lib/llm/claude/models';
+import { createConfirmToken } from '@/lib/chat/confirm-token';
 
 // The agent loop can run several model calls and tools (PDF, Gmail)
 export const maxDuration = 120;
@@ -204,6 +205,21 @@ async function executeOneTool(
   };
 }
 
+/** Token for /api/chat/confirm; without one the card shows an error instead of running */
+function issueConfirmToken(
+  tool: string,
+  args: Record<string, unknown>,
+  mode: 'plan' | 'auto' | 'demander',
+  userId: string | null
+): string | undefined {
+  if (!userId) return undefined;
+  try {
+    return createConfirmToken({ tool, args, mode, userId });
+  } catch (error) {
+    console.error('[Chat API] Confirmation token unavailable:', error instanceof Error ? error.message : error);
+    return undefined;
+  }
+}
 
 export async function POST(request: Request) {
   try {
@@ -212,7 +228,7 @@ export async function POST(request: Request) {
     if (!parsedBody.success) {
       return NextResponse.json({ error: 'Requête invalide' }, { status: 400 });
     }
-    const { message, history, mode = 'auto', contextId = null, confirmedAction, stream = false } = parsedBody.data;
+    const { message, history, mode = 'auto', contextId = null, stream = false } = parsedBody.data;
 
     const parsedContextId = parseContextIdString(contextId);
     if (contextId && !parsedContextId) {
@@ -249,7 +265,6 @@ export async function POST(request: Request) {
         })),
         message,
         mode,
-        confirmedAction: !!confirmedAction,
         runTool: async (id, name, input) => {
           try {
             const res = await executeOneTool(supabase, userId, id, name as ToolName, input);
@@ -273,6 +288,8 @@ export async function POST(request: Request) {
           tool: outcome.tool,
           toolCallId: outcome.toolCallId,
           args: outcome.args,
+          // Only this exact action (plus the card's editable fields) can be confirmed
+          confirmToken: issueConfirmToken(outcome.tool, outcome.args, mode, userId),
           requiresConfirmation: true,
           message: `L'action "${outcome.tool}" nécessite une confirmation en mode ${mode.toUpperCase()}.`,
         },
