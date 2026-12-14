@@ -3,7 +3,7 @@
 // Variables (.env.local) : BACKUP_DIR, SUPABASE_DB_URL, NEXT_PUBLIC_SUPABASE_URL,
 // SUPABASE_SERVICE_ROLE_KEY (fichiers du Storage ; sans elle, base seule).
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 
@@ -43,6 +43,7 @@ console.log(`→ Sauvegarde dans ${dir}`);
 function run(cmd, args, label) {
   const res = spawnSync(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', maxBuffer: 1 << 30 });
   if (res.status !== 0) {
+    rmSync(dir, { recursive: true, force: true }); // pas de sauvegarde incomplète
     fail(`${label} a échoué : ${(res.stderr || res.error?.message || '').trim().split('\n').slice(-3).join(' ')}
   (réseau : le port 5432 en TLS est bloqué sur certaines box ; essayez le partage 4G ou un VPN)`);
   }
