@@ -74,10 +74,11 @@ export async function GET(request: NextRequest) {
           'Mon entreprise';
 
         const insertStart = Date.now();
-        await supabase.from('companies').insert({
+        const { error: companyError } = await supabase.from('companies').insert({
           user_id: data.user.id,
-          nom: userName,
+          display_name: userName,
         });
+        if (companyError) console.error('[auth/callback] Company creation failed:', companyError.message);
         console.log('[auth/callback] Company created:', Date.now() - insertStart, 'ms');
       }
 
