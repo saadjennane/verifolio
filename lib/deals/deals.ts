@@ -465,6 +465,20 @@ export async function deleteDeal(dealId: string): Promise<{
     .eq('user_id', user.id)
     .single();
 
+  // A deal with a mission stays (its documents and payments hang off the mission)
+  const { data: mission } = await supabase
+    .from('missions')
+    .select('id, title')
+    .eq('deal_id', dealId)
+    .is('deleted_at', null)
+    .maybeSingle();
+  if (mission) {
+    return {
+      success: false,
+      error: `Ce deal a une mission (« ${mission.title} ») : il ne peut pas être supprimé. Supprimez d'abord la mission si nécessaire.`,
+    };
+  }
+
   // Soft delete - set deleted_at instead of actual delete
   const { error } = await supabase
     .from('deals')

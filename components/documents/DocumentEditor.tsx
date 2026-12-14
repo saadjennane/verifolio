@@ -804,11 +804,8 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
             mission_id: missionId,
             invoice_id: newDoc.id,
           }, { onConflict: 'mission_id,invoice_id', ignoreDuplicates: true });
-          // Update mission status
-          await supabase
-            .from('missions')
-            .update({ status: 'invoiced' })
-            .eq('id', missionId);
+          // The mission becomes "Facturée" when the invoice is sent (database
+          // trigger, migration 108), not when a draft is created
         }
 
         // Navigate back to deal/mission or to the document detail view

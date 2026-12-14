@@ -238,6 +238,9 @@ export async function permanentlyDeleteItem(
 
   if (error) {
     console.error('Permanent delete error:', error);
+    if (error.code === '23503' && entityType === 'deal') {
+      return { success: false, error: "Ce deal a encore une mission : supprimez d'abord la mission." };
+    }
     return { success: false, error: error.message };
   }
 
@@ -258,7 +261,8 @@ export async function cleanupOldTrashedItems(
 
   let totalDeleted = 0;
 
-  const tables = ['clients', 'contacts', 'deals', 'missions', 'quotes', 'invoices', 'proposals'];
+  // Missions before deals: a deal that still has a mission cannot be deleted
+  const tables = ['clients', 'contacts', 'missions', 'deals', 'quotes', 'invoices', 'proposals'];
 
   for (const table of tables) {
     const { data, error } = await supabase
@@ -315,7 +319,8 @@ export async function emptyTrash(
 ): Promise<{ success: boolean; deletedCount: number; error?: string }> {
   let totalDeleted = 0;
 
-  const tables = ['clients', 'contacts', 'deals', 'missions', 'quotes', 'invoices', 'proposals'];
+  // Missions before deals: a deal that still has a mission cannot be deleted
+  const tables = ['clients', 'contacts', 'missions', 'deals', 'quotes', 'invoices', 'proposals'];
 
   for (const table of tables) {
     const { data, error } = await supabase
