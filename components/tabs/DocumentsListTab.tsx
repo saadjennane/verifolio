@@ -7,6 +7,17 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
+import {
+  GroupToggle,
+  NameAvatar,
+  StatusCell,
+  TableGroup,
+  TitleCell,
+  formatShortDate,
+  groupByStatus,
+  useGroupedView,
+} from '@/components/ui/list-kit';
+import { netToCollect, toVatWithholdingRate } from '@/lib/invoices/vatWithholding';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { EntitySelectionModal } from '@/components/documents/EntitySelectionModal';
@@ -34,6 +45,8 @@ interface Quote {
   total_ttc: number;
   client: { nom: string } | null;
   deal_id: string | null;
+  service_type?: string | null;
+  deal?: { title: string } | null;
 }
 
 interface Invoice {
@@ -45,6 +58,10 @@ interface Invoice {
   client: { nom: string } | null;
   mission_id: string | null;
   stamped_document_url: string | null;
+  service_type?: string | null;
+  total_tva?: number;
+  vat_withholding_rate?: number;
+  mission?: { title: string } | null;
 }
 
 interface Proposal {
@@ -53,6 +70,7 @@ interface Proposal {
   created_at: string;
   status: string;
   client: { nom: string } | null;
+  service_type?: string | null;
 }
 
 interface Brief {
@@ -128,6 +146,8 @@ type SupplierDocumentTab = 'supplier-quotes' | 'supplier-invoices' | 'supplier-d
 // ================== COMPONENT ==================
 
 export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: DocumentsListTabProps) {
+  const [groupedQuotes, setGroupedQuotes] = useGroupedView('quotes-grouped');
+  const [groupedInvoices, setGroupedInvoices] = useGroupedView('invoices-grouped');
   const { openTab } = useTabsStore();
 
   // Family level state
@@ -227,8 +247,8 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
 
       // Load client documents
       const [quotesRes, invoicesRes, proposalsRes, briefsRes, deliveryNotesRes] = await Promise.all([
-        supabase.from('quotes').select('*, client:clients(nom)').is('deleted_at', null).order('date_emission', { ascending: false }),
-        supabase.from('invoices').select('*, client:clients(nom), mission_invoices(mission_id)').is('deleted_at', null).order('date_emission', { ascending: false }),
+        supabase.from('quotes').select('*, client:clients(nom), deal:deals(title)').is('deleted_at', null).order('date_emission', { ascending: false }),
+        supabase.from('invoices').select('*, client:clients(nom), mission:missions!invoices_mission_id_fkey(title), mission_invoices(mission_id)').is('deleted_at', null).order('date_emission', { ascending: false }),
         supabase.from('proposals').select('*, client:clients(nom)').is('deleted_at', null).not('client_id', 'is', null).order('created_at', { ascending: false }),
         supabase.from('briefs').select('*, client:clients(nom), deal:deals(title)').is('deleted_at', null).order('created_at', { ascending: false }),
         supabase.from('delivery_notes').select('*, client:clients(id, nom), mission:missions(id, title)').is('deleted_at', null).order('date_emission', { ascending: false }),
@@ -265,14 +285,7 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
     }
   }
 
-  function formatDate(dateString: string | null) {
-    if (!dateString) return '-';
-    return new Date(dateString).toLocaleDateString('fr-FR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
-  }
+  const formatDate = formatShortDate;
 
   function formatAmount(amount: number | null | undefined) {
     if (!amount) return '-';
@@ -512,40 +525,38 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
     }
   }
 
-  // Render a clickable status badge with dropdown
+  // Status cell: the whole cell takes the status colour; click to change it
   function renderStatusBadge(
     docType: 'quotes' | 'invoices' | 'proposals' | 'briefs' | 'delivery-notes',
     docId: string,
     currentStatus: string
   ) {
     const options = getStatusOptionsForDocType(docType);
+    const label = statusLabels[currentStatus] || currentStatus;
     return (
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-          <button className="focus:outline-none">
-            <Badge
-              variant={statusVariants[currentStatus] || 'gray'}
-              className="cursor-pointer hover:opacity-80 transition-opacity"
-            >
-              {statusLabels[currentStatus] || currentStatus}
-            </Badge>
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent onClick={(e) => e.stopPropagation()}>
-          {options.map((option) => (
-            <DropdownMenuItem
-              key={option.value}
-              onClick={() => handleSingleStatusChange(docType, docId, option.value)}
-              className={option.value === currentStatus ? 'bg-muted' : ''}
-            >
-              <Badge variant={statusVariants[option.value] || 'gray'} className="mr-2">
-                {option.label}
-              </Badge>
-              {option.value === currentStatus && <span className="ml-auto text-xs">✓</span>}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <StatusCell tone={statusVariants[currentStatus] || 'draft'} label={label} className="p-0">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+            <button type="button" className="h-full min-h-[60px] w-full px-2 focus:outline-none hover:opacity-90">
+              {label}
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent onClick={(e) => e.stopPropagation()}>
+            {options.map((option) => (
+              <DropdownMenuItem
+                key={option.value}
+                onClick={() => handleSingleStatusChange(docType, docId, option.value)}
+                className={option.value === currentStatus ? 'bg-muted' : ''}
+              >
+                <Badge variant={statusVariants[option.value] || 'gray'} className="mr-2">
+                  {option.label}
+                </Badge>
+                {option.value === currentStatus && <span className="ml-auto text-xs">✓</span>}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </StatusCell>
     );
   }
 
@@ -618,6 +629,109 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
     </div>
   );
 
+  const renderQuotesTable = (rows: Quote[]) => (
+    <Table className="table-fixed">
+      <TableHeader>
+        <TableRow className="hover:bg-transparent">
+          {quotesBulk.isSelectionMode && <TableHead className="w-10"></TableHead>}
+          <TableHead>Devis</TableHead>
+          <TableHead className="w-[26%]">Client</TableHead>
+          <TableHead className="w-32 text-center">Statut</TableHead>
+          <TableHead className="w-36 text-right">Montant TTC</TableHead>
+          <TableHead className="w-24 text-right">Date</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((quote) => (
+          <TableRow
+            key={quote.id}
+            onClick={() => {
+              if (quotesBulk.isSelectionMode) {
+                quotesBulk.toggleItem(quote.id);
+              } else {
+                openTab({ type: 'quote', path: `/quotes/${quote.id}`, title: quote.numero, entityId: quote.id });
+              }
+            }}
+            className="cursor-pointer"
+          >
+            {quotesBulk.isSelectionMode && (
+              <TableCell onClick={(e) => e.stopPropagation()}>
+                <Checkbox checked={quotesBulk.isSelected(quote.id)} onCheckedChange={() => quotesBulk.toggleItem(quote.id)} />
+              </TableCell>
+            )}
+            <TableCell>
+              <TitleCell title={quote.numero} service={quote.service_type} subtitle={quote.deal?.title || (quote.deal_id ? undefined : 'Sans deal')} />
+            </TableCell>
+            <TableCell><NameAvatar name={quote.client?.nom} /></TableCell>
+            {renderStatusBadge('quotes', quote.id, getQuoteDisplayStatus(quote))}
+            <TableCell className="text-right tabular-nums">{formatAmount(quote.total_ttc)}</TableCell>
+            <TableCell className="text-right text-muted-foreground">{formatDate(quote.date_emission)}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+
+  const renderInvoicesTable = (rows: Invoice[]) => (
+    <Table className="table-fixed">
+      <TableHeader>
+        <TableRow className="hover:bg-transparent">
+          {invoicesBulk.isSelectionMode && <TableHead className="w-10"></TableHead>}
+          <TableHead>Facture</TableHead>
+          <TableHead className="w-[26%]">Client</TableHead>
+          <TableHead className="w-32 text-center">Statut</TableHead>
+          <TableHead className="w-36 text-right">Montant TTC</TableHead>
+          <TableHead className="w-24 text-right">Date</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((invoice) => {
+          const rate = toVatWithholdingRate(invoice.vat_withholding_rate);
+          const subtitle = [
+            invoice.mission?.title || (invoice.mission_id ? null : 'Sans mission'),
+            rate ? `Retenue TVA ${rate} %` : null,
+            invoice.stamped_document_url ? 'Cachetée' : null,
+          ].filter(Boolean).join(' · ');
+          return (
+            <TableRow
+              key={invoice.id}
+              onClick={() => {
+                if (invoicesBulk.isSelectionMode) {
+                  invoicesBulk.toggleItem(invoice.id);
+                } else {
+                  openTab({ type: 'invoice', path: `/invoices/${invoice.id}`, title: invoice.numero, entityId: invoice.id });
+                }
+              }}
+              className="cursor-pointer"
+            >
+              {invoicesBulk.isSelectionMode && (
+                <TableCell onClick={(e) => e.stopPropagation()}>
+                  <Checkbox checked={invoicesBulk.isSelected(invoice.id)} onCheckedChange={() => invoicesBulk.toggleItem(invoice.id)} />
+                </TableCell>
+              )}
+              <TableCell>
+                <TitleCell title={invoice.numero} service={invoice.service_type} subtitle={subtitle || undefined} />
+              </TableCell>
+              <TableCell><NameAvatar name={invoice.client?.nom} /></TableCell>
+              {renderStatusBadge('invoices', invoice.id, getInvoiceDisplayStatus(invoice))}
+              <TableCell className="text-right tabular-nums">
+                <div className="flex flex-col items-end gap-0.5">
+                  <span>{formatAmount(invoice.total_ttc)}</span>
+                  {rate > 0 && (
+                    <span className="text-xs text-muted-foreground">
+                      net {formatAmount(netToCollect(invoice.total_ttc, invoice.total_tva || 0, rate))}
+                    </span>
+                  )}
+                </div>
+              </TableCell>
+              <TableCell className="text-right text-muted-foreground">{formatDate(invoice.date_emission)}</TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
+  );
+
   const renderClientDocuments = () => (
     <Tabs value={clientTab} onValueChange={handleClientTabChange}>
       <TabsList className="mb-4">
@@ -630,139 +744,46 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
 
       {/* Quotes */}
       <TabsContent value="quotes">
-        <Card>
-          {loading ? (
-            <div className="p-8 text-center text-gray-500">Chargement...</div>
-          ) : quotes.length === 0 ? (
-            renderEmptyState('Aucun devis', handleNewQuote, 'Créer un devis')
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  {quotesBulk.isSelectionMode && <TableHead className="w-10"></TableHead>}
-                  <TableHead>Numéro</TableHead>
-                  <TableHead>Client</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Statut</TableHead>
-                  <TableHead>Montant TTC</TableHead>
-                  <TableHead>Deal</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {quotes.map((quote) => (
-                  <TableRow
-                    key={quote.id}
-                    onClick={() => {
-                      if (quotesBulk.isSelectionMode) {
-                        quotesBulk.toggleItem(quote.id);
-                      } else {
-                        openTab({
-                          type: 'quote',
-                          path: `/quotes/${quote.id}`,
-                          title: quote.numero,
-                          entityId: quote.id,
-                        });
-                      }
-                    }}
-                    className="cursor-pointer hover:bg-gray-50"
-                  >
-                    {quotesBulk.isSelectionMode && (
-                      <TableCell onClick={(e) => e.stopPropagation()}>
-                        <Checkbox
-                          checked={quotesBulk.isSelected(quote.id)}
-                          onCheckedChange={() => quotesBulk.toggleItem(quote.id)}
-                        />
-                      </TableCell>
-                    )}
-                    <TableCell className="font-medium">{quote.numero}</TableCell>
-                    <TableCell>{quote.client?.nom || '-'}</TableCell>
-                    <TableCell>{formatDate(quote.date_emission)}</TableCell>
-                    <TableCell>
-                      {renderStatusBadge('quotes', quote.id, getQuoteDisplayStatus(quote))}
-                    </TableCell>
-                    <TableCell>{formatAmount(quote.total_ttc)}</TableCell>
-                    <TableCell>
-                      <Badge variant={quote.deal_id ? 'blue' : 'gray'}>
-                        {quote.deal_id ? 'Lié' : 'Non lié'}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </Card>
+        {loading ? (
+          <Card><div className="p-8 text-center text-muted-foreground">Chargement…</div></Card>
+        ) : quotes.length === 0 ? (
+          <Card>{renderEmptyState('Aucun devis', handleNewQuote, 'Créer un devis')}</Card>
+        ) : (
+          <div className="flex flex-col gap-8">
+            <div className="flex justify-end"><GroupToggle grouped={groupedQuotes} onChange={setGroupedQuotes} /></div>
+            {groupedQuotes ? (
+              groupByStatus(quotes, getQuoteDisplayStatus, ['brouillon', 'envoye', 'accepted', 'refused', 'expire']).map((g) => (
+                <TableGroup key={g.status || 'other'} label={statusLabels[g.status] || 'Autres'} tone={statusVariants[g.status] || 'draft'} count={g.rows.length}>
+                  {renderQuotesTable(g.rows)}
+                </TableGroup>
+              ))
+            ) : (
+              <Card className="overflow-hidden rounded-xl">{renderQuotesTable(quotes)}</Card>
+            )}
+          </div>
+        )}
       </TabsContent>
 
       {/* Invoices */}
       <TabsContent value="invoices">
-        <Card>
-          {loading ? (
-            <div className="p-8 text-center text-gray-500">Chargement...</div>
-          ) : invoices.length === 0 ? (
-            renderEmptyState('Aucune facture', handleNewInvoice, 'Créer une facture')
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  {invoicesBulk.isSelectionMode && <TableHead className="w-10"></TableHead>}
-                  <TableHead>Numéro</TableHead>
-                  <TableHead>Client</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Statut</TableHead>
-                  <TableHead>Montant TTC</TableHead>
-                  <TableHead>Mission</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {invoices.map((invoice) => (
-                  <TableRow
-                    key={invoice.id}
-                    onClick={() => {
-                      if (invoicesBulk.isSelectionMode) {
-                        invoicesBulk.toggleItem(invoice.id);
-                      } else {
-                        openTab({
-                          type: 'invoice',
-                          path: `/invoices/${invoice.id}`,
-                          title: invoice.numero,
-                          entityId: invoice.id,
-                        });
-                      }
-                    }}
-                    className="cursor-pointer hover:bg-gray-50"
-                  >
-                    {invoicesBulk.isSelectionMode && (
-                      <TableCell onClick={(e) => e.stopPropagation()}>
-                        <Checkbox
-                          checked={invoicesBulk.isSelected(invoice.id)}
-                          onCheckedChange={() => invoicesBulk.toggleItem(invoice.id)}
-                        />
-                      </TableCell>
-                    )}
-                    <TableCell className="font-medium">{invoice.numero}</TableCell>
-                    <TableCell>{invoice.client?.nom || '-'}</TableCell>
-                    <TableCell>{formatDate(invoice.date_emission)}</TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1.5">
-                        {renderStatusBadge('invoices', invoice.id, getInvoiceDisplayStatus(invoice))}
-                        {invoice.stamped_document_url && (
-                          <Badge variant="green">Cachetee</Badge>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell>{formatAmount(invoice.total_ttc)}</TableCell>
-                    <TableCell>
-                      <Badge variant={invoice.mission_id ? 'blue' : 'gray'}>
-                        {invoice.mission_id ? 'Liée' : 'Non liée'}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </Card>
+        {loading ? (
+          <Card><div className="p-8 text-center text-muted-foreground">Chargement…</div></Card>
+        ) : invoices.length === 0 ? (
+          <Card>{renderEmptyState('Aucune facture', handleNewInvoice, 'Créer une facture')}</Card>
+        ) : (
+          <div className="flex flex-col gap-8">
+            <div className="flex justify-end"><GroupToggle grouped={groupedInvoices} onChange={setGroupedInvoices} /></div>
+            {groupedInvoices ? (
+              groupByStatus(invoices, getInvoiceDisplayStatus, ['brouillon', 'envoyee', 'en_retard', 'partielle', 'payee', 'annulee']).map((g) => (
+                <TableGroup key={g.status || 'other'} label={statusLabels[g.status] || 'Autres'} tone={statusVariants[g.status] || 'draft'} count={g.rows.length}>
+                  {renderInvoicesTable(g.rows)}
+                </TableGroup>
+              ))
+            ) : (
+              <Card className="overflow-hidden rounded-xl">{renderInvoicesTable(invoices)}</Card>
+            )}
+          </div>
+        )}
       </TabsContent>
 
       {/* Proposals */}
@@ -787,7 +808,7 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                   <TableHead>Titre</TableHead>
                   <TableHead>Client</TableHead>
                   <TableHead>Date création</TableHead>
-                  <TableHead>Statut</TableHead>
+                  <TableHead className="w-32 text-center">Statut</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -806,7 +827,7 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                         });
                       }
                     }}
-                    className="cursor-pointer hover:bg-gray-50"
+                    className="cursor-pointer"
                   >
                     {proposalsBulk.isSelectionMode && (
                       <TableCell onClick={(e) => e.stopPropagation()}>
@@ -816,12 +837,10 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                         />
                       </TableCell>
                     )}
-                    <TableCell className="font-medium">{proposal.title}</TableCell>
-                    <TableCell>{proposal.client?.nom || '-'}</TableCell>
-                    <TableCell>{formatDate(proposal.created_at)}</TableCell>
-                    <TableCell>
-                      {renderStatusBadge('proposals', proposal.id, proposal.status)}
-                    </TableCell>
+                    <TableCell><TitleCell title={proposal.title} service={proposal.service_type} /></TableCell>
+                    <TableCell><NameAvatar name={proposal.client?.nom} /></TableCell>
+                    <TableCell className="text-muted-foreground">{formatDate(proposal.created_at)}</TableCell>
+                    {renderStatusBadge('proposals', proposal.id, proposal.status)}
                   </TableRow>
                 ))}
               </TableBody>
@@ -853,7 +872,7 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                   <TableHead>Client</TableHead>
                   <TableHead>Deal</TableHead>
                   <TableHead>Date création</TableHead>
-                  <TableHead>Statut</TableHead>
+                  <TableHead className="w-32 text-center">Statut</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -872,7 +891,7 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                         });
                       }
                     }}
-                    className="cursor-pointer hover:bg-gray-50"
+                    className="cursor-pointer"
                   >
                     {briefsBulk.isSelectionMode && (
                       <TableCell onClick={(e) => e.stopPropagation()}>
@@ -882,13 +901,11 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                         />
                       </TableCell>
                     )}
-                    <TableCell className="font-medium">{brief.title}</TableCell>
-                    <TableCell>{brief.client?.nom || '-'}</TableCell>
+                    <TableCell><TitleCell title={brief.title} /></TableCell>
+                    <TableCell><NameAvatar name={brief.client?.nom} /></TableCell>
                     <TableCell>{brief.deal?.title || '-'}</TableCell>
-                    <TableCell>{formatDate(brief.created_at)}</TableCell>
-                    <TableCell>
-                      {renderStatusBadge('briefs', brief.id, brief.status)}
-                    </TableCell>
+                    <TableCell className="text-muted-foreground">{formatDate(brief.created_at)}</TableCell>
+                    {renderStatusBadge('briefs', brief.id, brief.status)}
                   </TableRow>
                 ))}
               </TableBody>
@@ -913,7 +930,7 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                   <TableHead>Client</TableHead>
                   <TableHead>Mission</TableHead>
                   <TableHead>Date</TableHead>
-                  <TableHead>Statut</TableHead>
+                  <TableHead className="w-32 text-center">Statut</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -932,7 +949,7 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                         });
                       }
                     }}
-                    className="cursor-pointer hover:bg-gray-50"
+                    className="cursor-pointer"
                   >
                     {deliveryNotesBulk.isSelectionMode && (
                       <TableCell onClick={(e) => e.stopPropagation()}>
@@ -943,12 +960,10 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                       </TableCell>
                     )}
                     <TableCell className="font-medium">{dn.numero}</TableCell>
-                    <TableCell>{dn.client?.nom || '-'}</TableCell>
+                    <TableCell><NameAvatar name={dn.client?.nom} /></TableCell>
                     <TableCell>{dn.mission?.title || '-'}</TableCell>
-                    <TableCell>{formatDate(dn.date_emission)}</TableCell>
-                    <TableCell>
-                      {renderStatusBadge('delivery-notes', dn.id, dn.status)}
-                    </TableCell>
+                    <TableCell className="text-muted-foreground">{formatDate(dn.date_emission)}</TableCell>
+                    {renderStatusBadge('delivery-notes', dn.id, dn.status)}
                   </TableRow>
                 ))}
               </TableBody>
@@ -982,8 +997,8 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                   <TableHead>Numéro</TableHead>
                   <TableHead>Fournisseur</TableHead>
                   <TableHead>Date</TableHead>
-                  <TableHead>Statut</TableHead>
-                  <TableHead>Montant TTC</TableHead>
+                  <TableHead className="w-32 text-center">Statut</TableHead>
+                  <TableHead className="text-right">Montant TTC</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -998,17 +1013,13 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                         entityId: inv.id,
                       });
                     }}
-                    className="cursor-pointer hover:bg-gray-50"
+                    className="cursor-pointer"
                   >
                     <TableCell className="font-medium">{inv.numero || '-'}</TableCell>
-                    <TableCell>{inv.supplier?.nom || '-'}</TableCell>
-                    <TableCell>{formatDate(inv.date_facture)}</TableCell>
-                    <TableCell>
-                      <Badge variant={statusVariants[inv.status] || 'gray'}>
-                        {statusLabels[inv.status] || inv.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>{formatAmount(inv.total_ttc)}</TableCell>
+                    <TableCell><NameAvatar name={inv.supplier?.nom} /></TableCell>
+                    <TableCell className="text-muted-foreground">{formatDate(inv.date_facture)}</TableCell>
+                    <StatusCell tone={statusVariants[inv.status] || 'draft'} label={statusLabels[inv.status] || inv.status} />
+                    <TableCell className="text-right tabular-nums">{formatAmount(inv.total_ttc)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -1031,8 +1042,8 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                   <TableHead>Référence</TableHead>
                   <TableHead>Fournisseur</TableHead>
                   <TableHead>Date</TableHead>
-                  <TableHead>Statut</TableHead>
-                  <TableHead>Montant TTC</TableHead>
+                  <TableHead className="w-32 text-center">Statut</TableHead>
+                  <TableHead className="text-right">Montant TTC</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1047,17 +1058,13 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                         entityId: quote.id,
                       });
                     }}
-                    className="cursor-pointer hover:bg-gray-50"
+                    className="cursor-pointer"
                   >
                     <TableCell className="font-medium">{quote.reference || '-'}</TableCell>
-                    <TableCell>{quote.supplier?.nom || '-'}</TableCell>
-                    <TableCell>{formatDate(quote.date_devis)}</TableCell>
-                    <TableCell>
-                      <Badge variant={statusVariants[quote.status] || 'gray'}>
-                        {statusLabels[quote.status] || quote.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>{formatAmount(quote.total_ttc)}</TableCell>
+                    <TableCell><NameAvatar name={quote.supplier?.nom} /></TableCell>
+                    <TableCell className="text-muted-foreground">{formatDate(quote.date_devis)}</TableCell>
+                    <StatusCell tone={statusVariants[quote.status] || 'draft'} label={statusLabels[quote.status] || quote.status} />
+                    <TableCell className="text-right tabular-nums">{formatAmount(quote.total_ttc)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -1094,11 +1101,11 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                         entityId: dn.id,
                       });
                     }}
-                    className="cursor-pointer hover:bg-gray-50"
+                    className="cursor-pointer"
                   >
                     <TableCell className="font-medium">{dn.reference || '-'}</TableCell>
-                    <TableCell>{dn.supplier?.nom || '-'}</TableCell>
-                    <TableCell>{formatDate(dn.date_reception)}</TableCell>
+                    <TableCell><NameAvatar name={dn.supplier?.nom} /></TableCell>
+                    <TableCell className="text-muted-foreground">{formatDate(dn.date_reception)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -1121,8 +1128,8 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                   <TableHead>Numéro</TableHead>
                   <TableHead>Fournisseur</TableHead>
                   <TableHead>Date</TableHead>
-                  <TableHead>Statut</TableHead>
-                  <TableHead>Montant TTC</TableHead>
+                  <TableHead className="w-32 text-center">Statut</TableHead>
+                  <TableHead className="text-right">Montant TTC</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1137,17 +1144,13 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                         entityId: po.id,
                       });
                     }}
-                    className="cursor-pointer hover:bg-gray-50"
+                    className="cursor-pointer"
                   >
                     <TableCell className="font-medium">{po.numero}</TableCell>
-                    <TableCell>{po.supplier?.nom || '-'}</TableCell>
-                    <TableCell>{formatDate(po.date_emission)}</TableCell>
-                    <TableCell>
-                      <Badge variant={statusVariants[po.status] || 'gray'}>
-                        {statusLabels[po.status] || po.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>{formatAmount(po.total_ttc)}</TableCell>
+                    <TableCell><NameAvatar name={po.supplier?.nom} /></TableCell>
+                    <TableCell className="text-muted-foreground">{formatDate(po.date_emission)}</TableCell>
+                    <StatusCell tone={statusVariants[po.status] || 'draft'} label={statusLabels[po.status] || po.status} />
+                    <TableCell className="text-right tabular-nums">{formatAmount(po.total_ttc)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

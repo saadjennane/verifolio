@@ -74,19 +74,19 @@ export async function GET() {
         .eq('status', 'payee')
         .gte('date_emission', startOfMonth),
 
-      // Unpaid: sum of unpaid invoices
+      // Unpaid: what clients still owe (net of VAT withheld at source and of payments)
       supabase
-        .from('invoices')
-        .select('total_ttc')
-        .eq('user_id', userId)
-        .neq('status', 'payee'),
+        .from('pending_client_invoices')
+        .select('remaining')
+        .eq('user_id', userId),
 
       // Overdue invoices: due_date < today AND not paid
       supabase
         .from('invoices')
-        .select('id, numero, total_ttc, date_echeance, clients(nom)')
+        .select('id, numero, total_ttc, amount_due, date_echeance, clients(nom)')
         .eq('user_id', userId)
-        .neq('status', 'payee')
+        .is('deleted_at', null)
+        .not('status', 'in', '(payee,annulee,brouillon)')
         .lt('date_echeance', todayStr)
         .order('date_echeance', { ascending: true })
         .limit(5),
@@ -128,7 +128,7 @@ export async function GET() {
     // Calculate unpaid
     const unpaid =
       unpaidRes.data?.reduce(
-        (sum, inv) => sum + Number(inv.total_ttc || 0),
+        (sum, inv) => sum + Number(inv.remaining || 0),
         0
       ) || 0;
 
@@ -143,7 +143,7 @@ export async function GET() {
           id: inv.id,
           number: inv.numero,
           clientName: inv.clients?.nom || 'Client inconnu',
-          amount: Number(inv.total_ttc || 0),
+          amount: Number(inv.amount_due ?? inv.total_ttc ?? 0),
           dueDate: inv.date_echeance,
           daysOverdue,
         };
