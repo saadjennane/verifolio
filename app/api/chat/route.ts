@@ -8,9 +8,9 @@ import { ToolName } from '@/lib/llm/tools';
 import { executeToolCall } from '@/lib/llm/router';
 import { getStepLabelFromTool } from '@/lib/chat/working';
 import { ChatRequestSchema, ContextIdSchema, ToolCallSchema, ToolResultSchema } from '@/lib/llm/schemas';
-import { getAgentTools, runAgent } from '@/lib/llm/claude/agent';
+import { getAgentTools, runAgent, type AgentParams } from '@/lib/llm/claude/agent';
 import { buildPromptV2, isPromptV2Enabled } from '@/lib/llm/prompt/v2';
-import { pickChatModel } from '@/lib/llm/claude/models';
+import { pickChatModel, pickChatEffort } from '@/lib/llm/claude/models';
 import { createConfirmToken } from '@/lib/chat/confirm-token';
 
 // The agent loop can run several model calls and tools (PDF, Gmail)
@@ -46,37 +46,6 @@ function parseContextIdString(contextId: string | null | undefined) {
     return null;
   }
   return parsed.data;
-}
-
-/** Same SSE events as before (metadata, text, [DONE]) so the chat UI is unchanged. */
-function createStreamResponse(
-  text: string,
-  metadata: {
-    workingSteps?: string[];
-    entitiesCreated?: Array<{ type: string; id: string; title: string }>;
-    tabsToOpen?: Array<{ type: string; path: string; title: string; entityId: string }>;
-  }
-): Response {
-  const stream = new ReadableStream({
-    start(controller) {
-      const send = (payload: unknown) =>
-        controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
-      send({ type: 'metadata', ...metadata });
-      // Small chunks keep the progressive display of the UI
-      const chunks = text.match(/[\s\S]{1,400}(\s|$)/g) || [text];
-      for (const chunk of chunks) send({ type: 'text', content: chunk });
-      controller.enqueue(encoder.encode('data: [DONE]\n\n'));
-      controller.close();
-    },
-  });
-
-  return new Response(stream, {
-    headers: {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache',
-      Connection: 'keep-alive',
-    },
-  });
 }
 
 // Interface pour les résultats d'exécution avec étapes
@@ -276,31 +245,37 @@ export async function POST(request: Request) {
       tools = getAgentTools(mode);
     }
 
-    const outcome = await withTimeout(
-      runAgent({
-        client: anthropic,
-        model,
-        stablePrompt,
-        dynamicPrompt: await getDynamicContextBlock(supabase, contextId),
-        tools,
-        history: agentHistory,
-        message,
-        mode,
-        runTool: async (id, name, input) => {
-          try {
-            const res = await executeOneTool(supabase, userId, id, name as ToolName, input);
-            executed.push(res);
-            return { content: res.result };
-          } catch (error) {
-            const msg = error instanceof Error ? error.message : String(error);
-            console.error(`[Chat API] Tool ${name} failed:`, msg);
-            return { content: `Erreur : ${msg}`, isError: true };
-          }
-        },
-      }),
-      TOTAL_TIMEOUT_MS,
-      'Chat agent'
-    );
+    const effort = pickChatEffort(message, role);
+    const agentParams: AgentParams = {
+      client: anthropic,
+      model,
+      stablePrompt,
+      dynamicPrompt: await getDynamicContextBlock(supabase, contextId),
+      tools,
+      history: agentHistory,
+      message,
+      mode,
+      effort,
+      runTool: async (id, name, input) => {
+        try {
+          const res = await executeOneTool(supabase, userId, id, name as ToolName, input);
+          executed.push(res);
+          return { content: res.result };
+        } catch (error) {
+          const msg = error instanceof Error ? error.message : String(error);
+          console.error(`[Chat API] Tool ${name} failed:`, msg);
+          return { content: `Erreur : ${msg}`, isError: true };
+        }
+      },
+    };
+    console.log(`[Chat API] Effort: ${effort}`);
+
+    // Real streaming: text is sent while the model writes it
+    if (stream) {
+      return streamAgent(agentParams, executed, mode, userId);
+    }
+
+    const outcome = await withTimeout(runAgent(agentParams), TOTAL_TIMEOUT_MS, 'Chat agent');
 
     if (outcome.kind === 'confirm') {
       return NextResponse.json(
@@ -340,39 +315,125 @@ export async function POST(request: Request) {
       executed.map(tr => tr.result).join('\n\n') ||
       'Je suis prêt à vous aider. Que souhaitez-vous faire ?';
 
-    if (stream) {
-      return createStreamResponse(text, { workingSteps, entitiesCreated, tabsToOpen });
-    }
-
     return NextResponse.json({
       message: text,
       ...(executed.length ? { workingSteps, entitiesCreated, tabsToOpen } : {}),
     });
   } catch (error) {
     console.error('Chat API error:', error);
-
-    let errorMessage = 'Une erreur est survenue. Veuillez réessayer.';
-    let status = 500;
-
-    if (error instanceof Anthropic.RateLimitError) {
-      errorMessage = 'Trop de requêtes. Veuillez patienter quelques secondes.';
-      status = 429;
-    } else if (error instanceof Anthropic.AuthenticationError) {
-      errorMessage = 'Clé API Anthropic invalide.';
-      status = 401;
-    } else if (error instanceof Anthropic.APIConnectionTimeoutError) {
-      errorMessage = 'L\'assistant met trop de temps à répondre. Veuillez réessayer.';
-      status = 504;
-    } else if (error instanceof Anthropic.APIConnectionError) {
-      errorMessage = 'Problème de connexion. Vérifiez votre réseau et réessayez.';
-      status = 503;
-    } else if (error instanceof Error && error.message.includes('TIMEOUT')) {
-      errorMessage = 'L\'assistant met trop de temps à répondre. Veuillez réessayer.';
-      status = 504;
-    }
-
+    const { message: errorMessage, status } = describeChatError(error);
     return NextResponse.json({ error: errorMessage }, { status });
   }
+}
+
+function describeChatError(error: unknown): { message: string; status: number } {
+  if (error instanceof Anthropic.RateLimitError) {
+    return { message: 'Trop de requêtes. Veuillez patienter quelques secondes.', status: 429 };
+  }
+  if (error instanceof Anthropic.AuthenticationError) {
+    return { message: 'Clé API Anthropic invalide.', status: 401 };
+  }
+  if (error instanceof Anthropic.APIConnectionTimeoutError) {
+    return { message: "L'assistant met trop de temps à répondre. Veuillez réessayer.", status: 504 };
+  }
+  if (error instanceof Anthropic.APIConnectionError) {
+    return { message: 'Problème de connexion. Vérifiez votre réseau et réessayez.', status: 503 };
+  }
+  if (error instanceof Error && error.message.includes('TIMEOUT')) {
+    return { message: "L'assistant met trop de temps à répondre. Veuillez réessayer.", status: 504 };
+  }
+  return { message: 'Une erreur est survenue. Veuillez réessayer.', status: 500 };
+}
+
+/**
+ * SSE response fed by the agent loop as it runs. Events:
+ * text (piece of the answer), step (tool started), confirm (action card),
+ * forbidden, error, metadata (entities created, tabs to open), then [DONE].
+ */
+function streamAgent(
+  params: AgentParams,
+  executed: ToolExecutionResult[],
+  mode: 'plan' | 'auto' | 'demander',
+  userId: string | null
+): Response {
+  const body = new ReadableStream({
+    async start(controller) {
+      let closed = false;
+      const send = (payload: unknown) => {
+        if (closed) return;
+        try {
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
+        } catch {
+          closed = true; // the client went away
+        }
+      };
+      let streamedText = false;
+
+      try {
+        const outcome = await withTimeout(
+          runAgent({
+            ...params,
+            onText: (delta) => {
+              streamedText = true;
+              send({ type: 'text', content: delta });
+            },
+            onToolStart: (name) => send({ type: 'step', label: getStepLabelFromTool(name) }),
+          }),
+          TOTAL_TIMEOUT_MS,
+          'Chat agent'
+        );
+
+        if (outcome.kind === 'confirm') {
+          send({
+            type: 'confirm',
+            mode,
+            tool: outcome.tool,
+            toolCallId: outcome.toolCallId,
+            args: outcome.args,
+            // Only this exact action (plus the card's editable fields) can be confirmed
+            confirmToken: issueConfirmToken(outcome.tool, outcome.args, mode, userId),
+          });
+        } else if (outcome.kind === 'forbidden') {
+          send({
+            type: 'forbidden',
+            tool: outcome.tool,
+            message: `L'action "${outcome.tool}" n'est pas autorisée en mode ${mode.toUpperCase()}.`,
+          });
+        } else {
+          console.log(`[Chat API] Done (stream): ${outcome.toolCalls} tool call(s), ~$${outcome.costUsd.toFixed(4)}`);
+          if (!streamedText) {
+            const fallback =
+              outcome.text ||
+              executed.map(tr => tr.result).join('\n\n') ||
+              'Je suis prêt à vous aider. Que souhaitez-vous faire ?';
+            send({ type: 'text', content: fallback });
+          }
+          send({
+            type: 'metadata',
+            entitiesCreated: executed.filter(tr => tr.entityCreated).map(tr => tr.entityCreated!),
+            tabsToOpen: executed.filter(tr => tr.tabToOpen).map(tr => tr.tabToOpen!),
+          });
+        }
+      } catch (error) {
+        console.error('Chat API stream error:', error);
+        send({ type: 'error', message: describeChatError(error).message });
+      }
+
+      if (!closed) {
+        controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(body, {
+    headers: {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    },
+  });
 }
 
 // Réponses mock pour le développement sans clé API

@@ -1337,11 +1337,44 @@ async function listInvoices(
     return `- ${i.numero}${idTag(i.id)}: ${clientNom} – ${parts.join(', ')} (${i.status})${mission ? ` – mission « ${mission.title} »${idTag(mission.id)}` : ''}`;
   }).join('\n');
 
+  // One invoice found (send, reminder…): give its billing contact right away,
+  // so the agent does not need extra look-ups before writing the e-mail
+  let contactLine = '';
+  if (list.length === 1 && list[0].client_id && list[0].status !== 'annulee') {
+    contactLine = `\n${await billingContactLine(supabase, list[0].client_id as string)}`;
+  }
+
   return {
     success: true,
     data: list,
-    message: `${list.length} facture(s)${overdueOnly ? ' en retard' : ''}:\n${invoiceList}`,
+    message: `${list.length} facture(s)${overdueOnly ? ' en retard' : ''}:\n${invoiceList}${contactLine}`,
   };
+}
+
+/** "Contact facturation : …" for a client: billing contact, else primary contact, else the client's e-mail */
+async function billingContactLine(supabase: Supabase, clientId: string): Promise<string> {
+  const [{ data: links }, { data: client }] = await Promise.all([
+    supabase
+      .from('client_contacts')
+      .select('is_primary, handles_billing, contact:contacts(id, nom, prenom, email)')
+      .eq('client_id', clientId),
+    supabase.from('clients').select('email').eq('id', clientId).maybeSingle(),
+  ]);
+  type Link = { is_primary: boolean; handles_billing: boolean; contact: unknown };
+  const rows = ((links || []) as Link[])
+    .map((l) => ({ ...l, contact: (Array.isArray(l.contact) ? l.contact[0] : l.contact) as { id: string; nom?: string; prenom?: string; email?: string | null } | null }))
+    .filter((l) => l.contact?.email);
+  const pick =
+    rows.find((l) => l.handles_billing && l.is_primary) ||
+    rows.find((l) => l.handles_billing) ||
+    rows.find((l) => l.is_primary) ||
+    rows[0];
+  if (pick?.contact) {
+    const c = pick.contact;
+    return `Contact facturation : ${[c.prenom, c.nom].filter(Boolean).join(' ')} <${c.email}>${idTag(c.id)}${pick.handles_billing ? '' : ' (contact principal, pas de contact facturation désigné)'}`;
+  }
+  if (client?.email) return `Contact facturation : aucun contact, e-mail du client ${client.email}`;
+  return "Contact facturation : aucune adresse e-mail connue pour ce client (demande-la à l'utilisateur).";
 }
 
 async function updateInvoice(

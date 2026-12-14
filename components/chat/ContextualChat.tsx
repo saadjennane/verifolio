@@ -560,59 +560,102 @@ export function ContextualChat() {
           tabsToOpen?: Array<{ type: string; path: string; title: string; entityId: string }>;
         } = {};
 
+        let streamError: string | null = null;
+        let stopped = false;
+        let buffer = '';
+        let usedLiveSteps = false;
+
+        const handleEvent = async (parsed: Record<string, unknown>) => {
+          if (parsed.type === 'metadata') {
+            // Métadonnées (entitiesCreated, tabsToOpen ; workingSteps pour l'ancien format)
+            metadata = parsed as typeof metadata;
+            const steps = parsed.workingSteps as string[] | undefined;
+            if (steps && steps.length > 0 && preliminarySteps.length === 0 && !usedLiveSteps) {
+              startWorking(steps);
+              for (let i = 0; i < steps.length; i++) {
+                await new Promise((resolve) => setTimeout(resolve, 300));
+                completeCurrentStep();
+              }
+            }
+          } else if (parsed.type === 'step') {
+            // Étape en direct : un outil vient de démarrer
+            usedLiveSteps = true;
+            const label = String(parsed.label || '');
+            setLocalWorking(prev => ({
+              ...prev,
+              isActive: true,
+              isCollapsed: false,
+              steps: [
+                ...prev.steps.map(st => ({ ...st, status: 'completed' as const })),
+                { id: `live-${Date.now()}-${prev.steps.length}`, label, status: 'in_progress' as const },
+              ],
+            }));
+          } else if (parsed.type === 'text') {
+            streamedContent += String(parsed.content || '');
+            if (!messageId) {
+              // Premier morceau de texte : créer le message
+              messageId = Date.now().toString();
+              addMessage({ role: 'assistant', content: streamedContent });
+            } else {
+              updateLastMessage(streamedContent);
+            }
+          } else if (parsed.type === 'confirm' && parsed.tool) {
+            // L'agent propose une action à valider : carte de confirmation
+            const tool = String(parsed.tool);
+            const args = (parsed.args || {}) as Record<string, unknown>;
+            addMessage({
+              role: 'assistant',
+              content: describePendingAction(tool, args),
+              pendingAction: { tool, args, mode, token: parsed.confirmToken as string | undefined, status: 'pending' },
+            });
+            stopped = true;
+          } else if (parsed.type === 'forbidden') {
+            addMessage({ role: 'assistant', content: String(parsed.message || '') });
+            stopped = true;
+          } else if (parsed.type === 'error') {
+            streamError = String(parsed.message || "Erreur de communication avec l'assistant");
+          }
+        };
+
         try {
           while (true) {
             const { done, value } = await reader.read();
             if (done) break;
 
-            const chunk = decoder.decode(value, { stream: true });
-            const lines = chunk.split('\n');
+            // Un événement peut arriver coupé en deux : on garde la fin incomplète
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop() ?? '';
 
             for (const line of lines) {
-              if (line.startsWith('data: ')) {
-                const data = line.slice(6);
-                if (data === '[DONE]') continue;
-
-                try {
-                  const parsed = JSON.parse(data);
-
-                  if (parsed.type === 'metadata') {
-                    // Recevoir les métadonnées (workingSteps, entitiesCreated, tabsToOpen)
-                    metadata = parsed;
-
-                    // Afficher les étapes de travail si présentes
-                    if (parsed.workingSteps && parsed.workingSteps.length > 0 && preliminarySteps.length === 0) {
-                      startWorking(parsed.workingSteps);
-                      for (let i = 0; i < parsed.workingSteps.length; i++) {
-                        await new Promise((resolve) => setTimeout(resolve, 300));
-                        completeCurrentStep();
-                      }
-                    }
-                  } else if (parsed.type === 'text') {
-                    // Ajouter le texte au message
-                    streamedContent += parsed.content;
-
-                    // Créer ou mettre à jour le message
-                    if (!messageId) {
-                      // Premier chunk de texte - créer le message
-                      messageId = Date.now().toString();
-                      addMessage({ role: 'assistant', content: streamedContent });
-                    } else {
-                      // Mettre à jour le dernier message avec le contenu complet
-                      updateLastMessage(streamedContent);
-                    }
-                  } else if (parsed.type === 'error') {
-                    throw new Error(parsed.message);
-                  }
-                } catch (parseError) {
-                  // Ignorer les erreurs de parsing
-                }
+              if (!line.startsWith('data: ')) continue;
+              const data = line.slice(6);
+              if (data === '[DONE]') continue;
+              let parsed: Record<string, unknown>;
+              try {
+                parsed = JSON.parse(data);
+              } catch {
+                continue; // ligne illisible : ignorée
               }
+              await handleEvent(parsed);
             }
           }
         } finally {
           reader.releaseLock();
         }
+
+        // Étapes en direct terminées
+        if (usedLiveSteps) {
+          setLocalWorking(prev => ({
+            ...prev,
+            isActive: false,
+            isCollapsed: true,
+            steps: prev.steps.map(st => ({ ...st, status: 'completed' as const })),
+          }));
+        }
+
+        if (streamError) throw new Error(streamError);
+        if (stopped) return;
 
         // Traiter les entités créées et onglets après le stream
         if (metadata.entitiesCreated && metadata.entitiesCreated.length > 0) {

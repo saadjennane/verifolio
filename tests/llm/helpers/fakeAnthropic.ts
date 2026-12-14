@@ -29,3 +29,22 @@ export const textMessage = (text: string) => ({
 export const createMessageMock = vi.fn();
 
 export const fakeAnthropicClient = { messages: { create: createMessageMock } };
+
+/** messages.stream mock built on createMessageMock: emits the reply's text, then resolves it. */
+export const streamMessageMock = vi.fn((params: unknown) => {
+  const handlers: Array<(d: string) => void> = [];
+  const reply = createMessageMock(params) as Promise<{ content: Array<{ type: string; text?: string }> }>;
+  return {
+    on(event: string, cb: (d: string) => void) {
+      if (event === 'text') handlers.push(cb);
+      return this;
+    },
+    async finalMessage() {
+      const msg = await reply;
+      for (const block of msg.content) if (block.type === 'text' && block.text) handlers.forEach((h) => h(block.text!));
+      return msg;
+    },
+  };
+});
+
+(fakeAnthropicClient.messages as Record<string, unknown>).stream = streamMessageMock;

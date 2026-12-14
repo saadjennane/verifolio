@@ -57,3 +57,19 @@ export function estimateCostUsd(model: string, usage: UsageLike): number | null 
     1e6
   );
 }
+
+// Simple look-ups (list, show, how much, who owes…) with no action verb
+const READ_PATTERNS: RegExp[] = [
+  /^\s*(liste|lister|montre|affiche|donne|cherche|trouve|combien|quel|quels|quelle|quelles|qui|o[ùu]|est-ce que|y a-t-il|ai-je|as-tu)\b/i,
+  /\b(mes|les) (factures|devis|missions|deals|clients|paiements|contacts|propositions|e-?mails)\b.*\?$/i,
+  /\b(qui me doit|impay[ée]s|mon ca\b|chiffre d.affaires|en retard\b|o[ùu] en est)/i,
+];
+const ACTION_PATTERNS =
+  /\b(cr[ée]e|cr[ée]er|ajoute|envoie|envoyer|marque|relance|r[ée]dige|modifie|change|supprime|annule|convertis|facture (la|le|cette|ce)|passe|cl[ôo]ture|lance|planifie|r[ée]ponds|[ée]cris|applique|enregistre|mets)\b/i;
+
+/** Effort for one request: low for simple look-ups on the default model, medium otherwise. */
+export function pickChatEffort(message: string, role: ChatModelRole): 'low' | 'medium' {
+  if (role === 'draft') return 'medium';
+  if (ACTION_PATTERNS.test(message)) return 'medium';
+  return READ_PATTERNS.some(p => p.test(message)) ? 'low' : 'medium';
+}

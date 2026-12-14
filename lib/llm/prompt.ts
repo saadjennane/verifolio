@@ -2292,6 +2292,9 @@ export async function getDynamicContextBlock(
 
   const parts = [`CONTEXTE DE LA REQUÊTE\nDate du jour : ${today} (heure du Maroc).`];
 
+  const company = await getCompanyLine(supabase);
+  if (company) parts.push(company);
+
   if (contextId && contextId !== 'global' && contextId !== 'dashboard:global') {
     const entitySummary = await getEntityContextSummary(supabase, contextId);
     if (entitySummary) parts.push(entitySummary);
@@ -2301,6 +2304,23 @@ export async function getDynamicContextBlock(
   if (inbox) parts.push(inbox);
 
   return parts.join('\n\n');
+}
+
+/** Company name and currency, so signatures and amounts need no extra look-up */
+async function getCompanyLine(
+  supabase: Awaited<ReturnType<typeof createClient>>
+): Promise<string | null> {
+  try {
+    const { data } = await supabase
+      .from('companies')
+      .select('display_name, default_currency, email')
+      .limit(1)
+      .maybeSingle();
+    if (!data?.display_name) return null;
+    return `Entreprise de l'utilisateur : ${data.display_name}${data.email ? ` (${data.email})` : ''}, devise ${data.default_currency}. Signe les e-mails au nom de l'entreprise.`;
+  } catch {
+    return null;
+  }
 }
 
 /** One line about e-mails waiting for a reply (empty when none or no table yet) */

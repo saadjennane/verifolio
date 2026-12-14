@@ -39,6 +39,12 @@ export interface AgentParams {
   message: string;
   mode: ChatMode;
   runTool: (id: string, name: string, input: Record<string, unknown>) => Promise<ToolRun>;
+  /** low for simple look-ups, medium otherwise (default) */
+  effort?: 'low' | 'medium';
+  /** Real streaming: called with each piece of text as the model writes it */
+  onText?: (delta: string) => void;
+  /** Called when a tool starts, for the live progress steps */
+  onToolStart?: (name: string) => void;
 }
 
 export type AgentOutcome =
@@ -69,9 +75,10 @@ export async function runAgent(p: AgentParams): Promise<AgentOutcome> {
   const texts: string[] = [];
   let toolCalls = 0;
   let costUsd = 0;
+  let streamedAny = false;
 
   for (let i = 0; i < MAX_ITERATIONS; i++) {
-    const response = await p.client.messages.create({
+    const params: Anthropic.MessageCreateParamsNonStreaming = {
       model: p.model,
       max_tokens: MAX_TOKENS,
       system,
@@ -79,8 +86,26 @@ export async function runAgent(p: AgentParams): Promise<AgentOutcome> {
       messages,
       // Automatic breakpoint for the growing tail of the tool loop
       cache_control: { type: 'ephemeral' },
-      output_config: { effort: 'medium' },
-    });
+      output_config: { effort: p.effort ?? 'medium' },
+    };
+
+    let response: Anthropic.Message;
+    if (p.onText) {
+      const onText = p.onText;
+      let startedThisTurn = false;
+      const stream = p.client.messages.stream(params);
+      stream.on('text', (delta) => {
+        if (!delta) return;
+        // Text of a later turn (after tools) starts on a new paragraph
+        if (!startedThisTurn && streamedAny) onText('\n\n');
+        startedThisTurn = true;
+        streamedAny = true;
+        onText(delta);
+      });
+      response = await stream.finalMessage();
+    } else {
+      response = await p.client.messages.create(params);
+    }
 
     const cost = estimateCostUsd(p.model, response.usage) ?? 0;
     costUsd += cost;
@@ -118,38 +143,48 @@ export async function runAgent(p: AgentParams): Promise<AgentOutcome> {
 
     messages.push({ role: 'assistant', content: response.content });
 
-    const results: Anthropic.ToolResultBlockParam[] = [];
-    for (const use of toolUses) {
+    const runOne = async (use: Anthropic.ToolUseBlock): Promise<Anthropic.ToolResultBlockParam> => {
       toolCalls++;
-      let run: ToolRun;
       const input = use.input;
       if (!input || typeof input !== 'object' || Array.isArray(input)) {
-        results.push({
+        return {
           type: 'tool_result',
           tool_use_id: use.id,
           content: 'Erreur : les arguments doivent être un objet JSON.',
           is_error: true,
-        });
-        continue;
+        };
       }
+      p.onToolStart?.(use.name);
+      let run: ToolRun;
       try {
         run = await p.runTool(use.id, use.name, input as Record<string, unknown>);
       } catch (error) {
         run = { content: `Erreur : ${error instanceof Error ? error.message : String(error)}`, isError: true };
       }
-      results.push({
+      return {
         type: 'tool_result',
         tool_use_id: use.id,
         content: run.content,
         ...(run.isError ? { is_error: true } : {}),
-      });
+      };
+    };
+
+    // Look-ups run together; as soon as one call writes, all run in order
+    const allReads = toolUses.every((u) => READ_ONLY_TOOLS.includes(u.name));
+    const results: Anthropic.ToolResultBlockParam[] = [];
+    if (allReads && toolUses.length > 1) {
+      results.push(...(await Promise.all(toolUses.map(runOne))));
+    } else {
+      for (const use of toolUses) results.push(await runOne(use));
     }
     messages.push({ role: 'user', content: results });
   }
 
+  const unfinished = 'J’ai effectué plusieurs actions sans terminer. Pouvez-vous préciser la suite ?';
+  if (texts.length === 0) p.onText?.(unfinished);
   return {
     kind: 'done',
-    text: texts.join('\n\n') || 'J’ai effectué plusieurs actions sans terminer. Pouvez-vous préciser la suite ?',
+    text: texts.join('\n\n') || unfinished,
     toolCalls,
     costUsd,
   };
