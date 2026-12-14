@@ -164,7 +164,7 @@ export function IntegrationsSettings() {
                 </p>
               ) : (
                 <p className="mt-2 text-sm text-amber-700">
-                  Gmail n’est pas encore autorisé : les e-mails partent via Verifolio.
+                  Gmail n’est pas encore autorisé : aucun e-mail ne peut partir. Reconnectez Google pour l’autoriser.
                   Cliquez sur « Autoriser Gmail » pour envoyer depuis votre adresse.
                 </p>
               )

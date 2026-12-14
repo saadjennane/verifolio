@@ -209,7 +209,7 @@ export function EmailSettings() {
         </div>
 
         <p className="text-xs text-gray-500 mt-3">
-          Vos clients verront "<strong>{senderName} via Verifolio</strong>" comme expéditeur et pourront répondre directement à <strong>{replyTo}</strong>.
+          Vos clients verront "<strong>{senderName}</strong>" avec votre adresse Gmail comme expéditeur et pourront répondre directement à <strong>{replyTo}</strong>.
         </p>
       </div>
 
