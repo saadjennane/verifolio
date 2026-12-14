@@ -2313,11 +2313,11 @@ async function getCompanyLine(
   try {
     const { data } = await supabase
       .from('companies')
-      .select('display_name, default_currency, email')
+      .select('display_name, default_currency, email, overdue_after_days')
       .limit(1)
       .maybeSingle();
     if (!data?.display_name) return null;
-    return `Entreprise de l'utilisateur : ${data.display_name}${data.email ? ` (${data.email})` : ''}, devise ${data.default_currency}. Signe les e-mails au nom de l'entreprise.`;
+    return `Entreprise de l'utilisateur : ${data.display_name}${data.email ? ` (${data.email})` : ''}, devise ${data.default_currency}, facture en retard ${data.overdue_after_days ?? 60} jours après émission (sans échéance). Signe les e-mails au nom de l'entreprise.`;
   } catch {
     return null;
   }

@@ -21,6 +21,7 @@ import type { InvoiceStatus, InvoiceWithClientAndItems, Company } from '@/lib/su
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 import { netToCollect, toVatWithholdingRate, vatWithholdingAmount, VAT_WITHHOLDING_LABEL } from '@/lib/invoices/vatWithholding';
 import { INVOICE_STATUSES, statusConfig as toConfig, getInvoiceDisplayStatus } from '@/lib/constants/statuses';
+import { normalizeDelayDays } from '@/lib/invoices/overdue';
 
 interface InvoiceDetailTabProps {
   invoiceId: string;
@@ -207,7 +208,7 @@ export function InvoiceDetailTab({ invoiceId }: InvoiceDetailTabProps) {
     );
   }
 
-  const config = statusConfig[invoice ? getInvoiceDisplayStatus(invoice) : 'brouillon'] || statusConfig.brouillon;
+  const config = statusConfig[invoice ? getInvoiceDisplayStatus(invoice, normalizeDelayDays(company?.overdue_after_days)) : 'brouillon'] || statusConfig.brouillon;
   const currency = company?.default_currency || DEFAULT_CURRENCY;
   const withholdingRate = toVatWithholdingRate(invoice?.vat_withholding_rate);
   const withheld = vatWithholdingAmount(invoice?.total_tva || 0, withholdingRate);

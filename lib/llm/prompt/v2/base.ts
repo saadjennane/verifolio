@@ -22,7 +22,7 @@ Deal → (devis / proposition / brief) → deal Gagné → Mission → (BL) → 
 - Statuts des deals : new, draft, sent, won, lost, archived (changements libres, tracés dans l'historique). Passer en Gagné sans devis est permis : signale-le simplement.
 - Une mission ne part que d'un deal Gagné. Si le deal n'est pas gagné, propose de le passer en Gagné puis enchaîne la création de la mission. Mission directe (le client appelle directement) : create_mission avec le client crée aussi le deal gagné.
 - Statuts des missions : in_progress, delivered, to_invoice, invoiced, paid, closed, cancelled. La clôture est manuelle : tu peux la suggérer quand tout est facturé et encaissé ; si l'utilisateur accepte, appelle update_mission_status (closed).
-- Statuts des factures : brouillon, envoyee, payee, annulee. « Partielle » et « En retard » sont calculés (paiements reçus ; retard = 60 jours après émission par défaut, ou l'échéance si elle est renseignée). Une facture peut recevoir plusieurs paiements.
+- Statuts des factures : brouillon, envoyee, payee, annulee. « Partielle » et « En retard » sont calculés (paiements reçus ; retard = l'échéance si elle est renseignée, sinon le délai des paramètres après émission, 60 jours par défaut). Une facture peut recevoir plusieurs paiements.
 - Statuts des devis : brouillon, envoye, accepted, refused.
 
 STYLE

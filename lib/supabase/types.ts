@@ -94,6 +94,8 @@ export interface Company {
   logo_url: string | null;
   default_currency: string | null;
   default_tax_rate: number;
+  /** Days after issue before a sent invoice without due date is late (default 60) */
+  overdue_after_days?: number | null;
   quote_prefix: string;
   invoice_prefix: string;
   next_quote_number: number;

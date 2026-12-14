@@ -1,3 +1,4 @@
+import { normalizeDelayDays } from '@/lib/invoices/overdue';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_CURRENCY, DEFAULT_TAX_RATE } from '@/lib/constants/locale';
 import type { Company, CompanyPatch } from '@/lib/types/settings';
@@ -43,6 +44,9 @@ export async function upsertCompany(
     default_currency: DEFAULT_CURRENCY,
     default_tax_rate: DEFAULT_TAX_RATE,
   };
+  if (rawPatch.overdue_after_days !== undefined) {
+    patch.overdue_after_days = normalizeDelayDays(rawPatch.overdue_after_days);
+  }
   // Check if company exists
   const existing = await getCompany(supabase, userId);
 

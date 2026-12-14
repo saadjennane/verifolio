@@ -4,7 +4,7 @@ import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 import { getCurrencySymbol } from '@/lib/utils/currency';
 import { loadMissionFinancials, type MissionFinancials } from '@/lib/missions/financials';
 import { loadCollectedByInvoice, remainingOnInvoice } from '@/lib/invoices/collected';
-import { daysOverdue } from '@/lib/invoices/overdue';
+import { daysOverdue, getOverdueDelayDays } from '@/lib/invoices/overdue';
 
 // ============================================================================
 // Types
@@ -300,7 +300,7 @@ export async function getEntityContextSummary(
       const inv = data as { id: string; status: string; total_ttc: number; amount_due?: number; date_emission?: string; date_echeance?: string };
       const collected = (await loadCollectedByInvoice(supabase, [inv.id])).get(inv.id) || 0;
       extras.remaining = remainingOnInvoice(inv, collected);
-      extras.daysLate = daysOverdue(inv, extras.remaining);
+      extras.daysLate = daysOverdue(inv, extras.remaining, new Date(), await getOverdueDelayDays(supabase));
     }
   } catch (err) {
     console.error('[EntityContext] Figures unavailable:', err);

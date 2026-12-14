@@ -5,6 +5,8 @@ import { Button, PhoneInput } from '@/components/ui';
 import type { Company } from '@/lib/types/settings';
 import { useSettingsCompletionStore } from '@/lib/stores/settings-completion-store';
 import { DEFAULT_CURRENCY, DEFAULT_TAX_RATE } from '@/lib/constants/locale';
+import { useQueryClient } from '@tanstack/react-query';
+import { companyKeys } from '@/lib/hooks/useCompanyData';
 
 // Logo constraints
 const MAX_SIZE_KB = 500;
@@ -29,6 +31,7 @@ export function CompanySettings() {
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const invalidateCache = useSettingsCompletionStore((state) => state.invalidateCache);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     fetchCompany();
@@ -70,6 +73,8 @@ export function CompanySettings() {
       if (res.ok) {
         setCompany(json.data);
         setMessage({ type: 'success', text: 'Paramètres enregistrés' });
+        // Lists and invoice pages read the delay from the cached company
+        queryClient.invalidateQueries({ queryKey: companyKeys.all });
         // Refresh completion widget
         invalidateCache();
       } else {
@@ -342,6 +347,26 @@ export function CompanySettings() {
             </div>
             <p className="mt-1 text-xs text-gray-500">
               Taux figé. Il reste ajustable ligne par ligne (0, 7, 10, 14, 20 %).
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Retard de paiement
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                min={1}
+                max={365}
+                value={company.overdue_after_days ?? 60}
+                onChange={e => handleChange('overdue_after_days', e.target.value === '' ? 60 : Number(e.target.value))}
+                className="w-24 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <span className="text-sm text-gray-600">jours après l&apos;émission</span>
+            </div>
+            <p className="mt-1 text-xs text-gray-500">
+              Une facture envoyée sans échéance passe « En retard » après ce délai. L&apos;échéance, si elle est renseignée, prime.
             </p>
           </div>
 

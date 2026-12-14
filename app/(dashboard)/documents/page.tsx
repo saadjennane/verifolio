@@ -1,5 +1,7 @@
 'use client';
 
+import { useOverdueDelayDays } from '@/lib/hooks/useOverdueDelayDays';
+
 import { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Badge } from '@/components/ui/Badge';
@@ -43,6 +45,7 @@ const statusVariants = toVariants(DOCUMENT_STATUSES);
 const statusLabels = toLabels(DOCUMENT_STATUSES);
 
 function DocumentsContent() {
+  const overdueDays = useOverdueDelayDays();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get('tab');
   const [quotes, setQuotes] = useState<Quote[]>([]);
@@ -222,8 +225,8 @@ function DocumentsContent() {
                       <TableCell>{invoice.client?.nom || '-'}</TableCell>
                       <TableCell>{formatDate(invoice.date_emission)}</TableCell>
                       <TableCell>
-                        <Badge variant={statusVariants[getInvoiceDisplayStatus(invoice)] || 'gray'}>
-                          {statusLabels[getInvoiceDisplayStatus(invoice)] || invoice.status}
+                        <Badge variant={statusVariants[getInvoiceDisplayStatus(invoice, overdueDays)] || 'gray'}>
+                          {statusLabels[getInvoiceDisplayStatus(invoice, overdueDays)] || invoice.status}
                         </Badge>
                       </TableCell>
                       <TableCell>{formatAmount(invoice.total_ttc)}</TableCell>

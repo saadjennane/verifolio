@@ -26,7 +26,7 @@ import { isServiceType } from '@/lib/constants/service-types';
 import { netToCollect, toVatWithholdingRate } from '@/lib/invoices/vatWithholding';
 import { loadMissionFinancials, describeMissionFinancials } from '@/lib/missions/financials';
 import { loadCollectedByInvoice, remainingOnInvoice, recordRemainingPayment } from '@/lib/invoices/collected';
-import { daysOverdue } from '@/lib/invoices/overdue';
+import { daysOverdue, getOverdueDelayDays } from '@/lib/invoices/overdue';
 import * as proposalLib from '@/lib/proposals';
 import { appUrl } from '@/lib/config/appUrl';
 
@@ -688,10 +688,13 @@ async function getClientOverview(
     .sort((a, b) => Number(b.is_primary) - Number(a.is_primary));
 
   // Real collections per invoice
-  const collected = await loadCollectedByInvoice(supabase, invoices.map(i => i.id));
+  const [collected, overdueDays] = await Promise.all([
+    loadCollectedByInvoice(supabase, invoices.map(i => i.id)),
+    getOverdueDelayDays(supabase),
+  ]);
   const invoiceLines = invoices.map(i => {
     const remaining = remainingOnInvoice(i, collected.get(i.id) || 0);
-    return { ...i, remaining, daysLate: daysOverdue(i, remaining) };
+    return { ...i, remaining, daysLate: daysOverdue(i, remaining, new Date(), overdueDays) };
   });
   const unpaid = invoiceLines.filter(i => i.remaining > 0);
   const totalUnpaid = unpaid.reduce((s, i) => s + i.remaining, 0);
@@ -771,7 +774,7 @@ async function getClientOverview(
       otherLines = (others || []).map(i => {
         const remaining = remainingOnInvoice(i, otherCollected.get(i.id) || 0);
         const billed = (Array.isArray(i.client) ? i.client[0] : i.client) as { nom?: string } | null;
-        return { ...i, remaining, daysLate: daysOverdue(i, remaining), billedTo: billed?.nom || 'autre client' };
+        return { ...i, remaining, daysLate: daysOverdue(i, remaining, new Date(), overdueDays), billedTo: billed?.nom || 'autre client' };
       });
     }
   }
@@ -1311,10 +1314,13 @@ async function listInvoices(
   let rows: InvoiceRow[] = data || [];
   if (missionId) rows = rows.filter(i => missionOf(i)?.id === missionId);
 
-  const collected = await loadCollectedByInvoice(supabase, rows.map(i => i.id));
+  const [collected, overdueDays] = await Promise.all([
+    loadCollectedByInvoice(supabase, rows.map(i => i.id)),
+    getOverdueDelayDays(supabase),
+  ]);
   const enriched: InvoiceRow[] = rows.map(i => {
     const remaining = remainingOnInvoice(i as { status: string; total_ttc: number; amount_due?: number }, collected.get(i.id) || 0);
-    return { ...i, remaining, days_overdue: daysOverdue(i as { status: string }, remaining) };
+    return { ...i, remaining, days_overdue: daysOverdue(i as { status: string }, remaining, new Date(), overdueDays) };
   });
   const list = overdueOnly ? enriched.filter(i => i.days_overdue > 0) : enriched;
 
@@ -1893,6 +1899,7 @@ async function getFinancialSummary(
   type Line = { id: string; numero: string; clientId: string; clientNom: string; remaining: number; daysLate: number };
   const lines: Line[] = [];
   let invoicedHtInYear = 0;
+  const overdueDays = await getOverdueDelayDays(supabase);
   for (const inv of rows) {
     const due = Number(inv.amount_due ?? inv.total_ttc) || 0;
     const got = paidByInvoice.get(inv.id) || 0;
@@ -1906,7 +1913,7 @@ async function getFinancialSummary(
       clientId: inv.client_id || 'unknown',
       clientNom: (inv.client as unknown as { nom?: string } | null)?.nom || 'Inconnu',
       remaining,
-      daysLate: daysOverdue(inv, remaining),
+      daysLate: daysOverdue(inv, remaining, new Date(), overdueDays),
     });
   }
   const unpaid = lines.filter(l => l.remaining > 0);

@@ -1,5 +1,7 @@
 'use client';
 
+import { useOverdueDelayDays } from '@/lib/hooks/useOverdueDelayDays';
+
 import { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useTabsStore } from '@/lib/stores/tabs-store';
@@ -22,6 +24,7 @@ interface Invoice {
 const statusConfig = toConfig(INVOICE_STATUSES);
 
 export function InvoicesListTab() {
+  const overdueDays = useOverdueDelayDays();
   const { openTab } = useTabsStore();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
@@ -106,7 +109,7 @@ export function InvoicesListTab() {
         {invoices.length > 0 ? (
           <div className="bg-white rounded-lg border border-gray-200 divide-y divide-gray-200">
             {invoices.map((invoice) => {
-              const config = statusConfig[getInvoiceDisplayStatus(invoice)] || statusConfig.brouillon;
+              const config = statusConfig[getInvoiceDisplayStatus(invoice, overdueDays)] || statusConfig.brouillon;
               return (
                 <button
                   key={invoice.id}

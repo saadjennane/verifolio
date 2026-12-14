@@ -38,6 +38,8 @@ export interface Company {
   default_currency: string;
   default_tax_rate: number;
   date_format: DateFormat;
+  /** Days after issue before a sent invoice without due date is late (default 60) */
+  overdue_after_days?: number;
   invoice_number_pattern: string;
   quote_number_pattern: string;
   // Email settings

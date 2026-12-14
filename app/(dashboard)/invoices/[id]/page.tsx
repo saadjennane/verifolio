@@ -8,6 +8,7 @@ import { Badge, Button } from '@/components/ui';
 import type { InvoiceStatus, InvoiceWithClientAndItems } from '@/lib/supabase/types';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 import { INVOICE_STATUSES, statusConfig as toConfig, getInvoiceDisplayStatus } from '@/lib/constants/statuses';
+import { normalizeDelayDays } from '@/lib/invoices/overdue';
 
 const statusConfig = toConfig(INVOICE_STATUSES);
 
@@ -42,7 +43,7 @@ export default async function InvoicePage({ params }: InvoicePageProps) {
     .eq('user_id', user?.id)
     .single();
 
-  const config = statusConfig[getInvoiceDisplayStatus(invoice)];
+  const config = statusConfig[getInvoiceDisplayStatus(invoice, normalizeDelayDays(company?.overdue_after_days))];
 
   return (
     <div className="h-full overflow-auto p-6">

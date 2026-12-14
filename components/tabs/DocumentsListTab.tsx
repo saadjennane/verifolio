@@ -1,5 +1,7 @@
 'use client';
 
+import { useOverdueDelayDays } from '@/lib/hooks/useOverdueDelayDays';
+
 import { useEffect, useState, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { Badge } from '@/components/ui/Badge';
@@ -146,6 +148,7 @@ type SupplierDocumentTab = 'supplier-quotes' | 'supplier-invoices' | 'supplier-d
 // ================== COMPONENT ==================
 
 export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: DocumentsListTabProps) {
+  const overdueDays = useOverdueDelayDays();
   const [groupedQuotes, setGroupedQuotes] = useGroupedView('quotes-grouped');
   const [groupedInvoices, setGroupedInvoices] = useGroupedView('invoices-grouped');
   const { openTab } = useTabsStore();
@@ -711,7 +714,7 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                 <TitleCell title={invoice.numero} service={invoice.service_type} subtitle={subtitle || undefined} />
               </TableCell>
               <TableCell><NameAvatar name={invoice.client?.nom} /></TableCell>
-              {renderStatusBadge('invoices', invoice.id, getInvoiceDisplayStatus(invoice))}
+              {renderStatusBadge('invoices', invoice.id, getInvoiceDisplayStatus(invoice, overdueDays))}
               <TableCell className="text-right tabular-nums">
                 <div className="flex flex-col items-end gap-0.5">
                   <span>{formatAmount(invoice.total_ttc)}</span>
@@ -772,7 +775,7 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
           <div className="flex flex-col gap-8">
             <div className="flex justify-end"><GroupToggle grouped={groupedInvoices} onChange={setGroupedInvoices} /></div>
             {groupedInvoices ? (
-              groupByStatus(invoices, getInvoiceDisplayStatus, ['brouillon', 'envoyee', 'en_retard', 'partielle', 'payee', 'annulee']).map((g) => (
+              groupByStatus(invoices, (inv) => getInvoiceDisplayStatus(inv, overdueDays), ['brouillon', 'envoyee', 'en_retard', 'partielle', 'payee', 'annulee']).map((g) => (
                 <TableGroup key={g.status || 'other'} label={statusLabels[g.status] || 'Autres'} tone={statusVariants[g.status] || 'draft'} count={g.rows.length}>
                   {renderInvoicesTable(g.rows)}
                 </TableGroup>

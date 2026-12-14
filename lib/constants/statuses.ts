@@ -1,4 +1,4 @@
-import { daysOverdue } from '@/lib/invoices/overdue';
+import { daysOverdue, DEFAULT_PAYMENT_DELAY_DAYS } from '@/lib/invoices/overdue';
 
 /**
  * Registre unique des statuts : un libellé et une « tonalité » de couleur par statut.
@@ -244,7 +244,7 @@ export function getInvoiceDisplayStatus(invoice: {
   total_ttc?: number | string | null;
   amount_due?: number | string | null;
   payments?: InvoicePaymentLite[] | null;
-}): string {
+}, delayDays: number = DEFAULT_PAYMENT_DELAY_DAYS): string {
   if (invoice.status !== 'envoyee') return invoice.status;
 
   let collected = 0;
@@ -257,7 +257,7 @@ export function getInvoiceDisplayStatus(invoice: {
   const remaining = Number.isFinite(due) && due > 0 ? Math.max(due - collected, 0) : 1;
   if (remaining <= 0.009) return 'payee';
 
-  if (daysOverdue(invoice, remaining) > 0) return 'en_retard';
+  if (daysOverdue(invoice, remaining, new Date(), delayDays) > 0) return 'en_retard';
   if (collected > 0) return 'partielle';
   return 'envoyee';
 }

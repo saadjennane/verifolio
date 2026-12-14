@@ -36,3 +36,12 @@ describe('getInvoiceDisplayStatus', () => {
     expect(getInvoiceDisplayStatus({ status: 'envoyee', date_emission: daysAgo(30), amount_due: 1000, payments: [] })).toBe('envoyee');
   });
 });
+
+describe('getInvoiceDisplayStatus — company delay', () => {
+  it('uses the configured delay instead of 60 days', () => {
+    const inv = { status: 'envoyee', date_emission: daysAgo(40), amount_due: 1000, payments: [] };
+    expect(getInvoiceDisplayStatus(inv)).toBe('envoyee');
+    expect(getInvoiceDisplayStatus(inv, 30)).toBe('en_retard');
+    expect(getInvoiceDisplayStatus(inv, 45)).toBe('envoyee');
+  });
+});

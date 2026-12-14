@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getUserId } from '@/lib/supabase/auth-helper';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 import { remainingOnInvoice } from '@/lib/invoices/collected';
-import { daysOverdue, effectiveDueDate } from '@/lib/invoices/overdue';
+import { daysOverdue, effectiveDueDate, getOverdueDelayDays } from '@/lib/invoices/overdue';
 
 interface OverdueInvoice {
   id: string;
@@ -123,6 +123,7 @@ export async function GET() {
       clients: { nom?: string } | null;
       payments: PaymentRow[] | null;
     };
+    const overdueDays = await getOverdueDelayDays(supabase);
     const sentInvoices = ((sentInvoicesRes.data || []) as unknown as SentInvoiceRow[]).map((inv) => {
       const collected = (inv.payments || []).reduce((sum: number, p: PaymentRow) => {
         if (p.payment_status && p.payment_status !== 'completed') return sum;
@@ -130,7 +131,7 @@ export async function GET() {
         return sum + (p.payment_type === 'refund' ? -amount : p.payment_type === 'payment' || p.payment_type === 'advance' ? amount : 0);
       }, 0);
       const remaining = remainingOnInvoice(inv, collected);
-      return { inv, remaining, late: daysOverdue(inv, remaining, today) };
+      return { inv, remaining, late: daysOverdue(inv, remaining, today, overdueDays) };
     });
     const unpaid = sentInvoices.reduce((sum, x) => sum + x.remaining, 0);
 
@@ -140,7 +141,7 @@ export async function GET() {
       number: inv.numero,
       clientName: inv.clients?.nom || 'Client inconnu',
       amount: remaining,
-      dueDate: (effectiveDueDate(inv)?.toISOString() || '').slice(0, 10),
+      dueDate: (effectiveDueDate(inv, overdueDays)?.toISOString() || '').slice(0, 10),
       daysOverdue: late,
     }));
 
