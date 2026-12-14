@@ -24,7 +24,8 @@ export default async function InvoicePage({ params }: InvoicePageProps) {
     .select(`
       *,
       client:clients(*),
-      items:invoice_line_items(*)
+      items:invoice_line_items(*),
+      payments(amount, payment_type, payment_status)
     `)
     .eq('id', id)
     .single();

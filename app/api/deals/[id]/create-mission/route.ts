@@ -40,21 +40,21 @@ export async function POST(
       );
     }
 
-    // Si une mission existe déjà, retourner la mission existante au lieu d'une erreur
-    if (deal.mission_id) {
-      const { data: existingMission } = await supabase
-        .from('missions')
-        .select('*')
-        .eq('id', deal.mission_id)
-        .single();
+    // Si une mission existe déjà (liée par le deal ou créée ailleurs avec ce deal),
+    // la retourner et réparer le lien au lieu d'échouer
+    const { data: existingMission } = deal.mission_id
+      ? await supabase.from('missions').select('*').eq('id', deal.mission_id).maybeSingle()
+      : await supabase.from('missions').select('*').eq('deal_id', id).is('deleted_at', null).maybeSingle();
 
-      if (existingMission) {
-        return NextResponse.json({
-          success: true,
-          mission: existingMission,
-          message: 'Une mission existe déjà pour ce deal',
-        });
+    if (existingMission) {
+      if (!deal.mission_id) {
+        await supabase.from('deals').update({ mission_id: existingMission.id }).eq('id', id).eq('user_id', userId);
       }
+      return NextResponse.json({
+        success: true,
+        mission: existingMission,
+        message: 'Une mission existe déjà pour ce deal',
+      });
     }
 
     // Récupérer les contacts du deal

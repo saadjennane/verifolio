@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getUserId } from '@/lib/supabase/auth-helper';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
+import { remainingOnInvoice } from '@/lib/invoices/collected';
+import { daysOverdue, effectiveDueDate } from '@/lib/invoices/overdue';
 
 interface OverdueInvoice {
   id: string;
@@ -55,58 +57,42 @@ export async function GET() {
     const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1)
       .toISOString()
       .split('T')[0];
-    const todayStr = today.toISOString().split('T')[0];
 
     // Fetch all data in parallel
-    const [
-      revenueRes,
-      unpaidRes,
-      overdueRes,
-      pendingQuotesRes,
-      pendingDealsRes,
-      currencyRes,
-    ] = await Promise.all([
-      // Revenue: sum of paid invoices this month
+    const [revenueRes, sentInvoicesRes, pendingQuotesRes, pendingDealsRes, currencyRes] = await Promise.all([
+      // Revenue: money actually received from clients this month
+      supabase
+        .from('payments')
+        .select('amount, payment_type, payment_status')
+        .eq('user_id', userId)
+        .in('payment_type', ['payment', 'advance', 'refund'])
+        .gte('payment_date', startOfMonth),
+
+      // Sent invoices with their payments: unpaid and overdue are computed from them
       supabase
         .from('invoices')
-        .select('total_ttc')
-        .eq('user_id', userId)
-        .eq('status', 'payee')
-        .gte('date_emission', startOfMonth),
-
-      // Unpaid: what clients still owe (net of VAT withheld at source and of payments)
-      supabase
-        .from('pending_client_invoices')
-        .select('remaining')
-        .eq('user_id', userId),
-
-      // Overdue invoices: due_date < today AND not paid
-      supabase
-        .from('invoices')
-        .select('id, numero, total_ttc, amount_due, date_echeance, clients(nom)')
-        .eq('user_id', userId)
-        .is('deleted_at', null)
-        .not('status', 'in', '(payee,annulee,brouillon)')
-        .lt('date_echeance', todayStr)
-        .order('date_echeance', { ascending: true })
-        .limit(5),
-
-      // Pending quotes: sent but not responded > 5 days
-      supabase
-        .from('quotes')
-        .select('id, numero, total_ttc, date_envoi, clients(nom)')
+        .select('id, numero, status, total_ttc, amount_due, date_emission, date_echeance, clients(nom), payments(amount, payment_type, payment_status)')
         .eq('user_id', userId)
         .eq('status', 'envoyee')
-        .not('date_envoi', 'is', null)
-        .order('date_envoi', { ascending: true })
+        .is('deleted_at', null),
+
+      // Pending quotes: sent, oldest first
+      supabase
+        .from('quotes')
+        .select('id, numero, total_ttc, date_emission, clients(nom)')
+        .eq('user_id', userId)
+        .eq('status', 'envoye')
+        .is('deleted_at', null)
+        .order('date_emission', { ascending: true })
         .limit(3),
 
-      // Pending deals: nouveau or en_discussion
+      // Open deals: new, in preparation or proposal sent, least recently touched first
       supabase
         .from('deals')
-        .select('id, title, stage, updated_at, clients(nom)')
+        .select('id, title, status, updated_at, clients(nom)')
         .eq('user_id', userId)
-        .in('stage', ['nouveau', 'en_discussion', 'proposition'])
+        .in('status', ['new', 'draft', 'sent'])
+        .is('deleted_at', null)
         .order('updated_at', { ascending: true })
         .limit(3),
 
@@ -118,48 +104,55 @@ export async function GET() {
         .maybeSingle(),
     ]);
 
-    // Calculate revenue
-    const revenue =
-      revenueRes.data?.reduce(
-        (sum, inv) => sum + Number(inv.total_ttc || 0),
-        0
-      ) || 0;
+    const revenue = (revenueRes.data || []).reduce((sum, p) => {
+      if (p.payment_status && p.payment_status !== 'completed') return sum;
+      const amount = Math.abs(Number(p.amount) || 0);
+      return sum + (p.payment_type === 'refund' ? -amount : amount);
+    }, 0);
 
-    // Calculate unpaid
-    const unpaid =
-      unpaidRes.data?.reduce(
-        (sum, inv) => sum + Number(inv.remaining || 0),
-        0
-      ) || 0;
+    // Remaining and lateness per sent invoice (due date, else 60 days after issue)
+    type PaymentRow = { amount: number; payment_type: string; payment_status: string | null };
+    type SentInvoiceRow = {
+      id: string;
+      numero: string;
+      status: string;
+      total_ttc: number;
+      amount_due: number | null;
+      date_emission: string;
+      date_echeance: string | null;
+      clients: { nom?: string } | null;
+      payments: PaymentRow[] | null;
+    };
+    const sentInvoices = ((sentInvoicesRes.data || []) as unknown as SentInvoiceRow[]).map((inv) => {
+      const collected = (inv.payments || []).reduce((sum: number, p: PaymentRow) => {
+        if (p.payment_status && p.payment_status !== 'completed') return sum;
+        const amount = Math.abs(Number(p.amount) || 0);
+        return sum + (p.payment_type === 'refund' ? -amount : p.payment_type === 'payment' || p.payment_type === 'advance' ? amount : 0);
+      }, 0);
+      const remaining = remainingOnInvoice(inv, collected);
+      return { inv, remaining, late: daysOverdue(inv, remaining, today) };
+    });
+    const unpaid = sentInvoices.reduce((sum, x) => sum + x.remaining, 0);
 
-    // Format overdue invoices
-    const overdueInvoices: OverdueInvoice[] = (overdueRes.data || []).map(
-      (inv: any) => {
-        const dueDate = new Date(inv.date_echeance);
-        const daysOverdue = Math.floor(
-          (today.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24)
-        );
-        return {
-          id: inv.id,
-          number: inv.numero,
-          clientName: inv.clients?.nom || 'Client inconnu',
-          amount: Number(inv.amount_due ?? inv.total_ttc ?? 0),
-          dueDate: inv.date_echeance,
-          daysOverdue,
-        };
-      }
-    );
+    const overdueAll = sentInvoices.filter((x) => x.late > 0).sort((a, b) => b.late - a.late);
+    const overdueInvoices: OverdueInvoice[] = overdueAll.slice(0, 5).map(({ inv, remaining, late }) => ({
+      id: inv.id,
+      number: inv.numero,
+      clientName: inv.clients?.nom || 'Client inconnu',
+      amount: remaining,
+      dueDate: (effectiveDueDate(inv)?.toISOString() || '').slice(0, 10),
+      daysOverdue: late,
+    }));
 
-    // Format pending deals
-    const pendingDeals: PendingDeal[] = (pendingDealsRes.data || []).map(
-      (deal: any) => ({
-        id: deal.id,
-        title: deal.title,
-        clientName: deal.clients?.nom || 'Client inconnu',
-        stage: deal.stage,
-        lastActivityDate: deal.updated_at,
-      })
-    );
+    const dealLabels: Record<string, string> = { new: 'Nouveau', draft: 'En préparation', sent: 'Proposition envoyée' };
+    type DealRow = { id: string; title: string; status: string; updated_at: string | null; clients: { nom?: string } | null };
+    const pendingDeals: PendingDeal[] = ((pendingDealsRes.data || []) as unknown as DealRow[]).map((deal) => ({
+      id: deal.id,
+      title: deal.title,
+      clientName: deal.clients?.nom || 'Client inconnu',
+      stage: dealLabels[deal.status] || deal.status,
+      lastActivityDate: deal.updated_at,
+    }));
 
     // Generate actions based on data
     const actions: Action[] = [];
@@ -181,12 +174,12 @@ export async function GET() {
     const fiveDaysAgo = new Date(today.getTime() - 5 * 24 * 60 * 60 * 1000);
     for (const quote of pendingQuotesRes.data || []) {
       if (actions.length >= 3) break;
-      const sentDate = new Date(quote.date_envoi);
+      const sentDate = new Date(quote.date_emission);
       if (sentDate < fiveDaysAgo) {
         actions.push({
           id: `suivi-quote-${quote.id}`,
           type: 'suivi',
-          label: `Suivre devis ${quote.numero} avec ${(quote as any).clients?.nom || 'client'}`,
+          label: `Suivre devis ${quote.numero} avec ${(quote as unknown as { clients: { nom?: string } | null }).clients?.nom || 'client'}`,
           entityType: 'quote',
           entityId: quote.id,
         });
@@ -214,7 +207,7 @@ export async function GET() {
     const report: DashboardReport = {
       revenue,
       unpaid,
-      overdueCount: overdueInvoices.length,
+      overdueCount: overdueAll.length,
       overdueInvoices: overdueInvoices.slice(0, 3),
       pendingDeals,
       actions,

@@ -46,7 +46,7 @@ interface ReviewRequest {
   client_id: string;
   mission_id: string | null;
   title: string;
-  custom_message: string | null;
+  context_text: string | null;
 }
 
 interface RatingCriterion {
@@ -89,7 +89,7 @@ export function ReviewRequestForm({ reviewRequest, onSuccess, onCancel, embedded
   const [selectedMissionId, setSelectedMissionId] = useState(reviewRequest?.mission_id || '');
   const [selectedContactIds, setSelectedContactIds] = useState<Set<string>>(new Set());
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null); // null = page blanche
-  const [customMessage, setCustomMessage] = useState(reviewRequest?.custom_message || '');
+  const [customMessage, setCustomMessage] = useState(reviewRequest?.context_text || '');
 
   // UI state
   const [isLoading, setIsLoading] = useState(true);
@@ -323,7 +323,8 @@ export function ReviewRequestForm({ reviewRequest, onSuccess, onCancel, embedded
         invoice_id: null,
         template_id: selectedTemplateId,
         title,
-        custom_message: customMessage.trim() || null,
+        // Le message personnalisé est stocké dans context_text (pas de colonne custom_message)
+        context_text: customMessage.trim() || null,
         status: 'pending',
         public_token: crypto.randomUUID().replace(/-/g, ''),
       };
@@ -335,7 +336,7 @@ export function ReviewRequestForm({ reviewRequest, onSuccess, onCancel, embedded
           .from('review_requests')
           .update({
             mission_id: selectedMissionId,
-            custom_message: customMessage.trim() || null,
+            context_text: customMessage.trim() || null,
           })
           .eq('id', reviewRequest.id)
           .select()

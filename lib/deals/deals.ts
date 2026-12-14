@@ -383,6 +383,17 @@ export async function updateDealStatus(
     return { success: false, error: 'Erreur lors du changement de statut' };
   }
 
+  // Historique commercial : chaque changement de statut est journalisé
+  if (currentDeal.status !== newStatus) {
+    await logActivity({
+      action: 'update',
+      entity_type: 'deal',
+      entity_id: data.id,
+      entity_title: data.title,
+      changes: { status: { old: currentDeal.status, new: newStatus } },
+    });
+  }
+
   return { success: true, data: data as Deal };
 }
 

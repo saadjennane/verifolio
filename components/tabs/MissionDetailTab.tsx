@@ -1,5 +1,6 @@
 'use client';
 
+import type { MissionFinancials } from '@/lib/missions/financials';
 import { useEffect, useState } from 'react';
 import { Download, Loader2 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
@@ -46,15 +47,15 @@ const invoiceStatusVariants: Record<string, 'gray' | 'blue' | 'green' | 'yellow'
 };
 
 const deliveryNoteStatusLabels: Record<string, string> = {
-  DRAFT: 'Brouillon',
-  SENT: 'Envoyé',
-  CANCELLED: 'Annulé',
+  brouillon: 'Brouillon',
+  envoye: 'Envoyé',
+  signe: 'Signé',
 };
 
 const deliveryNoteStatusVariants: Record<string, 'gray' | 'blue' | 'green' | 'yellow' | 'red'> = {
-  DRAFT: 'gray',
-  SENT: 'green',
-  CANCELLED: 'gray',
+  brouillon: 'gray',
+  envoye: 'blue',
+  signe: 'green',
 };
 
 export function MissionDetailTab({ missionId }: MissionDetailTabProps) {
@@ -66,6 +67,7 @@ export function MissionDetailTab({ missionId }: MissionDetailTabProps) {
   const [tagColor, setTagColor] = useState<TagColor>('gray');
 
   // Bon de livraison state
+  const [financials, setFinancials] = useState<MissionFinancials | null>(null);
   const [deliveryNotes, setDeliveryNotes] = useState<DeliveryNote[]>([]);
   const [loadingBL, setLoadingBL] = useState(false);
   const [creatingBL, setCreatingBL] = useState(false);
@@ -98,6 +100,7 @@ export function MissionDetailTab({ missionId }: MissionDetailTabProps) {
 
       if (res.ok && data.mission) {
         setMission(data.mission);
+        setFinancials(data.financials ?? null);
       } else {
         console.error('Error loading mission:', data.error);
       }
@@ -752,50 +755,43 @@ export function MissionDetailTab({ missionId }: MissionDetailTabProps) {
           <h2 className="text-lg font-semibold text-gray-900 mb-4">Factures</h2>
 
           {/* Bloc récapitulatif financier */}
-          {(() => {
-            const invoices = mission.invoices || [];
-            // Exclure les factures supprimées et annulées des calculs
-            const activeInvoices = invoices.filter(
-              (mi) => mi.invoice && mi.invoice.status !== 'annulee' && !mi.invoice.deleted_at
-            );
-            const totalFacture = activeInvoices
-              .filter((mi) => mi.invoice && ['envoyee', 'payee'].includes(mi.invoice.status))
-              .reduce((sum, mi) => sum + (mi.invoice?.total_ttc || 0), 0);
-            const totalPaye = activeInvoices
-              .filter((mi) => mi.invoice?.status === 'payee')
-              .reduce((sum, mi) => sum + (mi.invoice?.total_ttc || 0), 0);
-            const resteAPayer = totalFacture - totalPaye;
-            const montantPrevu = mission.final_amount || mission.estimated_amount || 0;
-
-            return (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 p-4 bg-gray-50 rounded-lg">
-                <div>
-                  <p className="text-xs text-gray-500 uppercase tracking-wide">Montant prévu HT</p>
-                  <p className="text-lg font-semibold text-gray-900">
-                    {formatAmount(montantPrevu, currency)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500 uppercase tracking-wide">Total facturé TTC</p>
-                  <p className="text-lg font-semibold text-blue-600">
-                    {formatAmount(totalFacture, currency)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500 uppercase tracking-wide">Total payé TTC</p>
-                  <p className="text-lg font-semibold text-green-600">
-                    {formatAmount(totalPaye, currency)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500 uppercase tracking-wide">Reste à payer TTC</p>
-                  <p className={`text-lg font-semibold ${resteAPayer > 0 ? 'text-orange-600' : 'text-gray-900'}`}>
-                    {formatAmount(resteAPayer, currency)}
-                  </p>
-                </div>
+          {financials && (
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6 p-4 bg-gray-50 rounded-lg">
+              <div>
+                <p className="text-xs text-gray-500 uppercase tracking-wide">Montant prévu HT</p>
+                <p className="text-lg font-semibold text-gray-900">
+                  {formatAmount(financials.plannedHt, currency)}
+                </p>
               </div>
-            );
-          })()}
+              <div>
+                <p className="text-xs text-gray-500 uppercase tracking-wide">Facturé HT</p>
+                <p className="text-lg font-semibold text-blue-600">
+                  {formatAmount(financials.invoicedHt, currency)}
+                </p>
+                {financials.draftHt > 0 && (
+                  <p className="text-xs text-gray-500">+ {formatAmount(financials.draftHt, currency)} en brouillon</p>
+                )}
+              </div>
+              <div>
+                <p className="text-xs text-gray-500 uppercase tracking-wide">Reste à facturer HT</p>
+                <p className={`text-lg font-semibold ${financials.toInvoiceHt > 0 ? 'text-orange-600' : 'text-gray-900'}`}>
+                  {formatAmount(financials.toInvoiceHt, currency)}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-gray-500 uppercase tracking-wide">Encaissé</p>
+                <p className="text-lg font-semibold text-green-600">
+                  {formatAmount(financials.collected, currency)}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-gray-500 uppercase tracking-wide">Reste à encaisser</p>
+                <p className={`text-lg font-semibold ${financials.toCollect > 0 ? 'text-orange-600' : 'text-gray-900'}`}>
+                  {formatAmount(financials.toCollect, currency)}
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Tableau des factures */}
           {hasInvoices ? (

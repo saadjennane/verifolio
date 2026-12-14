@@ -61,6 +61,7 @@ export async function POST(request: Request) {
       started_at: body.started_at || undefined,
       visible_on_verifolio: body.visible_on_verifolio ?? true,
       contacts: body.contacts || undefined,
+      service_type: body.service_type || null,
     };
 
     const result = await createMission(payload);

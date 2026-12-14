@@ -1,3 +1,5 @@
+import { daysOverdue } from '@/lib/invoices/overdue';
+
 /**
  * Registre unique des statuts : un libellé et une « tonalité » de couleur par statut.
  *
@@ -58,7 +60,7 @@ export const STATUS_TONE_TEXT: Record<StatusTone, string> = {
 export const INVOICE_STATUSES: StatusMap = {
   brouillon: { label: 'Brouillon', tone: 'draft' },
   envoyee: { label: 'Envoyée', tone: 'sent' },
-  partielle: { label: 'Partiellement payée', tone: 'progress' },
+  partielle: { label: 'Partiellement payée', tone: 'progress' }, // calculé
   payee: { label: 'Payée', tone: 'done' },
   en_retard: { label: 'En retard', tone: 'late' }, // calculé
   annulee: { label: 'Annulée', tone: 'closed' },
@@ -221,15 +223,43 @@ function isPast(date: string | null | undefined): boolean {
   return d < today;
 }
 
-/** Statut affiché d'une facture : « En retard » si envoyée/partielle et échéance dépassée. */
+/** Payments as returned by a `payments(amount, payment_type, payment_status)` join */
+export interface InvoicePaymentLite {
+  amount: number | string;
+  payment_type: string;
+  payment_status?: string | null;
+}
+
+/**
+ * Statut affiché d'une facture, calculé (jamais saisi) :
+ * - « Partiellement payée » : envoyée, un encaissement reçu, reste dû > 0 ;
+ * - « En retard » : envoyée, reste dû > 0, échéance dépassée (ou 60 jours après
+ *   l'émission sans échéance).
+ * Sans les paiements (pas de jointure), seule l'échéance est regardée.
+ */
 export function getInvoiceDisplayStatus(invoice: {
   status: string;
+  date_emission?: string | null;
   date_echeance?: string | null;
+  total_ttc?: number | string | null;
+  amount_due?: number | string | null;
+  payments?: InvoicePaymentLite[] | null;
 }): string {
-  if ((invoice.status === 'envoyee' || invoice.status === 'partielle') && isPast(invoice.date_echeance)) {
-    return 'en_retard';
+  if (invoice.status !== 'envoyee') return invoice.status;
+
+  let collected = 0;
+  for (const p of invoice.payments || []) {
+    if (p.payment_status && p.payment_status !== 'completed') continue;
+    const sign = p.payment_type === 'refund' ? -1 : p.payment_type === 'payment' || p.payment_type === 'advance' ? 1 : 0;
+    collected += sign * Math.abs(Number(p.amount) || 0);
   }
-  return invoice.status;
+  const due = Number(invoice.amount_due ?? invoice.total_ttc);
+  const remaining = Number.isFinite(due) && due > 0 ? Math.max(due - collected, 0) : 1;
+  if (remaining <= 0.009) return 'payee';
+
+  if (daysOverdue(invoice, remaining) > 0) return 'en_retard';
+  if (collected > 0) return 'partielle';
+  return 'envoyee';
 }
 
 /** Statut affiché d'un devis : « Expiré » si envoyé et date de validité dépassée. */

@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getMission, updateMission, deleteMission } from '@/lib/missions';
+import { createClient } from '@/lib/supabase/server';
+import { loadMissionFinancials } from '@/lib/missions/financials';
 
 /**
  * GET /api/missions/:id
@@ -18,7 +20,12 @@ export async function GET(
       return NextResponse.json({ error: result.error }, { status: 404 });
     }
 
-    return NextResponse.json({ mission: result.data });
+    // Chiffres calculés depuis les factures et paiements réels (HT pour le
+    // prévu/facturé, montant dû pour l'encaissement)
+    const supabase = await createClient();
+    const financials = (await loadMissionFinancials(supabase, [result.data])).get(id) ?? null;
+
+    return NextResponse.json({ mission: result.data, financials });
   } catch (error) {
     console.error('Error getting mission:', error);
     return NextResponse.json(

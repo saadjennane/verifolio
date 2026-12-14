@@ -77,6 +77,7 @@ export interface CreateMissionPayload {
   started_at?: string; // Optionnel - date de début personnalisée
   contacts?: string[]; // IDs des contacts
   visible_on_verifolio?: boolean;
+  service_type?: string | null;
 }
 
 export interface UpdateMissionPayload {

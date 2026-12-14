@@ -24,8 +24,46 @@ export async function createMission(
       return { success: false, error: 'Non authentifié' };
     }
 
-    // Vérifier qu'il n'existe pas déjà une mission pour ce deal (uniquement si deal_id fourni)
-    if (payload.deal_id) {
+    // Une mission part d'un deal gagné. Mission directe (sans deal) : un deal
+    // gagné est créé avec elle pour que la mission reste rattachée à un deal.
+    let dealId = payload.deal_id;
+    let dealCreated = false;
+    if (dealId) {
+      const { data: deal } = await supabase
+        .from('deals')
+        .select('status')
+        .eq('id', dealId)
+        .is('deleted_at', null)
+        .maybeSingle();
+      if (!deal) return { success: false, error: 'Deal introuvable' };
+      if (deal.status !== 'won') {
+        return { success: false, error: "Le deal n'est pas gagné : passez-le en Gagné avant de lancer la mission" };
+      }
+    } else {
+      const { data: deal, error: dealError } = await supabase
+        .from('deals')
+        .insert({
+          user_id: user.id,
+          client_id: payload.client_id,
+          title: payload.title,
+          description: payload.description || null,
+          estimated_amount: payload.estimated_amount || null,
+          service_type: payload.service_type || null,
+          status: 'won',
+          won_at: new Date().toISOString(),
+        })
+        .select('id')
+        .single();
+      if (dealError || !deal) {
+        return { success: false, error: dealError?.message || 'Erreur lors de la création du deal' };
+      }
+      dealId = deal.id as string;
+      dealCreated = true;
+    }
+    payload = { ...payload, deal_id: dealId };
+
+    // Vérifier qu'il n'existe pas déjà une mission pour ce deal
+    if (payload.deal_id && !dealCreated) {
       const { data: existingMission } = await supabase
         .from('missions')
         .select('id')
@@ -48,6 +86,7 @@ export async function createMission(
         description: payload.description || null,
         estimated_amount: payload.estimated_amount || null,
         visible_on_verifolio: payload.visible_on_verifolio ?? true,
+        service_type: payload.service_type || null,
         status: 'in_progress',
         started_at: payload.started_at || new Date().toISOString(),
       })
@@ -65,6 +104,9 @@ export async function createMission(
       });
       return { success: false, error: error?.message || 'Erreur lors de la création de la mission' };
     }
+
+    // Lien deal → mission
+    await supabase.from('deals').update({ mission_id: mission.id }).eq('id', dealId);
 
     // Lier les contacts si fournis
     if (payload.contacts && payload.contacts.length > 0) {
@@ -310,6 +352,16 @@ export async function updateMissionStatus(
 
     if (error || !mission) {
       return { success: false, error: 'Erreur lors du changement de statut' };
+    }
+
+    if (currentMission.status !== newStatus) {
+      await logActivity({
+        action: 'update',
+        entity_type: 'mission',
+        entity_id: mission.id,
+        entity_title: mission.title,
+        changes: { status: { old: currentMission.status, new: newStatus } },
+      });
     }
 
     return { success: true, data: mission };

@@ -33,7 +33,8 @@ export function InvoicesListTab() {
       .from('invoices')
       .select(`
         *,
-        client:clients(nom)
+        client:clients(nom),
+        payments(amount, payment_type, payment_status)
       `)
       .is('deleted_at', null)
       .order('created_at', { ascending: false });

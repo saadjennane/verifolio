@@ -72,7 +72,8 @@ export interface EnrichedCalendarEvent extends GoogleCalendarEvent {
   };
 }
 export type QuoteStatus = 'brouillon' | 'envoye';
-export type InvoiceStatus = 'brouillon' | 'envoyee' | 'partielle' | 'payee' | 'annulee';
+/** Stored statuses ('partielle' and 'en_retard' are display-only, see getInvoiceDisplayStatus) */
+export type InvoiceStatus = 'brouillon' | 'envoyee' | 'payee' | 'annulee';
 
 // Delivery Notes (Bons de livraison)
 export type DeliveryNoteStatus = 'DRAFT' | 'SENT' | 'CANCELLED';

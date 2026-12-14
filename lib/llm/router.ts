@@ -25,7 +25,7 @@ import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 import { isServiceType } from '@/lib/constants/service-types';
 import { netToCollect, toVatWithholdingRate } from '@/lib/invoices/vatWithholding';
 import { loadMissionFinancials, describeMissionFinancials } from '@/lib/missions/financials';
-import { loadCollectedByInvoice, remainingOnInvoice } from '@/lib/invoices/collected';
+import { loadCollectedByInvoice, remainingOnInvoice, recordRemainingPayment } from '@/lib/invoices/collected';
 import { daysOverdue } from '@/lib/invoices/overdue';
 import * as proposalLib from '@/lib/proposals';
 import { appUrl } from '@/lib/config/appUrl';
@@ -165,6 +165,7 @@ export async function executeToolCall(
         entity_id: entityId,
         entity_title: entityTitle,
         source: 'assistant',
+        ...(typeof args.status === 'string' ? { changes: { status: { old: null, new: args.status } } } : {}),
       });
     }
   }
@@ -1693,25 +1694,15 @@ async function markInvoicePaid(
   }
 
   // The remaining amount is recorded as a real payment, so balances and treasury stay right
-  const collected = (await loadCollectedByInvoice(supabase, [invoice.id])).get(invoice.id) || 0;
-  const remaining = remainingOnInvoice(invoice as { status: string; total_ttc: number; amount_due?: number }, collected);
-  let paymentLine = '';
-  if (remaining > 0) {
-    const { data: links } = await supabase.from('mission_invoices').select('mission_id').eq('invoice_id', invoice.id).limit(1);
-    const { error: payError } = await supabase.from('payments').insert({
-      user_id: userId,
-      client_id: invoice.client_id,
-      invoice_id: invoice.id,
-      mission_id: invoice.mission_id || links?.[0]?.mission_id || null,
-      amount: remaining,
-      payment_date: (args.payment_date as string) || new Date().toISOString().split('T')[0],
-      payment_method: (args.payment_method as string) || 'virement',
-      payment_type: 'payment',
-      reference: (args.reference as string) || null,
-    });
-    if (payError) return { success: false, message: `Paiement non enregistré : ${payError.message}` };
-    paymentLine = ` Encaissement de ${money(remaining, invoice.devise)} enregistré${collected > 0 ? ` (en plus des ${money(collected, invoice.devise)} déjà reçus)` : ''}.`;
-  }
+  const paid = await recordRemainingPayment(supabase, userId as string, invoice as Parameters<typeof recordRemainingPayment>[2], {
+    paymentDate: args.payment_date as string | undefined,
+    paymentMethod: args.payment_method as string | undefined,
+    reference: (args.reference as string) || null,
+  });
+  if (paid.error) return { success: false, message: `Paiement non enregistré : ${paid.error}` };
+  const paymentLine = paid.amount > 0
+    ? ` Encaissement de ${money(paid.amount, invoice.devise)} enregistré${paid.collectedBefore > 0 ? ` (en plus des ${money(paid.collectedBefore, invoice.devise)} déjà reçus)` : ''}.`
+    : '';
 
   const { data: updated, error } = await supabase
     .from('invoices')

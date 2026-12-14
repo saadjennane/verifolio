@@ -71,14 +71,16 @@ export function MissionForm({ mission, onSuccess, onCancel, embedded }: MissionF
 
       const { data, error } = await supabase
         .from('deals')
-        .select('id, title, client_id, estimated_amount, description, service_type')
+        .select('id, title, client_id, estimated_amount, description, service_type, status, mission_id')
         .is('deleted_at', null)
         .order('created_at', { ascending: false });
 
       if (error) {
         console.error('Error loading all deals:', error);
       } else {
-        setDeals(data as Deal[] || []);
+        // Une mission part d'un deal gagné qui n'a pas encore de mission
+        const all = (data || []) as (Deal & { status: string; mission_id: string | null })[];
+        setDeals(all.filter(d => d.id === mission?.deal_id || (d.status === 'won' && !d.mission_id)));
       }
     } catch (error) {
       console.error('Error loading all deals:', error);
@@ -194,16 +196,18 @@ export function MissionForm({ mission, onSuccess, onCancel, embedded }: MissionF
         }
         savedMission = data;
       } else {
-        const { data, error } = await supabase
-          .from('missions')
-          .insert(missionData)
-          .select()
-          .single();
-
-        if (error) {
-          throw new Error(error.message || 'Erreur lors de la création');
+        // Passe par l'API : contrôle du deal gagné, deal gagné créé pour une
+        // mission directe, lien deal → mission
+        const res = await fetch('/api/missions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...missionData, visible_on_verifolio: false }),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          throw new Error(json.error || 'Erreur lors de la création');
         }
-        savedMission = data;
+        savedMission = json.mission;
       }
 
       if (onSuccess && savedMission) {
@@ -273,7 +277,7 @@ export function MissionForm({ mission, onSuccess, onCancel, embedded }: MissionF
       </div>
 
       <Select
-        label={`Deal lié (optionnel)${!clientId && deals.length > 0 ? ' - Sélectionner un deal pré-remplit le client' : ''}`}
+        label={`Deal gagné lié (sans deal : un deal gagné est créé)${!clientId && deals.length > 0 ? ' - Sélectionner un deal pré-remplit le client' : ''}`}
         value={dealId}
         onChange={(e) => handleDealChange(e.target.value)}
         options={[

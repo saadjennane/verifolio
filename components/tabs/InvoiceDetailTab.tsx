@@ -31,7 +31,6 @@ const statusConfig = toConfig(INVOICE_STATUSES);
 const statusOptions: { value: InvoiceStatus; label: string }[] = [
   { value: 'brouillon', label: 'Brouillon' },
   { value: 'envoyee', label: 'Envoyee' },
-  { value: 'partielle', label: 'Paiement partiel' },
   { value: 'payee', label: 'Payee' },
   { value: 'annulee', label: 'Annulee' },
 ];
@@ -74,7 +73,8 @@ export function InvoiceDetailTab({ invoiceId }: InvoiceDetailTabProps) {
         .select(`
           *,
           client:clients(*),
-          items:invoice_line_items(*)
+          items:invoice_line_items(*),
+          payments(amount, payment_type, payment_status)
         `)
         .eq('id', invoiceId)
         .single();
@@ -160,6 +160,8 @@ export function InvoiceDetailTab({ invoiceId }: InvoiceDetailTabProps) {
 
       if (response.ok) {
         setInvoice({ ...invoice, status: newStatus });
+        // Marking as paid records the remaining amount as a payment
+        if (newStatus === 'payee') handlePaymentAdded();
       }
     } catch (error) {
       console.error('Status change error:', error);

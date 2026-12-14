@@ -248,7 +248,7 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
       // Load client documents
       const [quotesRes, invoicesRes, proposalsRes, briefsRes, deliveryNotesRes] = await Promise.all([
         supabase.from('quotes').select('*, client:clients(nom), deal:deals(title)').is('deleted_at', null).order('date_emission', { ascending: false }),
-        supabase.from('invoices').select('*, client:clients(nom), mission:missions!invoices_mission_id_fkey(title), mission_invoices(mission_id)').is('deleted_at', null).order('date_emission', { ascending: false }),
+        supabase.from('invoices').select('*, client:clients(nom), mission:missions!invoices_mission_id_fkey(title), mission_invoices(mission_id), payments(amount, payment_type, payment_status)').is('deleted_at', null).order('date_emission', { ascending: false }),
         supabase.from('proposals').select('*, client:clients(nom)').is('deleted_at', null).not('client_id', 'is', null).order('created_at', { ascending: false }),
         supabase.from('briefs').select('*, client:clients(nom), deal:deals(title)').is('deleted_at', null).order('created_at', { ascending: false }),
         supabase.from('delivery_notes').select('*, client:clients(id, nom), mission:missions(id, title)').is('deleted_at', null).order('date_emission', { ascending: false }),
@@ -503,7 +503,6 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
         return [
           { value: 'brouillon', label: 'Brouillon' },
           { value: 'envoyee', label: 'Envoyée' },
-          { value: 'partielle', label: 'Paiement partiel' },
           { value: 'payee', label: 'Payée' },
           { value: 'annulee', label: 'Annulée' },
         ];
@@ -572,7 +571,6 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
           return [
             { value: 'brouillon', label: 'Brouillon' },
             { value: 'envoyee', label: 'Envoyée' },
-            { value: 'partielle', label: 'Paiement partiel' },
             { value: 'payee', label: 'Payée' },
             { value: 'annulee', label: 'Annulée' },
           ];

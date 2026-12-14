@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { recordRemainingPayment } from '@/lib/invoices/collected';
 import { createClient } from '@/lib/supabase/server';
 import { getUserId } from '@/lib/supabase/auth-helper';
 
@@ -55,7 +56,8 @@ export async function DELETE(request: Request) {
 /**
  * PATCH /api/invoices/bulk
  * Update status for multiple invoices
- * Body: { ids: string[], updates: { status: 'brouillon' | 'envoyee' | 'partielle' | 'payee' | 'annulee' } }
+ * Body: { ids: string[], updates: { status: 'brouillon' | 'envoyee' | 'payee' | 'annulee' } }
+ * Marking a sent invoice as paid also records the remaining amount as a payment.
  */
 export async function PATCH(request: Request) {
   try {
@@ -83,12 +85,29 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const validStatuses = ['brouillon', 'envoyee', 'partielle', 'payee', 'annulee'];
+    // 'partielle' and 'en_retard' are computed from payments and dates, never stored
+    const validStatuses = ['brouillon', 'envoyee', 'payee', 'annulee'];
     if (!validStatuses.includes(updates.status)) {
       return NextResponse.json(
         { error: `status invalide (${validStatuses.join(', ')})` },
         { status: 400 }
       );
+    }
+
+    if (updates.status === 'payee') {
+      const { data: toSettle } = await supabase
+        .from('invoices')
+        .select('id, status, client_id, mission_id, total_ttc, amount_due')
+        .eq('user_id', userId)
+        .in('id', ids)
+        .eq('status', 'envoyee')
+        .is('deleted_at', null);
+      for (const invoice of toSettle || []) {
+        const res = await recordRemainingPayment(supabase, userId, invoice);
+        if (res.error) {
+          return NextResponse.json({ error: `Paiement non enregistré : ${res.error}` }, { status: 500 });
+        }
+      }
     }
 
     const { data, error } = await supabase

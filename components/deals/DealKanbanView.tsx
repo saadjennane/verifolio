@@ -92,9 +92,19 @@ export function DealKanbanView({ deals, onDealClick, onStatusChange }: DealKanba
       }
     }
 
+    // Gagné sans devis : possible, avec un simple avertissement
+    if (newStatus === 'won') {
+      const hasQuote = await checkDocuments(draggedDeal.id, true);
+      if (!hasQuote && !window.confirm(`Ce deal n’a pas de devis. Le marquer gagné quand même ?\n\nDeal: ${draggedDeal.title}`)) {
+        setDraggedDeal(null);
+        return;
+      }
+    }
+
     // Vérifier si une confirmation est nécessaire pour transitions critiques
+    // (tout passage en Gagné passe par là, pour proposer la mission ensuite)
     const needsConfirmation =
-      (draggedDeal.status === 'sent' && newStatus === 'won') ||
+      newStatus === 'won' ||
       (draggedDeal.status === 'sent' && newStatus === 'lost') ||
       draggedDeal.status === 'won' ||
       draggedDeal.status === 'lost';
@@ -109,12 +119,12 @@ export function DealKanbanView({ deals, onDealClick, onStatusChange }: DealKanba
     }
   }
 
-  async function checkDocuments(dealId: string): Promise<boolean> {
+  async function checkDocuments(dealId: string, quoteOnly = false): Promise<boolean> {
     try {
       const res = await fetch(`/api/deals/${dealId}/check-documents`);
       if (!res.ok) return true; // En cas d'erreur, on laisse passer
       const data = await res.json();
-      return data.hasAnyDocument;
+      return quoteOnly ? data.hasQuote : data.hasAnyDocument;
     } catch (error) {
       console.error('Error checking documents:', error);
       return true; // En cas d'erreur, on laisse passer

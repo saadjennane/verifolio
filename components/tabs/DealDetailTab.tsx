@@ -96,6 +96,15 @@ export function DealDetailTab({ dealId }: DealDetailTabProps) {
 
   async function updateStatus(newStatus: string) {
     try {
+      // Gagné sans devis : possible (ça arrive), avec un simple avertissement
+      if (newStatus === 'won' && deal?.status !== 'won') {
+        const docs = await checkDocuments(true);
+        if (!docs) {
+          const confirmed = window.confirm('Ce deal n’a pas de devis. Le marquer gagné quand même ?');
+          if (!confirmed) return;
+        }
+      }
+
       // Vérifier les documents si on passe en SENT
       if (newStatus === 'sent' && deal?.status !== 'sent') {
         const hasDocuments = await checkDocuments();
@@ -124,36 +133,12 @@ export function DealDetailTab({ dealId }: DealDetailTabProps) {
       await loadDeal();
 
       // Si passage en WON, proposer de créer une mission
-      if (newStatus === 'won') {
+      if (newStatus === 'won' && !deal?.mission) {
         const createMission = window.confirm(
           'Deal gagné ! Souhaitez-vous créer une mission pour ce deal ?\n\n' +
           'La mission permettra de suivre la réalisation du projet, de lier des factures et de demander des avis clients.'
         );
-
-        if (createMission) {
-          try {
-            const missionRes = await fetch(`/api/deals/${dealId}/create-mission`, {
-              method: 'POST',
-            });
-
-            const missionData = await missionRes.json();
-
-            if (!missionRes.ok) {
-              alert(missionData.error || 'Erreur lors de la création de la mission');
-            } else {
-              // Afficher un message selon si la mission était déjà créée ou non
-              if (missionData.message) {
-                alert(missionData.message); // "Une mission existe déjà pour ce deal"
-              } else {
-                alert('Mission créée avec succès !');
-              }
-              await loadDeal();
-            }
-          } catch (error) {
-            console.error('Error creating mission:', error);
-            alert('Erreur lors de la création de la mission');
-          }
-        }
+        if (createMission) await createMissionForDeal();
       }
     } catch (error) {
       console.error('Error updating status:', error);
@@ -161,16 +146,52 @@ export function DealDetailTab({ dealId }: DealDetailTabProps) {
     }
   }
 
-  async function checkDocuments(): Promise<boolean> {
+  async function checkDocuments(quoteOnly = false): Promise<boolean> {
     try {
       const res = await fetch(`/api/deals/${dealId}/check-documents`);
       if (!res.ok) return true;
       const data = await res.json();
-      return data.hasAnyDocument;
+      return quoteOnly ? data.hasQuote : data.hasAnyDocument;
     } catch (error) {
       console.error('Error checking documents:', error);
       return true;
     }
+  }
+
+  async function createMissionForDeal() {
+    try {
+      const missionRes = await fetch(`/api/deals/${dealId}/create-mission`, { method: 'POST' });
+      const missionData = await missionRes.json();
+      if (!missionRes.ok) {
+        alert(missionData.error || 'Erreur lors de la création de la mission');
+        return;
+      }
+      alert(missionData.message || 'Mission créée avec succès !');
+      await loadDeal();
+    } catch (error) {
+      console.error('Error creating mission:', error);
+      alert('Erreur lors de la création de la mission');
+    }
+  }
+
+  /** Bouton « Créer la mission » : un deal non gagné passe d'abord en Gagné, après avertissement */
+  async function startMission() {
+    if (!deal) return;
+    if (deal.status !== 'won') {
+      const ok = window.confirm('Une mission se lance depuis un deal gagné. Passer ce deal en Gagné et créer la mission ?');
+      if (!ok) return;
+      const res = await fetch(`/api/deals/${dealId}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'won' }),
+      });
+      if (!res.ok) {
+        const error = await res.json().catch(() => ({}));
+        alert(error.error || 'Erreur lors du changement de statut');
+        return;
+      }
+    }
+    await createMissionForDeal();
   }
 
   async function backToDraft() {
@@ -519,12 +540,20 @@ export function DealDetailTab({ dealId }: DealDetailTabProps) {
                     <Button size="sm" onClick={() => updateStatus('sent')}>
                       Marquer envoyé
                     </Button>
+                    <Button size="sm" variant="secondary" onClick={() => updateStatus('won')}>
+                      Marquer gagné
+                    </Button>
                   </>
                 )}
                 {deal.status === 'draft' && (
-                  <Button size="sm" onClick={() => updateStatus('sent')}>
-                    Marquer envoyé
-                  </Button>
+                  <>
+                    <Button size="sm" onClick={() => updateStatus('sent')}>
+                      Marquer envoyé
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={() => updateStatus('won')}>
+                      Marquer gagné
+                    </Button>
+                  </>
                 )}
                 {deal.status === 'sent' && (
                   <>
@@ -544,12 +573,12 @@ export function DealDetailTab({ dealId }: DealDetailTabProps) {
                     Archiver
                   </Button>
                 )}
+                {!deal.mission && deal.status !== 'lost' && deal.status !== 'archived' && (
+                  <Button size="sm" onClick={startMission}>
+                    Créer la mission
+                  </Button>
+                )}
               </div>
-              {deal.status === 'sent' && (
-                <p className="text-sm text-gray-600">
-                  Un deal ne peut être gagné que depuis le statut ENVOYÉ
-                </p>
-              )}
             </div>
           </div>
         </Card>
@@ -686,13 +715,13 @@ export function DealDetailTab({ dealId }: DealDetailTabProps) {
                             <div className="flex items-center gap-2">
                               <Badge variant={
                                 d.quote?.status === 'envoye' ? 'yellow' :
-                                d.quote?.status === 'accepte' ? 'green' :
-                                d.quote?.status === 'refuse' ? 'red' : 'gray'
+                                d.quote?.status === 'accepted' ? 'green' :
+                                d.quote?.status === 'refused' ? 'red' : 'gray'
                               }>
                                 {d.quote?.status === 'brouillon' ? 'Brouillon' :
                                  d.quote?.status === 'envoye' ? 'Envoyé' :
-                                 d.quote?.status === 'accepte' ? 'Accepté' :
-                                 d.quote?.status === 'refuse' ? 'Refusé' : 'Brouillon'}
+                                 d.quote?.status === 'accepted' ? 'Accepté' :
+                                 d.quote?.status === 'refused' ? 'Refusé' : 'Brouillon'}
                               </Badge>
                               <span className="font-medium text-gray-900">
                                 {d.quote?.numero || `Devis #${d.quote_id?.slice(0, 8)}`}
