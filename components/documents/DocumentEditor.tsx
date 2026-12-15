@@ -40,6 +40,8 @@ export interface DocumentData {
   discount_amount?: number;
   /** Invoices: VAT withheld at source by the client (0, 75 or 100 % of the VAT) */
   vat_withholding_rate?: VatWithholdingRate;
+  /** Print the client's ICE on the document (migration 109); undefined means yes */
+  show_client_ice?: boolean;
   total_ht: number;
   total_tva: number;
   total_ttc: number;
@@ -51,6 +53,7 @@ interface SavedExtras {
   bc: boolean;
   discount: boolean;
   withholding?: boolean;
+  hideIce?: boolean;
 }
 
 function savedExtras(doc: DocumentData): SavedExtras {
@@ -58,6 +61,7 @@ function savedExtras(doc: DocumentData): SavedExtras {
     bc: !!doc.bc_number?.trim(),
     discount: (Number(doc.discount_amount) || 0) > 0,
     withholding: (doc.vat_withholding_rate || 0) > 0,
+    hideIce: doc.show_client_ice === false,
   };
 }
 
@@ -77,6 +81,9 @@ function extraColumns(doc: DocumentData, saved: SavedExtras | null): Record<stri
   const withholding = doc.vat_withholding_rate;
   if (withholding) out.vat_withholding_rate = withholding;
   else if (withholding === 0 && saved?.withholding) out.vat_withholding_rate = 0;
+  // Migration 109: the column defaults to true, so only a change is sent
+  if (doc.show_client_ice === false) out.show_client_ice = false;
+  else if (saved?.hideIce) out.show_client_ice = true;
   return out;
 }
 
@@ -299,6 +306,7 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
           bc: !!docData.bc_number,
           discount: Number(docData.discount_amount) > 0,
           withholding: Number(docData.vat_withholding_rate) > 0,
+          hideIce: docData.show_client_ice === false,
         };
         if (docClient) setClient(docClient);
 
@@ -314,6 +322,7 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
           bc_number: (docData.bc_number as string) || '',
           discount_amount: Number(docData.discount_amount) || 0,
           vat_withholding_rate: type === 'invoice' ? toVatWithholdingRate(docData.vat_withholding_rate) : undefined,
+          show_client_ice: docData.show_client_ice !== false,
           total_ht: Number(docData.total_ht),
           total_tva: Number(docData.total_tva),
           total_ttc: Number(docData.total_ttc),
@@ -443,7 +452,7 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
 
       // OPTIMIZED: Parallel queries for client fields and contacts
       const [clientFieldDefsResult, clientFieldValuesResult, contactsResult] = await Promise.all([
-        supabase.from('custom_fields').select('id, key, label').eq('user_id', user.id).eq('scope', 'client'),
+        supabase.from('custom_fields').select('id, key, label, is_visible_default').eq('user_id', user.id).eq('scope', 'client'),
         supabase.from('custom_field_values').select('field_id, value_text').eq('user_id', user.id).eq('entity_type', 'client').eq('entity_id', client.id),
         supabase.from('client_contacts')
           .select('id, contact_id, is_primary, handles_billing, handles_ops, handles_commercial, handles_management, contacts(*)')
@@ -456,6 +465,8 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
 
       if (clientFieldDefs && clientFieldValues) {
         const fields = clientFieldDefs
+          // Internal fields (RC, IF, CNSS...) stay off documents
+          .filter(def => def.is_visible_default !== false)
           .map(def => {
             const valueEntry = clientFieldValues.find(v => v.field_id === def.id);
             return valueEntry?.value_text
@@ -1184,7 +1195,7 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
           currencySymbol={currencySymbol}
           templateConfig={templateConfig}
           companyFields={companyFields}
-          clientFields={clientFields}
+          clientFields={document.show_client_ice === false ? clientFields.filter(f => f.key !== 'ice') : clientFields}
           onUpdateDocument={updateDocument}
           onSelectClient={setClient}
           onUpdateItem={updateItem}

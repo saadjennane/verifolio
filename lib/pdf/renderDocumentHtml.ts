@@ -682,6 +682,10 @@ function renderDynamicFields(
     if (hiddenKeys.includes(key)) continue;
 
     const def = definitions[key];
+    // Internal fields (RC, IF, CNSS...) are never printed
+    if (scope === 'client' && def?.is_visible_default === false) continue;
+    // The client's ICE can be hidden per quote or invoice
+    if (scope === 'client' && key === 'ice' && context.document?.show_client_ice === false) continue;
     const label = def?.label || key;
 
     fields.push(`

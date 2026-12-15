@@ -45,6 +45,8 @@ export interface DocumentData {
   discount?: number;
   /** Amount already paid (invoices), shown only when > 0 */
   amount_paid?: number;
+  /** false hides the client's ICE on this document (migration 109) */
+  show_client_ice?: boolean;
 }
 
 export interface ClientData {
@@ -187,6 +189,7 @@ export async function buildRenderContext(
       conditions: doc.conditions ? String(doc.conditions) : undefined,
       bc_number: firstString(doc, ['bc_number', 'purchase_order_number', 'numero_bc']),
       discount: firstNumber(doc, ['discount_amount', 'remise', 'discount']),
+      show_client_ice: (documentResult as Record<string, unknown>).show_client_ice !== false,
     };
 
     // Fetch client

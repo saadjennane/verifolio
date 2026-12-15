@@ -37,6 +37,23 @@ describe('reference preset', () => {
     expect(t).not.toContain('x@um6p.ma');
   });
 
+  it('hides the client ICE when the document unchecks it', () => {
+    expect(text(renderReference(ctx({}, { show_client_ice: true }), colors))).toContain('ICE : 000189568000063');
+    const t = text(renderReference(ctx({}, { show_client_ice: false }), colors));
+    expect(t).toContain('Client : UM6P');
+    expect(t).not.toContain('000189568000063');
+  });
+
+  it('never prints internal client fields (RC, IF...)', () => {
+    const internal = { id: 'rc', key: 'rc', label: 'RC', scope: 'client', is_visible_default: false } as never;
+    const t = text(renderReference(ctx({
+      fields: { company: {}, client: { ice_client: '000189568000063', rc: '626383' }, document: {} },
+      fieldDefinitions: { company: {}, client: { ice_client: field('ice_client', 'ICE client'), rc: internal }, document: {} },
+    }), colors));
+    expect(t).toContain('ICE : 000189568000063');
+    expect(t).not.toContain('626383');
+  });
+
   it('prints BC only when set', () => {
     expect(text(renderReference(ctx(), colors))).not.toContain('BC :');
     expect(text(renderReference(ctx({}, { bc_number: '4500046488' }), colors))).toContain('BC : 4500046488');

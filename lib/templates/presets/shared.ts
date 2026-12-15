@@ -242,6 +242,8 @@ export function renderDynamicFields(
  * custom fields: first field whose key or label is "ICE" / "ICE client".
  */
 export function getClientIce(context: RenderContext): string | null {
+  // Hidden on this quote or invoice (migration 109)
+  if (context.document?.show_client_ice === false) return null;
   const values = context.fields.client || {};
   const definitions = context.fieldDefinitions.client || {};
   for (const [key, value] of Object.entries(values)) {

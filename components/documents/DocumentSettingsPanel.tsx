@@ -143,6 +143,11 @@ export function DocumentSettingsPanel({
                 checked={settings.showClientPhone}
                 onChange={(v) => updateSetting('showClientPhone', v)}
               />
+              <ToggleItem
+                label="Afficher l'ICE du client"
+                checked={document.show_client_ice !== false}
+                onChange={(v) => onUpdateDocument({ show_client_ice: v })}
+              />
             </div>
           </div>
         </div>
