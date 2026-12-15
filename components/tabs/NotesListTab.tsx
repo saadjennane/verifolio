@@ -1,10 +1,35 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Plus, Pin, Search, StickyNote } from 'lucide-react';
+import { Pin } from 'lucide-react';
 import { useTabsStore } from '@/lib/stores/tabs-store';
+import { Button } from '@/components/ui/Button';
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
+import { ListCard, TableGroup, TitleCell, formatShortDate } from '@/components/ui/list-kit';
 import { NOTE_COLORS } from '@/lib/notes/types';
 import type { NoteListItem } from '@/lib/notes/types';
+
+/** Pastille de couleur de la note (couleur pleine, lisible dans un tableau) */
+const NOTE_DOT: Record<string, string> = {
+  gray: 'bg-[#c4c7d4]',
+  blue: 'bg-[#0067d6]',
+  green: 'bg-[#00c875]',
+  yellow: 'bg-[#ffcb00]',
+  red: 'bg-[#d1304a]',
+  purple: 'bg-[#8e4bd0]',
+  pink: 'bg-[#ff5ac4]',
+  orange: 'bg-[#fdab3d]',
+};
+
+/** « Aujourd'hui », « Hier », « Il y a 3 jours », puis date courte */
+function formatUpdated(dateStr: string) {
+  const date = new Date(dateStr);
+  const days = Math.floor((Date.now() - date.getTime()) / (1000 * 60 * 60 * 24));
+  if (days === 0) return "Aujourd'hui";
+  if (days === 1) return 'Hier';
+  if (days < 7) return `Il y a ${days} jours`;
+  return formatShortDate(dateStr);
+}
 
 // ============================================================================
 // Component
@@ -64,162 +89,106 @@ export function NotesListTab() {
   const pinnedNotes = filteredNotes.filter((n) => n.pinned);
   const unpinnedNotes = filteredNotes.filter((n) => !n.pinned);
 
-  if (loading) {
+  function renderTable(rows: NoteListItem[]) {
     return (
-      <div className="h-full flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
-      </div>
+      <Table className="table-fixed">
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead>Note</TableHead>
+            <TableHead className="w-28">Liens</TableHead>
+            <TableHead className="w-36 text-right">Modifiée</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((note) => {
+            const color = note.color in NOTE_COLORS ? note.color : 'gray';
+            const preview = note.content?.replace(/\s+/g, ' ').trim().slice(0, 140) || undefined;
+            return (
+              <TableRow key={note.id} onClick={() => handleOpenNote(note)} className="cursor-pointer">
+                <TableCell>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      aria-hidden="true"
+                      title={NOTE_COLORS[color].label}
+                      className={`h-2.5 w-2.5 flex-none rounded-full ${NOTE_DOT[color] ?? NOTE_DOT.gray}`}
+                    />
+                    <TitleCell title={note.title || 'Sans titre'} subtitle={preview} />
+                    {note.pinned && (
+                      <Pin className="h-3.5 w-3.5 flex-none text-muted-foreground" aria-label="Épinglée" />
+                    )}
+                  </div>
+                </TableCell>
+                <TableCell>
+                  {note.link_count > 0 ? (
+                    <span className="rounded-md bg-muted px-1.5 py-0.5 text-[12px] text-muted-foreground">
+                      {note.link_count} lien{note.link_count > 1 ? 's' : ''}
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
+                </TableCell>
+                <TableCell className="text-right text-muted-foreground">{formatUpdated(note.updated_at)}</TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
     );
   }
 
   return (
-    <div className="h-full flex flex-col bg-gray-50">
-      {/* Header */}
-      <div className="px-6 py-4 bg-white border-b border-gray-200">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <StickyNote className="w-6 h-6 text-yellow-500" />
-            <h1 className="text-xl font-semibold text-gray-900">Notes</h1>
-            <span className="text-sm text-gray-500">({notes.length})</span>
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-8 py-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-2xl font-bold text-foreground">Notes</h1>
+            {!loading && (
+              <p className="text-sm text-muted-foreground">
+                {notes.length} note{notes.length > 1 ? 's' : ''}
+                {pinnedNotes.length > 0 &&
+                  ` · ${pinnedNotes.length} épinglée${pinnedNotes.length > 1 ? 's' : ''}`}
+              </p>
+            )}
           </div>
-          <button
-            onClick={handleCreateNote}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-            Nouvelle note
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="search"
+              aria-label="Rechercher dans les notes"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Rechercher…"
+              className="h-9 w-56 rounded-lg border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground"
+            />
+            <Button onClick={handleCreateNote}>+ Nouvelle note</Button>
+          </div>
         </div>
 
-        {/* Search */}
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Rechercher dans les notes..."
-            className="w-full pl-9 pr-4 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          />
-        </div>
-      </div>
-
-      {/* Notes List */}
-      <div className="flex-1 overflow-auto p-6">
-        {filteredNotes.length === 0 ? (
-          <div className="text-center py-12">
-            <StickyNote className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-            <p className="text-gray-500">
-              {searchQuery ? 'Aucune note trouvée' : 'Aucune note pour le moment'}
-            </p>
+        {loading ? (
+          <div className="p-8 text-center text-muted-foreground">Chargement…</div>
+        ) : filteredNotes.length === 0 ? (
+          <ListCard className="flex flex-col items-center gap-3 p-8 text-center text-muted-foreground">
+            <p>{searchQuery ? 'Aucune note trouvée' : 'Aucune note pour le moment'}</p>
             {!searchQuery && (
-              <button
-                onClick={handleCreateNote}
-                className="mt-3 text-sm text-blue-600 hover:underline"
-              >
+              <Button variant="outline" onClick={handleCreateNote}>
                 Créer votre première note
-              </button>
+              </Button>
             )}
-          </div>
-        ) : (
-          <div className="space-y-6">
-            {/* Pinned notes */}
-            {pinnedNotes.length > 0 && (
-              <div>
-                <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3 flex items-center gap-1.5">
-                  <Pin className="w-3 h-3" />
-                  Épinglées
-                </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {pinnedNotes.map((note) => (
-                    <NoteCard
-                      key={note.id}
-                      note={note}
-                      onClick={() => handleOpenNote(note)}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Other notes */}
+          </ListCard>
+        ) : pinnedNotes.length > 0 ? (
+          <>
+            <TableGroup label="Épinglées" tone="progress" count={pinnedNotes.length}>
+              {renderTable(pinnedNotes)}
+            </TableGroup>
             {unpinnedNotes.length > 0 && (
-              <div>
-                {pinnedNotes.length > 0 && (
-                  <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">
-                    Autres notes
-                  </h2>
-                )}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {unpinnedNotes.map((note) => (
-                    <NoteCard
-                      key={note.id}
-                      note={note}
-                      onClick={() => handleOpenNote(note)}
-                    />
-                  ))}
-                </div>
-              </div>
+              <TableGroup label="Autres notes" tone="draft" count={unpinnedNotes.length}>
+                {renderTable(unpinnedNotes)}
+              </TableGroup>
             )}
-          </div>
+          </>
+        ) : (
+          <ListCard>{renderTable(unpinnedNotes)}</ListCard>
         )}
       </div>
     </div>
-  );
-}
-
-// ============================================================================
-// Note Card
-// ============================================================================
-
-interface NoteCardProps {
-  note: NoteListItem;
-  onClick: () => void;
-}
-
-function NoteCard({ note, onClick }: NoteCardProps) {
-  const colorConfig = NOTE_COLORS[note.color as keyof typeof NOTE_COLORS] || NOTE_COLORS.gray;
-
-  const formatDate = (dateStr: string) => {
-    const date = new Date(dateStr);
-    const now = new Date();
-    const diff = now.getTime() - date.getTime();
-    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-
-    if (days === 0) return "Aujourd'hui";
-    if (days === 1) return 'Hier';
-    if (days < 7) return `Il y a ${days} jours`;
-    return date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-  };
-
-  // Get preview text (first 100 chars of content)
-  const preview = note.content?.slice(0, 100) || '';
-
-  return (
-    <button
-      onClick={onClick}
-      className={`
-        w-full text-left p-4 rounded-lg border-2 transition-all hover:shadow-md
-        ${colorConfig.border} ${colorConfig.bg} hover:border-gray-300
-      `}
-    >
-      <div className="flex items-start justify-between gap-2 mb-2">
-        <h3 className="font-medium text-gray-900 line-clamp-1">{note.title}</h3>
-        {note.pinned && <Pin className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />}
-      </div>
-
-      {preview && (
-        <p className="text-sm text-gray-600 line-clamp-2 mb-3">{preview}...</p>
-      )}
-
-      <div className="flex items-center justify-between text-xs text-gray-500">
-        <span>{formatDate(note.updated_at)}</span>
-        {note.link_count > 0 && (
-          <span className="px-1.5 py-0.5 bg-white/50 rounded">
-            {note.link_count} lien{note.link_count > 1 ? 's' : ''}
-          </span>
-        )}
-      </div>
-    </button>
   );
 }

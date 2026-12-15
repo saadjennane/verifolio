@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Card } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
+import { createClient } from '@/lib/supabase/client';
 import {
   Table,
   TableBody,
@@ -12,31 +11,48 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Button } from '@/components/ui/Button';
-import { Eye } from 'lucide-react';
+import {
+  GroupToggle,
+  ListCard,
+  NameAvatar,
+  StatusCell,
+  TableGroup,
+  TitleCell,
+  formatShortDate,
+  groupByStatus,
+  useGroupedView,
+} from '@/components/ui/list-kit';
+import { REVIEW_REQUEST_STATUSES } from '@/lib/constants/statuses';
 
 interface ReviewRequest {
   id: string;
   title: string;
   status: 'sent' | 'pending' | 'responded';
   sent_at: string;
+  last_reminded_at?: string | null;
   client_id: string;
   invoice_id: string;
   created_at: string;
 }
 
-const STATUS_LABELS: Record<string, { label: string; variant: 'default' | 'secondary' | 'success' }> = {
-  sent: { label: 'Envoyée', variant: 'default' },
-  pending: { label: 'En attente', variant: 'secondary' },
-  responded: { label: 'Répondue', variant: 'success' },
-};
+interface ClientRef {
+  id: string;
+  nom: string;
+}
+
+interface InvoiceRef {
+  id: string;
+  numero: string;
+  missionTitle?: string | null;
+}
 
 export default function RequestsTab() {
   const router = useRouter();
   const [requests, setRequests] = useState<ReviewRequest[]>([]);
-  const [clients, setClients] = useState<Record<string, any>>({});
-  const [invoices, setInvoices] = useState<Record<string, any>>({});
+  const [clients, setClients] = useState<Record<string, ClientRef>>({});
+  const [invoices, setInvoices] = useState<Record<string, InvoiceRef>>({});
   const [loading, setLoading] = useState(true);
+  const [grouped, setGrouped] = useGroupedView('review-requests-grouped');
 
   useEffect(() => {
     fetchRequests();
@@ -51,28 +67,39 @@ export default function RequestsTab() {
       const dataRequests = await resRequests.json();
 
       if (dataRequests.requests) {
-        setRequests(dataRequests.requests);
+        const list: ReviewRequest[] = dataRequests.requests;
+        setRequests(list);
 
         // Récupérer les clients
         const resClients = await fetch('/api/clients');
         const dataClients = await resClients.json();
         if (dataClients.clients) {
-          const clientsMap: Record<string, any> = {};
-          for (const client of dataClients.clients) {
+          const clientsMap: Record<string, ClientRef> = {};
+          for (const client of dataClients.clients as ClientRef[]) {
             clientsMap[client.id] = client;
           }
           setClients(clientsMap);
         }
 
-        // Récupérer les factures (via une requête simplifiée)
-        // TODO: créer un endpoint pour récupérer les factures par IDs
-        const invoiceIds = [...new Set(dataRequests.requests.map((r: any) => r.invoice_id))];
-        const invoicesMap: Record<string, any> = {};
-
-        // Pour l'instant, on stocke juste les IDs
+        // Numéro de facture et mission liée, pour l'affichage
+        const invoiceIds = [...new Set(list.map((r) => r.invoice_id).filter((id): id is string => typeof id === 'string'))];
+        const invoicesMap: Record<string, InvoiceRef> = {};
         for (const id of invoiceIds) {
-          if (typeof id === 'string') {
-            invoicesMap[id] = { id, numero: `Facture ${id.slice(0, 8)}` };
+          invoicesMap[id] = { id, numero: `Facture ${id.slice(0, 8)}` };
+        }
+        if (invoiceIds.length > 0) {
+          const supabase = createClient();
+          const { data: invoiceRows } = await supabase
+            .from('invoices')
+            .select('id, numero, mission:missions!invoices_mission_id_fkey(title)')
+            .in('id', invoiceIds);
+          for (const row of (invoiceRows ?? []) as { id: string; numero: string | null; mission: { title: string | null } | { title: string | null }[] | null }[]) {
+            const mission = Array.isArray(row.mission) ? row.mission[0] : row.mission;
+            invoicesMap[row.id] = {
+              id: row.id,
+              numero: row.numero || invoicesMap[row.id]?.numero || 'Facture',
+              missionTitle: mission?.title ?? null,
+            };
           }
         }
         setInvoices(invoicesMap);
@@ -84,71 +111,86 @@ export default function RequestsTab() {
     }
   }
 
-  if (loading) {
-    return (
-      <Card className="p-6">
-        <p className="text-muted-foreground">Chargement...</p>
-      </Card>
-    );
+  function openRequest(request: ReviewRequest) {
+    router.push(`/reviews/requests/${request.id}`);
   }
 
-  if (requests.length === 0) {
+  function renderTable(rows: ReviewRequest[]) {
     return (
-      <Card className="p-6">
-        <p className="text-muted-foreground">
-          Aucune demande d'avis pour le moment.
-        </p>
-      </Card>
-    );
-  }
-
-  return (
-    <Card>
-      <Table>
+      <Table className="table-fixed">
         <TableHeader>
-          <TableRow>
-            <TableHead>Client</TableHead>
-            <TableHead>Facture</TableHead>
-            <TableHead>Titre</TableHead>
-            <TableHead>Date envoi</TableHead>
-            <TableHead>Statut</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
+          <TableRow className="hover:bg-transparent">
+            <TableHead>Demande</TableHead>
+            <TableHead className="w-[26%]">Client</TableHead>
+            <TableHead className="w-32 text-center">Statut</TableHead>
+            <TableHead className="w-24 text-right">Envoyée</TableHead>
+            <TableHead className="w-24 text-right">Relance</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {requests.map((request) => {
+          {rows.map((request) => {
             const client = clients[request.client_id];
             const invoice = invoices[request.invoice_id];
-            const statusInfo = STATUS_LABELS[request.status] || STATUS_LABELS.sent;
+            const status = REVIEW_REQUEST_STATUSES[request.status] ?? REVIEW_REQUEST_STATUSES.sent;
+            const subtitle = [invoice?.missionTitle, invoice?.numero].filter(Boolean).join(' · ');
 
             return (
-              <TableRow key={request.id}>
-                <TableCell className="font-medium">
-                  {client?.nom || 'Client inconnu'}
-                </TableCell>
-                <TableCell>{invoice?.numero || '-'}</TableCell>
-                <TableCell>{request.title}</TableCell>
+              <TableRow
+                key={request.id}
+                onClick={() => openRequest(request)}
+                className="cursor-pointer"
+                title="Voir le détail"
+              >
                 <TableCell>
-                  {new Date(request.sent_at).toLocaleDateString('fr-FR')}
+                  <TitleCell title={request.title} subtitle={subtitle || undefined} />
                 </TableCell>
                 <TableCell>
-                  <Badge variant={statusInfo.variant}>{statusInfo.label}</Badge>
+                  <NameAvatar name={client?.nom || 'Client inconnu'} />
                 </TableCell>
-                <TableCell className="text-right">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => router.push(`/reviews/requests/${request.id}`)}
-                  >
-                    <Eye className="h-4 w-4 mr-2" />
-                    Détail
-                  </Button>
-                </TableCell>
+                <StatusCell tone={status.tone} label={status.label} />
+                <TableCell className="text-right text-muted-foreground">{formatShortDate(request.sent_at)}</TableCell>
+                <TableCell className="text-right text-muted-foreground">{formatShortDate(request.last_reminded_at)}</TableCell>
               </TableRow>
             );
           })}
         </TableBody>
       </Table>
-    </Card>
+    );
+  }
+
+  if (loading) {
+    return <div className="p-8 text-center text-muted-foreground">Chargement…</div>;
+  }
+
+  if (requests.length === 0) {
+    return (
+      <ListCard className="p-8 text-center text-muted-foreground">
+        Aucune demande d&apos;avis pour le moment.
+      </ListCard>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <p className="text-sm text-muted-foreground">
+          {requests.length} demande{requests.length > 1 ? 's' : ''}
+        </p>
+        <GroupToggle grouped={grouped} onChange={setGrouped} />
+      </div>
+
+      {grouped ? (
+        groupByStatus(requests, (r) => r.status, Object.keys(REVIEW_REQUEST_STATUSES)).map((group) => {
+          const def = REVIEW_REQUEST_STATUSES[group.status];
+          return (
+            <TableGroup key={group.status || 'other'} label={def?.label ?? 'Autres'} tone={def?.tone ?? 'draft'} count={group.rows.length}>
+              {renderTable(group.rows)}
+            </TableGroup>
+          );
+        })
+      ) : (
+        <ListCard>{renderTable(requests)}</ListCard>
+      )}
+    </div>
   );
 }

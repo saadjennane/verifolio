@@ -1,15 +1,21 @@
 'use client';
 
 import { useState } from 'react';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/Button';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import RequestsTab from '@/app/(dashboard)/reviews/RequestsTab';
 import ReviewsTab from '@/app/(dashboard)/reviews/ReviewsTab';
 
+type Section = 'requests' | 'reviews';
+
+const SECTIONS: { id: Section; label: string }[] = [
+  { id: 'requests', label: 'Demandes' },
+  { id: 'reviews', label: 'Avis reçus' },
+];
+
 export function ReviewsListTab() {
   const { openTab } = useTabsStore();
-  const [activeTab, setActiveTab] = useState('requests');
+  const [activeTab, setActiveTab] = useState<Section>('requests');
 
   function handleNewRequest() {
     openTab({
@@ -20,33 +26,37 @@ export function ReviewsListTab() {
   }
 
   return (
-    <div className="p-6 h-full overflow-auto">
-      <div className="flex justify-between items-start mb-6">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">Avis clients</h1>
-          <p className="text-gray-500 text-sm">
-            Gérez vos demandes d'avis et témoignages clients
-          </p>
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-8 py-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-2xl font-bold text-foreground">Avis clients</h1>
+            <p className="text-sm text-muted-foreground">
+              Demandes d&apos;avis envoyées et témoignages reçus
+            </p>
+          </div>
+          <Button onClick={handleNewRequest}>+ Nouvelle demande</Button>
         </div>
-        <Button onClick={handleNewRequest}>
-          Nouvelle demande
-        </Button>
+
+        <div role="tablist" aria-label="Sections" className="inline-flex w-fit rounded-lg border border-border bg-muted p-0.5">
+          {SECTIONS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`h-8 rounded-md px-3 text-[13px] font-medium transition-colors ${
+                activeTab === tab.id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {activeTab === 'requests' ? <RequestsTab /> : <ReviewsTab />}
       </div>
-
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList>
-          <TabsTrigger value="requests">Demandes</TabsTrigger>
-          <TabsTrigger value="reviews">Avis reçus</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="requests" className="mt-6">
-          <RequestsTab />
-        </TabsContent>
-
-        <TabsContent value="reviews" className="mt-6">
-          <ReviewsTab />
-        </TabsContent>
-      </Tabs>
     </div>
   );
 }

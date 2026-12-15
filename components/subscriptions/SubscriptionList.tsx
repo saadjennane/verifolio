@@ -1,8 +1,6 @@
 'use client';
 
-import { useState } from 'react';
-import { MoreHorizontal, Zap, Circle, AlertTriangle, ExternalLink } from 'lucide-react';
-import { Badge } from '@/components/ui';
+import { MoreHorizontal, Zap, ExternalLink } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,21 +8,31 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
+import {
+  ListCard,
+  StatusCell,
+  TableGroup,
+  TitleCell,
+  formatShortDate,
+  groupByStatus,
+} from '@/components/ui/list-kit';
 import { formatCurrency } from '@/lib/utils/currency';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import type { SubscriptionWithSupplier } from '@/lib/subscriptions';
 import {
+  FREQUENCY_LABELS,
   FREQUENCY_SHORT_LABELS,
-  STATUS_LABELS,
-  STATUS_COLORS,
-  DUE_STATUS_LABELS,
   DUE_STATUS_COLORS,
 } from '@/lib/subscriptions';
+import { SUBSCRIPTION_STATUSES } from '@/lib/constants/statuses';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface SubscriptionListProps {
   subscriptions: SubscriptionWithSupplier[];
   currency?: string;
+  /** Groupes par statut (actifs, suspendus, résiliés) ou liste unique */
+  grouped?: boolean;
   onEdit: (subscription: SubscriptionWithSupplier) => void;
   onSuspend: (subscription: SubscriptionWithSupplier) => void;
   onResume: (subscription: SubscriptionWithSupplier) => void;
@@ -32,9 +40,17 @@ interface SubscriptionListProps {
   onViewDetails: (subscription: SubscriptionWithSupplier) => void;
 }
 
+function frequencyLabel(subscription: SubscriptionWithSupplier): string {
+  if (subscription.frequency === 'custom' && subscription.frequency_days) {
+    return `Tous les ${subscription.frequency_days} j`;
+  }
+  return FREQUENCY_LABELS[subscription.frequency] ?? subscription.frequency;
+}
+
 export function SubscriptionList({
   subscriptions,
   currency = DEFAULT_CURRENCY,
+  grouped = true,
   onEdit,
   onSuspend,
   onResume,
@@ -42,11 +58,6 @@ export function SubscriptionList({
   onViewDetails,
 }: SubscriptionListProps) {
   const { openTab } = useTabsStore();
-
-  const formatDate = (dateStr: string) => {
-    const date = new Date(dateStr);
-    return date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-  };
 
   const handleViewSupplier = (subscription: SubscriptionWithSupplier) => {
     openTab({
@@ -57,154 +68,166 @@ export function SubscriptionList({
     }, true);
   };
 
-  // Grouper par statut (actifs en premier, puis suspendus, puis resilies)
-  const activeSubscriptions = subscriptions.filter((s) => s.status === 'active');
-  const suspendedSubscriptions = subscriptions.filter((s) => s.status === 'suspended');
-  const cancelledSubscriptions = subscriptions.filter((s) => s.status === 'cancelled');
-
-  const renderSubscription = (subscription: SubscriptionWithSupplier) => {
-    const isActive = subscription.status === 'active';
-    const isSuspended = subscription.status === 'suspended';
-    const isCancelled = subscription.status === 'cancelled';
-
-    return (
-      <div
-        key={subscription.id}
-        className={`flex items-center justify-between p-4 border-b border-gray-100 hover:bg-gray-50 cursor-pointer ${
-          isCancelled ? 'opacity-50' : ''
-        }`}
-        onClick={() => onViewDetails(subscription)}
-      >
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="font-medium text-gray-900 truncate">{subscription.name}</span>
-            {subscription.auto_debit ? (
-              <Badge variant="green" className="text-xs flex items-center gap-1">
-                <Zap className="h-3 w-3" />
-                Auto
-              </Badge>
-            ) : (
-              <Badge variant="gray" className="text-xs flex items-center gap-1">
-                <Circle className="h-3 w-3" />
-                Manuel
-              </Badge>
-            )}
-            {subscription.due_status === 'overdue' && isActive && (
-              <Badge variant="red" className="text-xs flex items-center gap-1">
-                <AlertTriangle className="h-3 w-3" />
-                A payer
-              </Badge>
-            )}
-          </div>
-          <p className="text-sm text-gray-500 truncate">{subscription.supplier_name}</p>
+  const renderDue = (subscription: SubscriptionWithSupplier) => {
+    if (subscription.status === 'cancelled') {
+      return subscription.cancelled_at ? (
+        <span className="text-muted-foreground">Résilié le {formatShortDate(subscription.cancelled_at)}</span>
+      ) : (
+        <span className="text-muted-foreground">—</span>
+      );
+    }
+    if (subscription.status === 'active' && subscription.due_status) {
+      return (
+        <div className="flex flex-col items-end gap-0.5">
+          <span className={`font-medium ${DUE_STATUS_COLORS[subscription.due_status]}`}>
+            {formatShortDate(subscription.next_due_date)}
+          </span>
+          {subscription.due_status === 'overdue' && (
+            <span className="text-xs text-[#d1304a]">À payer</span>
+          )}
         </div>
-
-        <div className="flex items-center gap-6">
-          {/* Montant */}
-          <div className="text-right">
-            <p className="font-medium text-gray-900">
-              {formatCurrency(subscription.amount, currency)}
-              <span className="text-gray-500 text-sm">
-                {FREQUENCY_SHORT_LABELS[subscription.frequency]}
-              </span>
-            </p>
-            {isActive && subscription.due_status && (
-              <p className={`text-sm ${DUE_STATUS_COLORS[subscription.due_status]}`}>
-                Prochain: {formatDate(subscription.next_due_date)}
-              </p>
-            )}
-            {isCancelled && subscription.cancelled_at && (
-              <p className="text-sm text-gray-400">
-                Resilie le {formatDate(subscription.cancelled_at)}
-              </p>
-            )}
-          </div>
-
-          {/* Actions */}
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              className="p-2 hover:bg-gray-100 rounded-lg"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <MoreHorizontal className="h-4 w-4 text-gray-500" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-              {!isCancelled && (
-                <DropdownMenuItem onClick={() => onEdit(subscription)}>
-                  Modifier
-                </DropdownMenuItem>
-              )}
-
-              {isActive && (
-                <DropdownMenuItem onClick={() => onSuspend(subscription)}>
-                  Suspendre
-                </DropdownMenuItem>
-              )}
-
-              {isSuspended && (
-                <DropdownMenuItem onClick={() => onResume(subscription)}>
-                  Reactiver
-                </DropdownMenuItem>
-              )}
-
-              <DropdownMenuSeparator />
-
-              <DropdownMenuItem onClick={() => handleViewSupplier(subscription)}>
-                <ExternalLink className="h-4 w-4 mr-2" />
-                Voir le fournisseur
-              </DropdownMenuItem>
-
-              {!isCancelled && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => onCancel(subscription)}
-                    className="text-red-600 focus:text-red-600"
-                  >
-                    Resilier
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
-    );
+      );
+    }
+    return <span className="text-muted-foreground">{formatShortDate(subscription.next_due_date)}</span>;
   };
+
+  const renderTable = (rows: SubscriptionWithSupplier[]) => (
+    <Table className="table-fixed">
+      <TableHeader>
+        <TableRow className="hover:bg-transparent">
+          <TableHead>Abonnement</TableHead>
+          <TableHead className="w-28">Prélèvement</TableHead>
+          <TableHead className="w-32">Fréquence</TableHead>
+          <TableHead className="w-36 text-right">Montant</TableHead>
+          <TableHead className="w-36 text-right">Prochaine échéance</TableHead>
+          <TableHead className="w-32 text-center">Statut</TableHead>
+          <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((subscription) => {
+          const isActive = subscription.status === 'active';
+          const isSuspended = subscription.status === 'suspended';
+          const isCancelled = subscription.status === 'cancelled';
+          const status = SUBSCRIPTION_STATUSES[subscription.status];
+
+          return (
+            <TableRow
+              key={subscription.id}
+              className="cursor-pointer"
+              onClick={() => onViewDetails(subscription)}
+            >
+              <TableCell>
+                <TitleCell title={subscription.name} subtitle={subscription.supplier_name} />
+              </TableCell>
+              <TableCell>
+                {subscription.auto_debit ? (
+                  <span className="inline-flex h-6 items-center gap-1 rounded-md bg-[#00c875] px-2 text-[12px] font-medium text-[#1f2024]">
+                    <Zap className="h-3 w-3" aria-hidden="true" />
+                    Auto
+                  </span>
+                ) : (
+                  <span className="inline-flex h-6 items-center rounded-md bg-muted px-2 text-[12px] font-medium text-muted-foreground">
+                    Manuel
+                  </span>
+                )}
+              </TableCell>
+              <TableCell className="text-muted-foreground">{frequencyLabel(subscription)}</TableCell>
+              <TableCell className="text-right tabular-nums">
+                <span className="font-medium text-foreground">
+                  {formatCurrency(subscription.amount, subscription.currency || currency)}
+                </span>
+                <span className="text-[13px] text-muted-foreground">
+                  {FREQUENCY_SHORT_LABELS[subscription.frequency]}
+                </span>
+              </TableCell>
+              <TableCell className="text-right">{renderDue(subscription)}</TableCell>
+              <StatusCell tone={status?.tone ?? 'draft'} label={status?.label ?? subscription.status} />
+              <TableCell className="px-2 text-right">
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    className="rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+                    aria-label="Actions"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <MoreHorizontal className="h-4 w-4" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                    {!isCancelled && (
+                      <DropdownMenuItem onClick={() => onEdit(subscription)}>
+                        Modifier
+                      </DropdownMenuItem>
+                    )}
+
+                    {isActive && (
+                      <DropdownMenuItem onClick={() => onSuspend(subscription)}>
+                        Suspendre
+                      </DropdownMenuItem>
+                    )}
+
+                    {isSuspended && (
+                      <DropdownMenuItem onClick={() => onResume(subscription)}>
+                        Réactiver
+                      </DropdownMenuItem>
+                    )}
+
+                    <DropdownMenuSeparator />
+
+                    <DropdownMenuItem onClick={() => handleViewSupplier(subscription)}>
+                      <ExternalLink className="h-4 w-4 mr-2" />
+                      Voir le fournisseur
+                    </DropdownMenuItem>
+
+                    {!isCancelled && (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          onClick={() => onCancel(subscription)}
+                          className="text-destructive focus:text-destructive"
+                        >
+                          Résilier
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
+  );
 
   if (subscriptions.length === 0) {
     return (
-      <div className="text-center py-12 text-gray-500">
+      <ListCard className="p-8 text-center text-muted-foreground">
         <p>Aucun abonnement</p>
-        <p className="text-sm mt-1">Creez votre premier abonnement pour commencer</p>
-      </div>
+        <p className="mt-1 text-sm">Créez votre premier abonnement pour commencer</p>
+      </ListCard>
     );
   }
 
+  if (!grouped) {
+    return <ListCard>{renderTable(subscriptions)}</ListCard>;
+  }
+
+  // Grouper par statut (actifs en premier, puis suspendus, puis résiliés)
   return (
-    <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
-      {/* Abonnements actifs */}
-      {activeSubscriptions.map(renderSubscription)}
-
-      {/* Abonnements suspendus */}
-      {suspendedSubscriptions.length > 0 && (
-        <>
-          <div className="px-4 py-2 bg-gray-50 border-t border-gray-200">
-            <span className="text-xs font-medium text-gray-500 uppercase">Suspendus</span>
-          </div>
-          {suspendedSubscriptions.map(renderSubscription)}
-        </>
-      )}
-
-      {/* Abonnements resilies */}
-      {cancelledSubscriptions.length > 0 && (
-        <>
-          <div className="px-4 py-2 bg-gray-50 border-t border-gray-200">
-            <span className="text-xs font-medium text-gray-500 uppercase">Resilies</span>
-          </div>
-          {cancelledSubscriptions.map(renderSubscription)}
-        </>
-      )}
-    </div>
+    <>
+      {groupByStatus(subscriptions, (s) => s.status, Object.keys(SUBSCRIPTION_STATUSES)).map((group) => {
+        const def = SUBSCRIPTION_STATUSES[group.status];
+        return (
+          <TableGroup
+            key={group.status || 'other'}
+            label={def?.label ?? 'Autres'}
+            tone={def?.tone ?? 'draft'}
+            count={group.rows.length}
+          >
+            {renderTable(group.rows)}
+          </TableGroup>
+        );
+      })}
+    </>
   );
 }

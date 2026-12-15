@@ -1,21 +1,116 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { MoreHorizontal } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { TaskBadgeManager } from '@/components/tasks/TaskBadgeManager';
+import { Checkbox } from '@/components/ui/Checkbox';
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  GroupToggle,
+  ListCard,
+  STATUS_TONE_BAR,
+  StatusCell,
+  TableGroup,
+  TitleCell,
+  formatShortDate,
+  useGroupedView,
+} from '@/components/ui/list-kit';
 import { TaskContext } from '@/components/tasks/TaskContext';
-import { TaskActionsMenu } from '@/components/tasks/TaskActionsMenu';
 import { WaitReasonModal } from '@/components/modals/WaitReasonModal';
 import { TaskEditModal } from '@/components/modals/TaskEditModal';
 import { EntitySelector } from '@/components/tasks/EntitySelector';
 import { OwnerSelector } from '@/components/tasks/OwnerSelector';
 import { enrichTasksWithRelations } from '@/lib/tasks/client-tasks';
+import type { StatusTone } from '@/lib/constants/statuses';
 import type { Task, TaskStatus, TaskOwnerScope } from '@/lib/tasks/types';
 
 type ViewMode = 'list' | 'kanban';
+
+/** Statut d'une tâche : libellé et tonalité de couleur */
+const TASK_STATUS: Record<TaskStatus, { label: string; tone: StatusTone }> = {
+  open: { label: 'À faire', tone: 'sent' },
+  en_attente: { label: 'En attente', tone: 'progress' },
+  done: { label: 'Terminée', tone: 'done' },
+};
+
+/** Groupes de la vue « Par état », dans l'ordre d'affichage */
+type TaskGroupKey = 'late' | 'open' | 'en_attente' | 'done';
+const TASK_GROUPS: { key: TaskGroupKey; label: string; tone: StatusTone }[] = [
+  { key: 'late', label: 'En retard', tone: 'late' },
+  { key: 'open', label: 'À faire', tone: 'sent' },
+  { key: 'en_attente', label: 'En attente', tone: 'progress' },
+  { key: 'done', label: 'Terminées', tone: 'done' },
+];
+
+/** Badges proposés (mêmes valeurs que TaskBadgeManager) */
+const AVAILABLE_BADGES = [
+  { name: 'URGENT', variant: 'red' },
+  { name: 'IMPORTANT', variant: 'yellow' },
+  { name: 'BLOCKED', variant: 'red' },
+] as const;
+
+const ENTITY_LABEL: Record<string, string> = {
+  client: 'Client',
+  deal: 'Deal',
+  mission: 'Mission',
+  contact: 'Contact',
+  invoice: 'Facture',
+};
+
+/** Élément lié à la tâche : nom + précision (type, client, dépendance) */
+function linkedEntity(task: Task): { title: string; subtitle?: string } | null {
+  const owner =
+    task.owner_scope && task.owner_scope !== 'me' && task.owner
+      ? `Dépend de ${task.owner_scope === 'client' ? 'client' : 'fournisseur'} · ${task.owner.nom}`
+      : null;
+  const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(' · ') || undefined;
+
+  if (task.entity_type === 'mission' && task.mission) {
+    return { title: task.mission.title, subtitle: join('Mission', task.client?.nom, task.deal?.title, owner) };
+  }
+  if (task.entity_type === 'deal' && task.deal) {
+    return { title: task.deal.title, subtitle: join('Deal', task.client?.nom, owner) };
+  }
+  if (task.entity_type === 'client' && task.client) {
+    return { title: task.client.nom, subtitle: join('Client', owner) };
+  }
+  if (task.entity_type === 'contact' && task.contact) {
+    return {
+      title: `${task.contact.prenom} ${task.contact.nom}`.trim(),
+      subtitle: join('Contact', task.client?.nom, owner),
+    };
+  }
+  if (task.entity_type) {
+    return { title: ENTITY_LABEL[task.entity_type] ?? task.entity_type, subtitle: owner ?? undefined };
+  }
+  if (owner && task.owner) {
+    return { title: task.owner.nom, subtitle: owner };
+  }
+  return null;
+}
+
+async function toggleTaskBadge(taskId: string, name: string, variant: string, exists: boolean) {
+  if (exists) {
+    await fetch(`/api/tasks/${taskId}/badges?badge=${encodeURIComponent(name)}`, { method: 'DELETE' });
+  } else {
+    await fetch(`/api/tasks/${taskId}/badges`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ badge: name, variant }),
+    });
+  }
+}
 
 export function TodosListTab() {
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -35,6 +130,7 @@ export function TodosListTab() {
   const [waitingTask, setWaitingTask] = useState<{ id: string; reason?: string } | null>(null);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [grouped, setGrouped] = useGroupedView('tasks-grouped');
 
   useEffect(() => {
     loadTasks();
@@ -250,28 +346,6 @@ export function TodosListTab() {
     handleCloseEditModal();
   }
 
-  function getStatusBorderColor(status: TaskStatus): string {
-    switch (status) {
-      case 'open':
-        return 'border-l-blue-500';
-      case 'en_attente':
-        return 'border-l-yellow-500';
-      case 'done':
-        return 'border-l-green-500';
-      default:
-        return 'border-l-gray-300';
-    }
-  }
-
-  function formatDate(dateString: string | null) {
-    if (!dateString) return null;
-    return new Date(dateString).toLocaleDateString('fr-FR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
-  }
-
   function isOverdue(task: Task) {
     if (!task.due_date || task.status === 'done') return false;
     const today = new Date().toISOString().split('T')[0];
@@ -284,89 +358,227 @@ export function TodosListTab() {
   const doneTasks = allTasks.filter((t) => t.status === 'done');
   const overdueTasks = openTasks.filter((t) => isOverdue(t));
 
-  return (
-    <div className="p-6 h-full overflow-auto">
-      <div className="flex justify-between items-center mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Tâches</h1>
-          <div className="flex gap-2 mt-2">
-            <Badge variant="blue">{openTasks.length} ouvertes</Badge>
-            {waitingTasks.length > 0 && (
-              <Badge variant="yellow">{waitingTasks.length} en attente</Badge>
-            )}
-            {overdueTasks.length > 0 && (
-              <Badge variant="red">{overdueTasks.length} en retard</Badge>
-            )}
-          </div>
-        </div>
-        <div className="flex gap-2 items-center">
-          {/* Toggle Liste / Kanban */}
-          <div className="flex bg-gray-100 rounded-lg p-1">
-            <button
-              onClick={() => setViewMode('list')}
-              className={`px-3 py-1.5 text-sm rounded-md transition-colors ${
-                viewMode === 'list'
-                  ? 'bg-white text-gray-900 shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              Liste
-            </button>
-            <button
-              onClick={() => setViewMode('kanban')}
-              className={`px-3 py-1.5 text-sm rounded-md transition-colors ${
-                viewMode === 'kanban'
-                  ? 'bg-white text-gray-900 shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              Kanban
-            </button>
-          </div>
-          <Button onClick={() => setShowNewTaskForm(!showNewTaskForm)}>
-            {showNewTaskForm ? 'Annuler' : 'Nouvelle tâche'}
-          </Button>
-        </div>
-      </div>
 
-      {showNewTaskForm && (
-        <Card className="mb-6">
-          <div className="p-6">
-            <h2 className="text-lg font-semibold mb-4">Créer une tâche</h2>
+  function groupOf(task: Task): TaskGroupKey {
+    if (task.status === 'done') return 'done';
+    if (isOverdue(task)) return 'late';
+    return task.status === 'en_attente' ? 'en_attente' : 'open';
+  }
+
+  async function handleToggleBadge(task: Task, name: string, variant: string) {
+    try {
+      await toggleTaskBadge(task.id, name, variant, !!task.badges?.some((b) => b.badge === name));
+      await loadTasks();
+    } catch (error) {
+      console.error('Error toggling badge:', error);
+    }
+  }
+
+  const fieldClass =
+    'w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground';
+  const labelClass = 'mb-2 block text-sm font-medium text-foreground';
+
+  function renderTable(rows: Task[]) {
+    return (
+      <Table className="table-fixed">
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead className="w-10" />
+            <TableHead>Tâche</TableHead>
+            <TableHead className="w-[26%]">Lié à</TableHead>
+            <TableHead className="w-32 text-center">Statut</TableHead>
+            <TableHead className="w-28 text-right">Échéance</TableHead>
+            <TableHead className="w-12" />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((task) => {
+            const done = task.status === 'done';
+            const overdue = isOverdue(task);
+            const status = TASK_STATUS[task.status] ?? { label: task.status, tone: 'draft' as StatusTone };
+            const linked = linkedEntity(task);
+            const subtitle =
+              task.status === 'en_attente' && task.wait_reason
+                ? `En attente : ${task.wait_reason}`
+                : task.description || undefined;
+            return (
+              <TableRow key={task.id} onClick={() => handleOpenEditModal(task)} className="cursor-pointer">
+                <TableCell onClick={(e) => e.stopPropagation()}>
+                  <Checkbox
+                    aria-label={done ? 'Rouvrir la tâche' : 'Marquer comme terminée'}
+                    checked={done}
+                    onCheckedChange={() => toggleTask(task.id, task.status)}
+                  />
+                </TableCell>
+                <TableCell>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <TitleCell
+                      title={
+                        done ? <span className="text-muted-foreground line-through">{task.title}</span> : task.title
+                      }
+                      subtitle={subtitle}
+                    />
+                    {(task.is_system || (task.badges?.length ?? 0) > 0) && (
+                      <div className="flex flex-none items-center gap-1">
+                        {task.is_system && <Badge variant="blue">Automatique</Badge>}
+                        {task.badges?.map((badge) => (
+                          <Badge key={badge.id} variant={badge.variant}>
+                            {badge.badge}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </TableCell>
+                <TableCell>
+                  {linked ? (
+                    <TitleCell title={linked.title} subtitle={linked.subtitle} />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleOpenEditModal(task);
+                      }}
+                      className="text-[13px] text-muted-foreground hover:text-foreground"
+                    >
+                      + Lier à une entité
+                    </button>
+                  )}
+                </TableCell>
+                <StatusCell tone={status.tone} label={status.label} />
+                <TableCell className="text-right">
+                  {task.due_date ? (
+                    <span className={overdue ? 'font-medium text-[#d1304a]' : 'text-muted-foreground'}>
+                      {formatShortDate(task.due_date)}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleOpenEditModal(task);
+                      }}
+                      className="text-[13px] text-muted-foreground hover:text-foreground"
+                    >
+                      + Date
+                    </button>
+                  )}
+                </TableCell>
+                <TableCell className="px-1 text-right" onClick={(e) => e.stopPropagation()}>
+                  <TaskRowMenu
+                    task={task}
+                    onEdit={() => handleOpenEditModal(task)}
+                    onDelete={() => deleteTask(task.id)}
+                    onSetWaiting={() =>
+                      handleSetWaiting(task.id, task.status === 'en_attente' ? task.wait_reason || undefined : undefined)
+                    }
+                    onToggleBadge={(name, variant) => handleToggleBadge(task, name, variant)}
+                  />
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    );
+  }
+
+  const kanbanColumns: { key: TaskStatus; label: string; tone: StatusTone; rows: Task[]; empty: string }[] = [
+    { key: 'open', label: 'Ouvertes', tone: 'sent', rows: openTasks, empty: 'Aucune tâche ouverte' },
+    { key: 'en_attente', label: 'En attente', tone: 'progress', rows: waitingTasks, empty: 'Aucune tâche en attente' },
+    { key: 'done', label: 'Terminées', tone: 'done', rows: doneTasks, empty: 'Aucune tâche terminée' },
+  ];
+
+  return (
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-8 py-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-2xl font-bold text-foreground">Tâches</h1>
+            {!loading && (
+              <p className="text-sm text-muted-foreground">
+                {openTasks.length} ouverte{openTasks.length > 1 ? 's' : ''}
+                {waitingTasks.length > 0 && ` · ${waitingTasks.length} en attente`}
+                {overdueTasks.length > 0 && (
+                  <>
+                    {' · '}
+                    <span className="font-medium text-[#d1304a]">{overdueTasks.length} en retard</span>
+                  </>
+                )}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {viewMode === 'list' && (
+              <select
+                aria-label="Filtrer les tâches"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value as typeof filter)}
+                className="h-9 rounded-lg border border-border bg-card px-3 text-sm text-foreground"
+              >
+                <option value="all">Toutes ({allTasks.length})</option>
+                <option value="open">Ouvertes ({openTasks.length})</option>
+                <option value="en_attente">En attente ({waitingTasks.length})</option>
+                <option value="done">Terminées ({doneTasks.length})</option>
+              </select>
+            )}
+            {viewMode === 'list' && <GroupToggle grouped={grouped} onChange={setGrouped} groupedLabel="Par état" />}
+            <div role="group" aria-label="Vue" className="inline-flex rounded-lg border border-border bg-muted p-0.5">
+              {(['list', 'kanban'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={viewMode === mode}
+                  onClick={() => setViewMode(mode)}
+                  className={`h-8 rounded-md px-3 text-[13px] font-medium transition-colors ${
+                    viewMode === mode ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {mode === 'list' ? 'Liste' : 'Kanban'}
+                </button>
+              ))}
+            </div>
+            <Button
+              variant={showNewTaskForm ? 'outline' : 'default'}
+              onClick={() => setShowNewTaskForm(!showNewTaskForm)}
+            >
+              {showNewTaskForm ? 'Annuler' : '+ Nouvelle tâche'}
+            </Button>
+          </div>
+        </div>
+
+        {showNewTaskForm && (
+          <ListCard className="p-6">
+            <h2 className="mb-4 text-[15px] font-semibold text-foreground">Créer une tâche</h2>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Titre *
-                </label>
+                <label className={labelClass}>Titre *</label>
                 <input
                   type="text"
                   value={newTaskTitle}
                   onChange={(e) => setNewTaskTitle(e.target.value)}
                   placeholder="Ex: Appeler le client"
-                  className="w-full border border-gray-300 rounded px-3 py-2"
+                  className={fieldClass}
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Description / Notes (optionnel)
-                </label>
+                <label className={labelClass}>Description / Notes (optionnel)</label>
                 <textarea
                   value={newTaskDescription}
                   onChange={(e) => setNewTaskDescription(e.target.value)}
                   placeholder="Détails supplémentaires sur cette tâche..."
-                  className="w-full border border-gray-300 rounded px-3 py-2"
+                  className={fieldClass}
                   rows={3}
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Date d'échéance (optionnel)
-                </label>
+                <label className={labelClass}>Date d&apos;échéance (optionnel)</label>
                 <input
                   type="date"
                   value={newTaskDueDate}
                   onChange={(e) => setNewTaskDueDate(e.target.value)}
-                  className="border border-gray-300 rounded px-3 py-2"
+                  className="rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground"
                 />
               </div>
               <EntitySelector
@@ -392,302 +604,73 @@ export function TodosListTab() {
                 </Button>
               </div>
             </div>
-          </div>
-        </Card>
-      )}
+          </ListCard>
+        )}
 
-      {/* Vue Liste: Filtres */}
-      {viewMode === 'list' && (
-        <div className="flex gap-2 mb-4">
-          <button
-            onClick={() => setFilter('all')}
-            className={`px-4 py-2 rounded ${
-              filter === 'all' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'
-            }`}
-          >
-            Toutes ({allTasks.length})
-          </button>
-          <button
-            onClick={() => setFilter('open')}
-            className={`px-4 py-2 rounded ${
-              filter === 'open' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'
-            }`}
-          >
-            Ouvertes ({openTasks.length})
-          </button>
-          <button
-            onClick={() => setFilter('en_attente')}
-            className={`px-4 py-2 rounded ${
-              filter === 'en_attente' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'
-            }`}
-          >
-            En attente ({waitingTasks.length})
-          </button>
-          <button
-            onClick={() => setFilter('done')}
-            className={`px-4 py-2 rounded ${
-              filter === 'done' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'
-            }`}
-          >
-            Terminées ({doneTasks.length})
-          </button>
-        </div>
-      )}
-
-      {loading ? (
-        <Card>
-          <div className="p-8 text-center text-gray-500">Chargement...</div>
-        </Card>
-      ) : viewMode === 'kanban' ? (
-        /* VUE KANBAN */
-        <div className="grid grid-cols-3 gap-4 h-[calc(100vh-280px)]">
-          {/* Colonne Ouvertes */}
-          <div className="flex flex-col bg-blue-50 rounded-lg p-3">
-            <div className="flex items-center gap-2 mb-3 pb-2 border-b border-blue-200">
-              <div className="w-3 h-3 rounded-full bg-blue-500" />
-              <h3 className="font-semibold text-gray-900">Ouvertes</h3>
-              <Badge variant="blue">{openTasks.length}</Badge>
-            </div>
-            <div className="flex-1 overflow-y-auto space-y-2">
-              {openTasks.map((task) => (
-                <KanbanCard
-                  key={task.id}
-                  task={task}
-                  onToggle={() => toggleTask(task.id, task.status)}
-                  onEdit={() => handleOpenEditModal(task)}
-                  onDelete={() => deleteTask(task.id)}
-                  onSetWaiting={() => handleSetWaiting(task.id)}
-                  onChangeStatus={changeTaskStatus}
-                  isOverdue={isOverdue(task)}
-                />
-              ))}
-              {openTasks.length === 0 && (
-                <p className="text-sm text-gray-500 text-center py-4">
-                  Aucune tâche ouverte
-                </p>
-              )}
-            </div>
+        {loading ? (
+          <div className="p-8 text-center text-muted-foreground">Chargement…</div>
+        ) : viewMode === 'kanban' ? (
+          /* VUE KANBAN */
+          <div className="grid h-[calc(100vh-280px)] grid-cols-3 gap-4">
+            {kanbanColumns.map((col) => (
+              <div key={col.key} className="flex flex-col rounded-xl border border-border bg-muted/40 p-3">
+                <div className="mb-3 flex items-center gap-3 border-b border-border pb-2">
+                  <span aria-hidden="true" className={`h-5 w-1 rounded-full ${STATUS_TONE_BAR[col.tone]}`} />
+                  <h3 className="text-[15px] font-semibold text-foreground">{col.label}</h3>
+                  <span className="text-[13px] text-muted-foreground">{col.rows.length}</span>
+                </div>
+                <div className="flex-1 space-y-2 overflow-y-auto">
+                  {col.rows.map((task) => (
+                    <KanbanCard
+                      key={task.id}
+                      task={task}
+                      onToggle={() => toggleTask(task.id, task.status)}
+                      onEdit={() => handleOpenEditModal(task)}
+                      onDelete={() => deleteTask(task.id)}
+                      onSetWaiting={
+                        col.key === 'done'
+                          ? () => {}
+                          : () =>
+                              handleSetWaiting(task.id, col.key === 'en_attente' ? task.wait_reason || undefined : undefined)
+                      }
+                      onChangeStatus={changeTaskStatus}
+                      isOverdue={col.key === 'done' ? false : isOverdue(task)}
+                    />
+                  ))}
+                  {col.rows.length === 0 && (
+                    <p className="py-4 text-center text-sm text-muted-foreground">{col.empty}</p>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
-
-          {/* Colonne En attente */}
-          <div className="flex flex-col bg-yellow-50 rounded-lg p-3">
-            <div className="flex items-center gap-2 mb-3 pb-2 border-b border-yellow-200">
-              <div className="w-3 h-3 rounded-full bg-yellow-500" />
-              <h3 className="font-semibold text-gray-900">En attente</h3>
-              <Badge variant="yellow">{waitingTasks.length}</Badge>
-            </div>
-            <div className="flex-1 overflow-y-auto space-y-2">
-              {waitingTasks.map((task) => (
-                <KanbanCard
-                  key={task.id}
-                  task={task}
-                  onToggle={() => toggleTask(task.id, task.status)}
-                  onEdit={() => handleOpenEditModal(task)}
-                  onDelete={() => deleteTask(task.id)}
-                  onSetWaiting={() => handleSetWaiting(task.id, task.wait_reason || undefined)}
-                  onChangeStatus={changeTaskStatus}
-                  isOverdue={isOverdue(task)}
-                />
-              ))}
-              {waitingTasks.length === 0 && (
-                <p className="text-sm text-gray-500 text-center py-4">
-                  Aucune tâche en attente
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* Colonne Terminées */}
-          <div className="flex flex-col bg-green-50 rounded-lg p-3">
-            <div className="flex items-center gap-2 mb-3 pb-2 border-b border-green-200">
-              <div className="w-3 h-3 rounded-full bg-green-500" />
-              <h3 className="font-semibold text-gray-900">Terminées</h3>
-              <Badge variant="green">{doneTasks.length}</Badge>
-            </div>
-            <div className="flex-1 overflow-y-auto space-y-2">
-              {doneTasks.map((task) => (
-                <KanbanCard
-                  key={task.id}
-                  task={task}
-                  onToggle={() => toggleTask(task.id, task.status)}
-                  onEdit={() => handleOpenEditModal(task)}
-                  onDelete={() => deleteTask(task.id)}
-                  onSetWaiting={() => {}}
-                  onChangeStatus={changeTaskStatus}
-                  isOverdue={false}
-                />
-              ))}
-              {doneTasks.length === 0 && (
-                <p className="text-sm text-gray-500 text-center py-4">
-                  Aucune tâche terminée
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-      ) : tasks.length === 0 ? (
-        /* VUE LISTE - État vide */
-        <Card>
-          <div className="p-8 text-center">
-            <p className="text-gray-500 mb-4">
+        ) : tasks.length === 0 ? (
+          /* VUE LISTE - État vide */
+          <ListCard className="flex flex-col items-center gap-4 p-8 text-center">
+            <p className="text-muted-foreground">
               {filter === 'open' && 'Aucune tâche ouverte'}
               {filter === 'en_attente' && 'Aucune tâche en attente'}
               {filter === 'done' && 'Aucune tâche terminée'}
               {filter === 'all' && 'Aucune tâche'}
             </p>
-            {filter === 'open' && (
-              <Button onClick={() => setShowNewTaskForm(true)}>
-                Créer une tâche
-              </Button>
-            )}
-          </div>
-        </Card>
-      ) : (
-        /* VUE LISTE */
-        <div className="space-y-3">
-          {tasks.map((task) => (
-            <div
-              key={task.id}
-              className={`border rounded p-3 hover:shadow-sm transition-shadow bg-white border-l-4 ${getStatusBorderColor(task.status)}`}
-            >
-              <div className="flex items-start gap-3">
-                <input
-                  type="checkbox"
-                  checked={task.status === 'done'}
-                  onChange={() => toggleTask(task.id, task.status)}
-                  className="mt-1 h-5 w-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                />
-                <div className="flex-1">
-                  <div className="flex items-start justify-between mb-2">
-                    <h3
-                      className={`font-medium ${
-                        task.status === 'done' ? 'line-through text-gray-500' : 'text-gray-900'
-                      }`}
-                    >
-                      {task.title}
-                    </h3>
-                    {!task.is_system && (
-                      <TaskActionsMenu
-                        task={task}
-                        onEdit={() => handleOpenEditModal(task)}
-                        onDelete={() => deleteTask(task.id)}
-                      />
-                    )}
-                  </div>
-
-                  {/* Quick actions section */}
-                  <div className="mt-2 space-y-1">
-                    {/* Due date prominent */}
-                    {task.due_date ? (
-                      <div className={`text-sm flex items-center gap-1 ${
-                        new Date(task.due_date) < new Date() && task.status !== 'done'
-                          ? 'text-red-600 font-medium'
-                          : 'text-gray-600'
-                      }`}>
-                        📅 {new Date(task.due_date).toLocaleDateString('fr-FR')}
-                        {new Date(task.due_date) < new Date() && task.status !== 'done' && (
-                          <span className="text-xs bg-red-100 text-red-800 px-1.5 py-0.5 rounded ml-1">
-                            EN RETARD
-                          </span>
-                        )}
-                      </div>
-                    ) : (
-                      <button
-                        onClick={() => handleOpenEditModal(task)}
-                        className="text-sm text-gray-400 hover:text-blue-600 flex items-center gap-1"
-                      >
-                        📅 Ajouter une date
-                      </button>
-                    )}
-
-                    {/* Description or quick add */}
-                    {task.description ? (
-                      <p className="text-sm text-gray-600 line-clamp-2">
-                        {task.description}
-                      </p>
-                    ) : (
-                      <button
-                        onClick={() => handleOpenEditModal(task)}
-                        className="text-sm text-gray-400 hover:text-blue-600 flex items-center gap-1"
-                      >
-                        📝 Ajouter une note
-                      </button>
-                    )}
-
-                    {/* Entity link or quick link */}
-                    {!task.entity_type && !task.entity_id && (
-                      <button
-                        onClick={() => handleOpenEditModal(task)}
-                        className="text-sm text-gray-400 hover:text-blue-600 flex items-center gap-1"
-                      >
-                        🔗 Lier à une entité
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Wait reason */}
-                  {task.wait_reason && (
-                    <div className="flex items-center gap-2 mt-2">
-                      <p className={`text-sm italic ${
-                        task.status === 'en_attente'
-                          ? 'text-yellow-700'
-                          : 'text-gray-500 line-through'
-                      }`}>
-                        ⏸️ {task.wait_reason}
-                      </p>
-                      {task.status === 'en_attente' && (
-                        <button
-                          onClick={() => handleSetWaiting(task.id, task.wait_reason || undefined)}
-                          className="text-xs text-blue-600 hover:text-blue-800"
-                          title="Modifier la raison d'attente"
-                        >
-                          ✏️
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Badges and context */}
-                  <div className="flex gap-2 mt-2 flex-wrap items-center">
-                    {task.is_system && (
-                      <Badge variant="blue">Automatique</Badge>
-                    )}
-                    {task.badges?.map((badge) => (
-                      <Badge key={badge.id} variant={badge.variant as any}>
-                        {badge.badge}
-                      </Badge>
-                    ))}
-
-                    {/* Contexte hiérarchique */}
-                    <TaskContext task={task} />
-
-                    {/* Actions */}
-                    <div className="flex items-center gap-2 ml-auto">
-                      <TaskBadgeManager
-                        taskId={task.id}
-                        currentBadges={task.badges || []}
-                        onUpdate={loadTasks}
-                      />
-                      {task.status === 'open' && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleSetWaiting(task.id);
-                          }}
-                          className="text-xs text-gray-500 hover:text-blue-600"
-                          title="Mettre en attente"
-                        >
-                          ⏸️
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+            {filter === 'open' && <Button onClick={() => setShowNewTaskForm(true)}>Créer une tâche</Button>}
+          </ListCard>
+        ) : grouped ? (
+          /* VUE LISTE - par état */
+          TASK_GROUPS.map((group) => {
+            const rows = tasks.filter((t) => groupOf(t) === group.key);
+            if (rows.length === 0) return null;
+            return (
+              <TableGroup key={group.key} label={group.label} tone={group.tone} count={rows.length}>
+                {renderTable(rows)}
+              </TableGroup>
+            );
+          })
+        ) : (
+          /* VUE LISTE - tout */
+          <ListCard>{renderTable(tasks)}</ListCard>
+        )}
+      </div>
 
       <WaitReasonModal
         isOpen={waitReasonModalOpen}
@@ -711,6 +694,66 @@ export function TodosListTab() {
   );
 }
 
+/* Menu d'actions d'une ligne (rendu en portail : pas rogné par le cadre du tableau) */
+function TaskRowMenu({
+  task,
+  onEdit,
+  onDelete,
+  onSetWaiting,
+  onToggleBadge,
+}: {
+  task: Task;
+  onEdit: () => void;
+  onDelete: () => void;
+  onSetWaiting: () => void;
+  onToggleBadge: (name: string, variant: string) => void;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label="Actions"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          <MoreHorizontal className="h-4 w-4" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-44">
+        <DropdownMenuItem onSelect={onEdit}>Modifier</DropdownMenuItem>
+        {task.status === 'open' && <DropdownMenuItem onSelect={onSetWaiting}>Mettre en attente</DropdownMenuItem>}
+        {task.status === 'en_attente' && (
+          <DropdownMenuItem onSelect={onSetWaiting}>Modifier la raison d&apos;attente</DropdownMenuItem>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel className="text-xs text-muted-foreground">Badges</DropdownMenuLabel>
+        {AVAILABLE_BADGES.map(({ name, variant }) => (
+          <DropdownMenuCheckboxItem
+            key={name}
+            checked={!!task.badges?.some((b) => b.badge === name)}
+            onCheckedChange={() => onToggleBadge(name, variant)}
+          >
+            <Badge variant={variant}>{name}</Badge>
+          </DropdownMenuCheckboxItem>
+        ))}
+        {!task.is_system && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={() => {
+                if (confirm('Supprimer cette tâche ?')) onDelete();
+              }}
+            >
+              Supprimer
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 /* Composant Carte Kanban */
 interface KanbanCardProps {
   task: Task;
@@ -731,59 +774,46 @@ function KanbanCard({
   onChangeStatus,
   isOverdue,
 }: KanbanCardProps) {
+  const chip = 'rounded-md px-2 py-1 text-xs font-medium';
   return (
     <div
-      className="bg-white rounded-lg border border-gray-200 p-3 shadow-sm hover:shadow-md transition-shadow cursor-pointer"
+      className="cursor-pointer rounded-lg border border-border bg-card p-3 shadow-sm transition-shadow hover:shadow-md"
       onClick={onEdit}
     >
       {/* Header avec checkbox et titre */}
       <div className="flex items-start gap-2">
-        <input
-          type="checkbox"
-          checked={task.status === 'done'}
-          onChange={(e) => {
-            e.stopPropagation();
-            onToggle();
-          }}
-          className="mt-0.5 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-        />
+        <span className="mt-0.5" onClick={(e) => e.stopPropagation()}>
+          <Checkbox
+            aria-label={task.status === 'done' ? 'Rouvrir la tâche' : 'Marquer comme terminée'}
+            checked={task.status === 'done'}
+            onCheckedChange={() => onToggle()}
+          />
+        </span>
         <h4
-          className={`text-sm font-medium flex-1 ${
-            task.status === 'done' ? 'line-through text-gray-500' : 'text-gray-900'
+          className={`flex-1 text-sm font-medium ${
+            task.status === 'done' ? 'text-muted-foreground line-through' : 'text-foreground'
           }`}
         >
           {task.title}
         </h4>
       </div>
 
-      {/* Indicateur de retard */}
-      {isOverdue && (
-        <div className="mt-2">
-          <span className="text-xs bg-red-100 text-red-800 px-1.5 py-0.5 rounded">
-            EN RETARD
-          </span>
-        </div>
-      )}
-
-      {/* Date d'échéance */}
+      {/* Date d'échéance (rouge si en retard) */}
       {task.due_date && (
-        <p className={`text-xs mt-2 ${isOverdue ? 'text-red-600' : 'text-gray-500'}`}>
-          📅 {new Date(task.due_date).toLocaleDateString('fr-FR')}
+        <p className={`mt-2 text-xs ${isOverdue ? 'font-medium text-[#d1304a]' : 'text-muted-foreground'}`}>
+          Échéance {formatShortDate(task.due_date)}
+          {isOverdue && ' · en retard'}
         </p>
       )}
 
       {/* Raison d'attente */}
       {task.wait_reason && task.status === 'en_attente' && (
-        <p className="text-xs text-yellow-700 italic mt-2 line-clamp-2">
-          ⏸️ {task.wait_reason}
-        </p>
+        <p className="mt-2 line-clamp-2 text-xs italic text-muted-foreground">En attente : {task.wait_reason}</p>
       )}
 
       {/* Description courte */}
       {task.description && (
-        <p className="text-xs text-gray-500 mt-2 line-clamp-2">
-          {task.description}
-        </p>
+        <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{task.description}</p>
       )}
 
       {/* Contexte (entité liée) */}
@@ -795,27 +825,27 @@ function KanbanCard({
 
       {/* Badges */}
       {task.badges && task.badges.length > 0 && (
-        <div className="flex flex-wrap gap-1 mt-2">
+        <div className="mt-2 flex flex-wrap gap-1">
           {task.badges.slice(0, 2).map((badge) => (
-            <Badge key={badge.id} variant={badge.variant as any} className="text-xs">
+            <Badge key={badge.id} variant={badge.variant} className="text-xs">
               {badge.badge}
             </Badge>
           ))}
           {task.badges.length > 2 && (
-            <span className="text-xs text-gray-500">+{task.badges.length - 2}</span>
+            <span className="text-xs text-muted-foreground">+{task.badges.length - 2}</span>
           )}
         </div>
       )}
 
       {/* Actions rapides de changement de statut */}
-      <div className="flex gap-1 mt-3 pt-2 border-t border-gray-100">
+      <div className="mt-3 flex gap-1 border-t border-border pt-2">
         {task.status !== 'open' && (
           <button
             onClick={(e) => {
               e.stopPropagation();
               onChangeStatus(task.id, 'open');
             }}
-            className="text-xs px-2 py-1 rounded bg-blue-50 text-blue-700 hover:bg-blue-100"
+            className={`${chip} bg-muted text-foreground hover:bg-muted/70`}
             title="Réouvrir"
           >
             Ouvrir
@@ -827,7 +857,7 @@ function KanbanCard({
               e.stopPropagation();
               onSetWaiting();
             }}
-            className="text-xs px-2 py-1 rounded bg-yellow-50 text-yellow-700 hover:bg-yellow-100"
+            className={`${chip} bg-muted text-foreground hover:bg-muted/70`}
             title="Mettre en attente"
           >
             Attendre
@@ -839,7 +869,7 @@ function KanbanCard({
               e.stopPropagation();
               onChangeStatus(task.id, 'done');
             }}
-            className="text-xs px-2 py-1 rounded bg-green-50 text-green-700 hover:bg-green-100"
+            className={`${chip} bg-muted text-foreground hover:bg-muted/70`}
             title="Terminer"
           >
             Terminer
@@ -853,7 +883,7 @@ function KanbanCard({
                 onDelete();
               }
             }}
-            className="text-xs px-2 py-1 rounded bg-red-50 text-red-700 hover:bg-red-100 ml-auto"
+            className={`${chip} ml-auto text-muted-foreground hover:bg-destructive/10 hover:text-destructive`}
             title="Supprimer"
           >
             ×

@@ -1,18 +1,20 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type ReactNode } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useTabsStore } from '@/lib/stores/tabs-store';
-import { Badge, Button, Card } from '@/components/ui';
+import { Button } from '@/components/ui';
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
+import { InitialsAvatar, ListCard, RoleTags, StatusCell, TitleCell, formatMoney } from '@/components/ui/list-kit';
 import { EntityTasksSection } from '@/components/tasks/EntityTasksSection';
 import { EntityEmailsSection } from '@/components/inbox/EntityEmailsSection';
 import { EntityAppointmentsSection } from '@/components/calendar/EntityAppointmentsSection';
-import { getCurrencySymbol, formatAmount } from '@/lib/utils/currency';
-import { Building2 } from 'lucide-react';
+import { getCurrencySymbol } from '@/lib/utils/currency';
+import { Mail, Phone } from 'lucide-react';
 import type { Client } from '@/lib/supabase/types';
 import type { CustomField } from '@/lib/types/settings';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
-import { DEAL_MISSION_STATUSES, statusVariants as toVariants, statusLabels as toLabels } from '@/lib/constants/statuses';
+import { DEAL_MISSION_STATUSES, STATUS_TONE_TEXT } from '@/lib/constants/statuses';
 
 interface ClientDetailTabProps {
   clientId: string;
@@ -32,6 +34,7 @@ interface ClientContact {
   handles_commercial: boolean;
   handles_ops: boolean;
   handles_management: boolean;
+  preferred_channel: 'email' | 'phone' | null;
   contact: { id: string; nom: string; prenom: string | null; email: string | null; telephone: string | null } | null;
 }
 
@@ -49,10 +52,6 @@ interface MissionItem {
 }
 
 type TabId = 'infos' | 'deals' | 'missions';
-
-const statusLabels = toLabels(DEAL_MISSION_STATUSES);
-
-const statusVariants = toVariants(DEAL_MISSION_STATUSES);
 
 export function ClientDetailTab({ clientId }: ClientDetailTabProps) {
   const { openTab, closeTab, tabs, activeTabId, updateTabTitle } = useTabsStore();
@@ -254,17 +253,15 @@ export function ClientDetailTab({ clientId }: ClientDetailTabProps) {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
-      </div>
+      <div className="flex h-full items-center justify-center text-muted-foreground">Chargement…</div>
     );
   }
 
   if (notFound) {
     return (
-      <div className="flex flex-col items-center justify-center h-full text-gray-500">
-        <p className="text-lg mb-4">Client non trouvé</p>
-        <button onClick={handleBackToCompanies} className="text-blue-600 hover:text-blue-700">
+      <div className="flex h-full flex-col items-center justify-center gap-4 text-muted-foreground">
+        <p className="text-lg">Client non trouvé</p>
+        <button onClick={handleBackToCompanies} className="text-sm text-foreground underline-offset-4 hover:underline">
           Retour aux entreprises
         </button>
       </div>
@@ -277,352 +274,294 @@ export function ClientDetailTab({ clientId }: ClientDetailTabProps) {
     { id: 'missions', label: 'Missions', count: missions.length },
   ];
 
+  const symbol = getCurrencySymbol(currency);
+  const relation = client as (Client & { is_client?: boolean; is_supplier?: boolean }) | null;
+  const subtitle = [
+    client?.type === 'entreprise' ? 'Entreprise' : 'Particulier',
+    relation?.is_client ? 'Client' : null,
+    relation?.is_supplier ? 'Fournisseur' : null,
+  ].filter(Boolean).join(' · ');
+
+  // Main contact first
+  const sortedContacts = [...clientContacts]
+    .filter((cc) => cc.contact)
+    .sort((a, b) => Number(!!b.is_primary) - Number(!!a.is_primary));
+
+  const infoFields: { key: string; label: string; value: string | null | undefined; wide?: boolean }[] = [
+    { key: 'nom', label: 'Nom', value: client?.nom },
+    { key: 'type', label: 'Type', value: client?.type === 'entreprise' ? 'Entreprise' : 'Particulier' },
+    ...(client?.email ? [{ key: 'email', label: 'E-mail', value: client.email }] : []),
+    ...(client?.telephone ? [{ key: 'telephone', label: 'Téléphone', value: client.telephone }] : []),
+    ...(client?.adresse ? [{ key: 'adresse', label: 'Adresse', value: client.adresse, wide: true }] : []),
+    // Champs personnalisés
+    ...customFields
+      .filter((field) => fieldValues[field.id])
+      .map((field) => ({ key: field.id, label: field.label, value: fieldValues[field.id] })),
+  ];
+
+  const statusCell = (status: string) => {
+    const def = DEAL_MISSION_STATUSES[status];
+    return <StatusCell tone={def?.tone ?? 'draft'} label={def?.label ?? status} />;
+  };
+
+  const sectionTitle = (label: string, bar?: string, count?: number, action?: ReactNode) => (
+    <div className="flex items-center gap-3">
+      {bar && <span aria-hidden="true" className={`h-5 w-1 rounded-full ${bar}`} />}
+      <h2 className="text-[15px] font-semibold text-foreground">{label}</h2>
+      {count !== undefined && <span className="text-[13px] text-muted-foreground">{count}</span>}
+      {action && <div className="ml-auto">{action}</div>}
+    </div>
+  );
+
   return (
-    <div className="h-full overflow-auto p-6">
-      <div className="max-w-3xl mx-auto">
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-5xl flex-col gap-8 px-8 py-8">
         {/* Header */}
-        <div className="mb-6">
-          <button onClick={handleBackToCompanies} className="text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
-            ← Retour aux entreprises
+        <div className="flex flex-col gap-4">
+          <button onClick={handleBackToCompanies} className="w-fit text-sm text-muted-foreground hover:text-foreground">
+            ← Entreprises
           </button>
-          <div className="flex items-center justify-between mt-2">
-            <div className="flex items-center gap-4">
-              {/* Logo */}
-              <div className="w-16 h-16 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 flex items-center justify-center overflow-hidden flex-shrink-0">
-                {client?.logo_url ? (
-                  <img
-                    src={client.logo_url}
-                    alt={`Logo de ${client.nom}`}
-                    className="w-full h-full object-contain p-1"
-                    onError={(e) => {
-                      const target = e.target as HTMLImageElement;
-                      target.style.display = 'none';
-                    }}
-                  />
-                ) : (
-                  <div className="flex flex-col items-center text-gray-400 dark:text-gray-500">
-                    <Building2 className="w-6 h-6" />
-                    <span className="text-[10px] mt-0.5">
-                      {client?.nom?.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()}
-                    </span>
-                  </div>
-                )}
-              </div>
-              <div>
-                <div className="flex items-center gap-3">
-                  <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">{client?.nom}</h1>
-                </div>
-                <div className="flex items-center gap-2 mt-1">
-                  <Badge variant={client?.type === 'entreprise' ? 'blue' : 'gray'}>
-                    {client?.type === 'entreprise' ? 'Entreprise' : 'Particulier'}
-                  </Badge>
-                  {(client as any)?.is_client && (
-                    <Badge variant="green">Client</Badge>
-                  )}
-                  {(client as any)?.is_supplier && (
-                    <Badge variant="yellow">Fournisseur</Badge>
-                  )}
-                </div>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-4">
+              {client && <ClientLogo name={client.nom} logoUrl={client.logo_url} />}
+              <div className="flex min-w-0 flex-col gap-1">
+                <h1 className="truncate text-2xl font-bold text-foreground">{client?.nom}</h1>
+                <p className="truncate text-sm text-muted-foreground">{subtitle}</p>
               </div>
             </div>
             <div className="flex items-center gap-2">
+              {client?.email && (
+                <a href={`mailto:${client.email}`} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm text-foreground hover:bg-muted">
+                  <Mail className="h-4 w-4" aria-hidden="true" /> E-mail
+                </a>
+              )}
+              {client?.telephone && (
+                <a href={`tel:${client.telephone.replace(/\s/g, '')}`} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm text-foreground hover:bg-muted">
+                  <Phone className="h-4 w-4" aria-hidden="true" /> Appeler
+                </a>
+              )}
               <Button onClick={handleEdit}>Modifier</Button>
             </div>
           </div>
         </div>
 
         {/* Tabs */}
-        <div className="border-b border-gray-200 mb-6">
-          <nav className="flex gap-6">
-            {tabItems.map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`pb-3 text-sm font-medium border-b-2 transition-colors ${
-                  activeTab === tab.id
-                    ? 'border-blue-600 text-blue-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700'
-                }`}
-              >
-                {tab.label}
-                {tab.count !== undefined && tab.count > 0 && (
-                  <span className="ml-1.5 px-1.5 py-0.5 text-xs bg-gray-100 text-gray-600 rounded-full">
-                    {tab.count}
-                  </span>
-                )}
-              </button>
-            ))}
-          </nav>
+        <div role="tablist" aria-label="Sections" className="inline-flex w-fit rounded-lg border border-border bg-muted p-0.5">
+          {tabItems.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`h-8 rounded-md px-3 text-[13px] font-medium transition-colors ${
+                activeTab === tab.id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {tab.label}
+              {tab.count !== undefined && tab.count > 0 && (
+                <span className="ml-1.5 text-muted-foreground">{tab.count}</span>
+              )}
+            </button>
+          ))}
         </div>
 
         {/* Tab Content */}
         {activeTab === 'infos' && (
-          <div className="space-y-6">
+          <div className="flex flex-col gap-8">
             {/* Solde client */}
             {balance && (
-              <Card>
-                <div className="p-6">
-                  <h2 className="text-lg font-semibold text-gray-900 mb-4">Solde client</h2>
-                  <div className="grid grid-cols-3 gap-4 text-center">
-                    <div>
-                      <p className="text-lg font-semibold text-gray-900">
-                        {formatAmount(balance.total_facture)} {getCurrencySymbol(currency)}
-                      </p>
-                      <p className="text-xs text-gray-500">Facturé</p>
+              <section className="flex flex-col gap-3">
+                {sectionTitle('Solde client')}
+                <ListCard className="grid grid-cols-1 divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                  {[
+                    { label: 'Facturé', value: balance.total_facture, className: 'text-foreground' },
+                    { label: 'Payé', value: balance.total_paye, className: STATUS_TONE_TEXT.done },
+                    {
+                      label: 'Restant',
+                      value: balance.total_restant,
+                      className: Number(balance.total_restant) > 0 ? STATUS_TONE_TEXT.progress : 'text-muted-foreground',
+                    },
+                  ].map((item) => (
+                    <div key={item.label} className="flex flex-col gap-0.5 p-5">
+                      <span className="text-xs text-muted-foreground">{item.label}</span>
+                      <span className={`text-lg font-semibold tabular-nums ${item.className}`}>
+                        {formatMoney(Number(item.value), symbol)}
+                      </span>
                     </div>
-                    <div>
-                      <p className="text-lg font-semibold text-green-600">
-                        {formatAmount(balance.total_paye)} {getCurrencySymbol(currency)}
-                      </p>
-                      <p className="text-xs text-gray-500">Payé</p>
-                    </div>
-                    <div>
-                      <p
-                        className={`text-lg font-semibold ${
-                          Number(balance.total_restant) > 0 ? 'text-orange-600' : 'text-gray-400'
-                        }`}
-                      >
-                        {formatAmount(balance.total_restant)} {getCurrencySymbol(currency)}
-                      </p>
-                      <p className="text-xs text-gray-500">Restant</p>
-                    </div>
-                  </div>
-                </div>
-              </Card>
+                  ))}
+                </ListCard>
+              </section>
             )}
 
             {/* Informations client */}
-            <Card>
-              <div className="p-6">
-                <h2 className="text-lg font-semibold text-gray-900 mb-4">Informations</h2>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <div className="text-sm text-gray-500">Nom</div>
-                    <div className="font-medium text-gray-900">{client?.nom}</div>
+            <section className="flex flex-col gap-3">
+              {sectionTitle('Informations')}
+              <ListCard className="grid grid-cols-1 gap-x-8 gap-y-4 p-5 sm:grid-cols-2">
+                {infoFields.map((field) => (
+                  <div key={field.key} className={`flex min-w-0 flex-col gap-0.5 ${field.wide ? 'sm:col-span-2' : ''}`}>
+                    <span className="text-xs text-muted-foreground">{field.label}</span>
+                    <span className={`text-sm font-medium text-foreground ${field.wide ? 'whitespace-pre-line' : 'truncate'}`}>
+                      {field.value || '—'}
+                    </span>
                   </div>
-                  <div>
-                    <div className="text-sm text-gray-500">Type</div>
-                    <div className="font-medium text-gray-900">
-                      {client?.type === 'entreprise' ? 'Entreprise' : 'Particulier'}
-                    </div>
-                  </div>
-                  {client?.email && (
-                    <div>
-                      <div className="text-sm text-gray-500">Email</div>
-                      <div className="font-medium text-gray-900">{client.email}</div>
-                    </div>
-                  )}
-                  {client?.telephone && (
-                    <div>
-                      <div className="text-sm text-gray-500">Téléphone</div>
-                      <div className="font-medium text-gray-900">{client.telephone}</div>
-                    </div>
-                  )}
-                  {client?.adresse && (
-                    <div className="col-span-2">
-                      <div className="text-sm text-gray-500">Adresse</div>
-                      <div className="font-medium text-gray-900">{client.adresse}</div>
-                    </div>
-                  )}
-                  {/* Champs personnalisés */}
-                  {customFields.map((field) => {
-                    const value = fieldValues[field.id];
-                    if (!value) return null;
-                    return (
-                      <div key={field.id}>
-                        <div className="text-sm text-gray-500">{field.label}</div>
-                        <div className="font-medium text-gray-900">{value}</div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </Card>
+                ))}
+              </ListCard>
+            </section>
 
             {/* Contacts liés */}
-            <Card>
-              <div className="p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-lg font-semibold text-gray-900">Contacts liés</h2>
-                  <button
-                    onClick={handleNewContact}
-                    className="text-sm text-blue-600 hover:text-blue-800"
-                  >
-                    + Ajouter
-                  </button>
-                </div>
-                {clientContacts.length > 0 ? (
-                  <div className="space-y-3">
-                    {clientContacts.map((cc) => {
-                      const contact = cc.contact;
-                      if (!contact) return null;
-
-                      const flags: string[] = [];
-                      if (cc.is_primary) flags.push('Principal');
-                      if (cc.handles_billing) flags.push('Facturation');
-                      if (cc.handles_commercial) flags.push('Commercial');
-                      if (cc.handles_ops) flags.push('Opérations');
-                      if (cc.handles_management) flags.push('Direction');
-
-                      const displayName = contact.prenom
-                        ? `${contact.prenom} ${contact.nom}`
-                        : contact.nom;
-
-                      return (
-                        <button
-                          key={cc.id}
-                          onClick={() => handleContactClick(contact)}
-                          className="w-full block p-3 rounded-lg border border-gray-200 hover:border-gray-300 hover:bg-gray-50 transition-colors text-left"
-                        >
-                          <div className="flex items-start justify-between">
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <span className="font-medium text-gray-900">{displayName}</span>
-                                {cc.role && (
-                                  <span className="text-xs text-gray-500">({cc.role})</span>
-                                )}
+            <section className="flex flex-col gap-3">
+              {sectionTitle(
+                'Contacts',
+                'bg-[#0067d6]',
+                sortedContacts.length,
+                <Button variant="secondary" size="sm" onClick={handleNewContact}>+ Ajouter</Button>
+              )}
+              {sortedContacts.length > 0 ? (
+                <ListCard>
+                  <Table className="table-fixed">
+                    <TableHeader>
+                      <TableRow className="hover:bg-transparent">
+                        <TableHead>Contact</TableHead>
+                        <TableHead className="w-[22%]">Fonction</TableHead>
+                        <TableHead className="w-[30%]">Rôles</TableHead>
+                        <TableHead className="w-24">Canal</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {sortedContacts.map((cc) => {
+                        const contact = cc.contact;
+                        if (!contact) return null;
+                        const displayName = contact.prenom ? `${contact.prenom} ${contact.nom}` : contact.nom;
+                        return (
+                          <TableRow key={cc.id} onClick={() => handleContactClick(contact)} className="cursor-pointer">
+                            <TableCell>
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                <InitialsAvatar name={displayName} />
+                                <TitleCell
+                                  title={displayName}
+                                  subtitle={[contact.email, contact.telephone].filter(Boolean).join(' · ') || undefined}
+                                />
                               </div>
-                              <div className="flex items-center gap-2 mt-1 text-sm text-gray-500">
-                                {contact.email && <span>{contact.email}</span>}
-                                {contact.telephone && <span>{contact.telephone}</span>}
-                              </div>
-                            </div>
-                            {flags.length > 0 && (
-                              <div className="flex flex-wrap gap-1">
-                                {flags.map((flag) => (
-                                  <span
-                                    key={flag}
-                                    className="inline-flex items-center px-2 py-0.5 rounded text-xs bg-blue-50 text-blue-700"
-                                  >
-                                    {flag}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <p className="text-sm text-gray-500">Aucun contact lié à ce client</p>
-                )}
-              </div>
-            </Card>
+                            </TableCell>
+                            <TableCell className="truncate text-muted-foreground">{cc.role || '—'}</TableCell>
+                            <TableCell><RoleTags roles={cc} /></TableCell>
+                            <TableCell className="text-muted-foreground">
+                              {cc.preferred_channel === 'email' ? 'E-mail' : cc.preferred_channel === 'phone' ? 'Téléphone' : '—'}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </ListCard>
+              ) : (
+                <ListCard className="p-6 text-center text-sm text-muted-foreground">Aucun contact lié à ce client</ListCard>
+              )}
+            </section>
 
             {/* Zone de danger */}
-            <Card className="border-red-200">
-              <div className="p-6">
-                <h2 className="text-lg font-medium text-red-600 mb-2">Zone de danger</h2>
-                <p className="text-sm text-gray-500 mb-4">
+            <section className="flex flex-col gap-3">
+              {sectionTitle('Suppression')}
+              <ListCard className="flex flex-wrap items-center justify-between gap-4 p-5">
+                <p className="text-sm text-muted-foreground">
                   Le client sera envoyé dans la corbeille. Vous pourrez le restaurer pendant 30 jours.
                 </p>
                 <Button variant="danger" onClick={() => setShowDeleteConfirm(true)}>
                   Supprimer ce client
                 </Button>
-              </div>
-            </Card>
+              </ListCard>
+            </section>
           </div>
         )}
 
         {activeTab === 'deals' && (
-          <div className="space-y-3">
-            {deals.length > 0 ? (
-              deals.map((deal) => (
-                <button
-                  key={deal.id}
-                  onClick={() => handleDealClick(deal)}
-                  className="w-full p-4 rounded-lg border border-gray-200 hover:border-gray-300 hover:bg-gray-50 transition-colors text-left"
-                >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className="font-medium text-gray-900">{deal.title}</div>
-                      {deal.estimated_amount && (
-                        <p className="text-sm text-gray-500 mt-1">
-                          {formatAmount(deal.estimated_amount)} {getCurrencySymbol(currency)}
-                        </p>
-                      )}
-                    </div>
-                    <Badge variant={statusVariants[deal.status] || 'gray'}>
-                      {statusLabels[deal.status] || deal.status}
-                    </Badge>
-                  </div>
-                </button>
-              ))
-            ) : (
-              <div className="text-center py-12 text-gray-500">
-                <p>Aucun deal pour ce client</p>
-              </div>
-            )}
-          </div>
+          deals.length > 0 ? (
+            <ListCard>
+              <Table className="table-fixed">
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead>Deal</TableHead>
+                    <TableHead className="w-36 text-right">Montant estimé</TableHead>
+                    <TableHead className="w-32 text-center">Statut</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {deals.map((deal) => (
+                    <TableRow key={deal.id} onClick={() => handleDealClick(deal)} className="cursor-pointer">
+                      <TableCell><TitleCell title={deal.title} /></TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatMoney(deal.estimated_amount || null, symbol)}
+                      </TableCell>
+                      {statusCell(deal.status)}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </ListCard>
+          ) : (
+            <ListCard className="p-8 text-center text-muted-foreground">Aucun deal pour ce client</ListCard>
+          )
         )}
 
         {activeTab === 'missions' && (
-          <div className="space-y-3">
-            {missions.length > 0 ? (
-              missions.map((mission) => (
-                <button
-                  key={mission.id}
-                  onClick={() => handleMissionClick(mission)}
-                  className="w-full p-4 rounded-lg border border-gray-200 hover:border-gray-300 hover:bg-gray-50 transition-colors text-left"
-                >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className="font-medium text-gray-900">{mission.title}</div>
-                    </div>
-                    <Badge variant={statusVariants[mission.status] || 'gray'}>
-                      {statusLabels[mission.status] || mission.status}
-                    </Badge>
-                  </div>
-                </button>
-              ))
-            ) : (
-              <div className="text-center py-12 text-gray-500">
-                <p>Aucune mission pour ce client</p>
-              </div>
-            )}
-          </div>
+          missions.length > 0 ? (
+            <ListCard>
+              <Table className="table-fixed">
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead>Mission</TableHead>
+                    <TableHead className="w-32 text-center">Statut</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {missions.map((mission) => (
+                    <TableRow key={mission.id} onClick={() => handleMissionClick(mission)} className="cursor-pointer">
+                      <TableCell><TitleCell title={mission.title} /></TableCell>
+                      {statusCell(mission.status)}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </ListCard>
+          ) : (
+            <ListCard className="p-8 text-center text-muted-foreground">Aucune mission pour ce client</ListCard>
+          )
         )}
 
-        {/* Section Taches */}
+        {/* Rendez-vous, e-mails, tâches */}
         {client && (
-          <Card className="mt-6">
-            <div className="p-6">
-              <EntityAppointmentsSection entityType="client" entityId={client.id} />
-            </div>
-          </Card>
+          <ListCard className="p-5">
+            <EntityAppointmentsSection entityType="client" entityId={client.id} />
+          </ListCard>
         )}
 
         {client && (
-          <Card className="mt-6">
-            <div className="p-6">
-              <EntityEmailsSection entityType="client" entityId={client.id} />
-            </div>
-          </Card>
+          <ListCard className="p-5">
+            <EntityEmailsSection entityType="client" entityId={client.id} />
+          </ListCard>
         )}
 
         {client && (
-          <Card className="mt-6">
-            <div className="p-6">
-              <EntityTasksSection
-                entityType="client"
-                entityId={client.id}
-                entityName={client.nom}
-              />
-            </div>
-          </Card>
+          <ListCard className="p-5">
+            <EntityTasksSection
+              entityType="client"
+              entityId={client.id}
+              entityName={client.nom}
+            />
+          </ListCard>
         )}
 
         {/* Modal de confirmation de suppression */}
         {showDeleteConfirm && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-            <div className="bg-white rounded-lg p-6 max-w-md mx-4 shadow-xl">
-              <h3 className="text-lg font-medium text-gray-900 mb-2">Confirmer la suppression</h3>
-              <p className="text-sm text-gray-500 mb-4">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+            <div className="mx-4 max-w-md rounded-xl border border-border bg-card p-6 shadow-xl">
+              <h3 className="mb-2 text-lg font-semibold text-foreground">Confirmer la suppression</h3>
+              <p className="mb-4 text-sm text-muted-foreground">
                 Êtes-vous sûr de vouloir supprimer le client{' '}
-                <strong>{client?.nom}</strong> ?
+                <strong className="text-foreground">{client?.nom}</strong> ?
               </p>
-              <div className="flex gap-3 justify-end">
+              <div className="flex justify-end gap-3">
                 <Button variant="secondary" onClick={() => setShowDeleteConfirm(false)} disabled={deleting}>
                   Annuler
                 </Button>
@@ -635,5 +574,17 @@ export function ClientDetailTab({ clientId }: ClientDetailTabProps) {
         )}
       </div>
     </div>
+  );
+}
+
+/** Logo du client s'il existe et se charge, sinon ses initiales */
+function ClientLogo({ name, logoUrl }: { name: string; logoUrl: string | null }) {
+  const [failed, setFailed] = useState(false);
+  if (!logoUrl || failed) return <InitialsAvatar name={name} size="lg" />;
+  return (
+    <span className="flex h-14 w-14 flex-none items-center justify-center overflow-hidden rounded-xl border border-border bg-card">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={logoUrl} alt={`Logo de ${name}`} className="h-full w-full object-contain p-1" onError={() => setFailed(true)} />
+    </span>
   );
 }

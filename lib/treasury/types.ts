@@ -163,8 +163,8 @@ export const PERIOD_PRESET_LABELS: Record<PeriodPreset, string> = {
   this_month: 'Ce mois',
   last_month: 'Mois dernier',
   this_quarter: 'Ce trimestre',
-  this_year: 'Cette annee',
-  custom: 'Personnalise',
+  this_year: 'Cette année',
+  custom: 'Personnalisé',
 };
 
 export const DIRECTION_COLORS: Record<MovementDirection, { text: string; bg: string }> = {

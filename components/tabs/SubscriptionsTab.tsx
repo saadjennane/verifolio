@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui';
 import {
   SubscriptionSummaryCards,
@@ -10,6 +9,9 @@ import {
   SubscriptionDetail,
 } from '@/components/subscriptions';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { GroupToggle, useGroupedView } from '@/components/ui/list-kit';
+import { formatCurrency } from '@/lib/utils/currency';
+import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 import type { SubscriptionWithSupplier, SubscriptionsSummary } from '@/lib/subscriptions';
 
 type ViewMode = 'list' | 'detail';
@@ -22,6 +24,7 @@ export function SubscriptionsTab() {
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [selectedSubscription, setSelectedSubscription] = useState<SubscriptionWithSupplier | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [grouped, setGrouped] = useGroupedView('subscriptions-grouped');
 
   // Modals
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -164,55 +167,66 @@ export function SubscriptionsTab() {
     );
   }
 
+  const filterLabels: Record<StatusFilter, string> = {
+    all: 'Tous',
+    active: 'Actifs',
+    suspended: 'Suspendus',
+    cancelled: 'Résiliés',
+  };
+
   return (
-    <div className="p-6 h-full overflow-auto">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Abonnements</h1>
-        <Button onClick={handleCreate}>
-          <Plus className="h-4 w-4 mr-2" />
-          Nouvel abonnement
-        </Button>
-      </div>
-
-      {/* Summary Cards */}
-      <SubscriptionSummaryCards summary={summary} loading={loading} />
-
-      {/* Filter */}
-      <div className="flex items-center gap-2 mb-4">
-        {(['all', 'active', 'suspended', 'cancelled'] as StatusFilter[]).map((filter) => (
-          <button
-            key={filter}
-            onClick={() => setStatusFilter(filter)}
-            className={`px-3 py-1.5 text-sm rounded-full transition-colors ${
-              statusFilter === filter
-                ? 'bg-blue-100 text-blue-700'
-                : 'text-gray-600 hover:bg-gray-100'
-            }`}
-          >
-            {filter === 'all' && 'Tous'}
-            {filter === 'active' && 'Actifs'}
-            {filter === 'suspended' && 'Suspendus'}
-            {filter === 'cancelled' && 'Resilies'}
-          </button>
-        ))}
-      </div>
-
-      {/* List */}
-      {loading ? (
-        <div className="flex items-center justify-center h-64">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-8 py-8">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-2xl font-bold text-foreground">Abonnements</h1>
+            {!loading && (
+              <p className="text-sm text-muted-foreground">
+                {subscriptions.length} abonnement{subscriptions.length > 1 ? 's' : ''}
+                {summary ? ` · ${formatCurrency(summary.total_monthly || 0, DEFAULT_CURRENCY)} / mois` : ''}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div role="group" aria-label="Statut" className="inline-flex rounded-lg border border-border bg-muted p-0.5">
+              {(['all', 'active', 'suspended', 'cancelled'] as StatusFilter[]).map((filter) => (
+                <button
+                  key={filter}
+                  type="button"
+                  aria-pressed={statusFilter === filter}
+                  onClick={() => setStatusFilter(filter)}
+                  className={`h-8 rounded-md px-3 text-[13px] font-medium transition-colors ${
+                    statusFilter === filter ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {filterLabels[filter]}
+                </button>
+              ))}
+            </div>
+            <GroupToggle grouped={grouped} onChange={setGrouped} />
+            <Button onClick={handleCreate}>+ Nouvel abonnement</Button>
+          </div>
         </div>
-      ) : (
-        <SubscriptionList
-          subscriptions={subscriptions}
-          onEdit={handleEdit}
-          onSuspend={handleSuspend}
-          onResume={handleResume}
-          onCancel={handleCancel}
-          onViewDetails={handleViewDetails}
-        />
-      )}
+
+        {/* Summary Cards */}
+        <SubscriptionSummaryCards summary={summary} loading={loading} />
+
+        {/* List */}
+        {loading ? (
+          <div className="p-8 text-center text-muted-foreground">Chargement…</div>
+        ) : (
+          <SubscriptionList
+            subscriptions={subscriptions}
+            grouped={grouped}
+            onEdit={handleEdit}
+            onSuspend={handleSuspend}
+            onResume={handleResume}
+            onCancel={handleCancel}
+            onViewDetails={handleViewDetails}
+          />
+        )}
+      </div>
 
       {/* Modal */}
       <SubscriptionModal

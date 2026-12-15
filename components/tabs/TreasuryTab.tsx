@@ -19,7 +19,7 @@ import type {
   PendingSupplierInvoice,
   PeriodPreset,
 } from '@/lib/treasury/types';
-import { getPeriodDates } from '@/lib/treasury';
+import { getPeriodDates, PERIOD_PRESET_LABELS } from '@/lib/treasury';
 import { ArrowDownCircle, ArrowUpCircle, RefreshCw } from 'lucide-react';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
@@ -128,40 +128,42 @@ export function TreasuryTab() {
   };
 
   return (
-    <div className="h-full overflow-auto bg-muted/30">
-      <div className="max-w-7xl mx-auto p-6 space-y-6">
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-8 py-8">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-foreground">Tresorerie</h1>
-            <p className="text-muted-foreground mt-1">
-              Suivez vos encaissements et decaissements
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-2xl font-bold text-foreground">Trésorerie</h1>
+            <p className="text-sm text-muted-foreground">
+              {periodPreset !== 'custom' && PERIOD_PRESET_LABELS[periodPreset]
+                ? `${PERIOD_PRESET_LABELS[periodPreset]} · `
+                : ''}
+              {loading ? 'Encaissements et décaissements' : `${movements.length} mouvement${movements.length > 1 ? 's' : ''}`}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
-              size="sm"
               onClick={() => fetchData(true)}
               disabled={refreshing}
-              className="gap-2"
+              className="border-border bg-card"
             >
-              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
               Actualiser
             </Button>
             <Button
               onClick={() => setShowEncaissementModal(true)}
-              className="gap-2 bg-green-600 hover:bg-green-700 text-white"
+              className="bg-[#00a35c] text-white hover:bg-[#00a35c]/90"
             >
-              <ArrowDownCircle className="w-4 h-4" />
+              <ArrowDownCircle className="h-4 w-4" />
               Encaisser
             </Button>
             <Button
               onClick={() => setShowDecaissementModal(true)}
-              className="gap-2 bg-red-600 hover:bg-red-700 text-white"
+              className="bg-[#d1304a] text-white hover:bg-[#d1304a]/90"
             >
-              <ArrowUpCircle className="w-4 h-4" />
-              Decaisser
+              <ArrowUpCircle className="h-4 w-4" />
+              Décaisser
             </Button>
           </div>
         </div>
@@ -178,15 +180,13 @@ export function TreasuryTab() {
         />
 
         {/* Movements Table */}
-        <div>
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-foreground">Journal des mouvements</h2>
-            <span className="text-sm text-muted-foreground">
-              {movements.length} mouvement{movements.length > 1 ? 's' : ''}
-            </span>
+        <section className="flex flex-col gap-3">
+          <div className="flex items-center gap-3">
+            <h2 className="text-[15px] font-semibold text-foreground">Journal des mouvements</h2>
+            <span className="text-[13px] text-muted-foreground">{movements.length}</span>
           </div>
           <TreasuryTable movements={movements} currency={currency} loading={loading} />
-        </div>
+        </section>
       </div>
 
       {/* Modals */}
