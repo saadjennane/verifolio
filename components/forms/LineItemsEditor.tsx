@@ -2,7 +2,7 @@
 
 import { Button, Input } from '@/components/ui';
 import type { LineItemInput } from '@/lib/supabase/types';
-import { getCurrencySymbol } from '@/lib/utils/currency';
+import { getCurrencySymbol, formatAmount } from '@/lib/utils/currency';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 
 interface LineItemsEditorProps {
@@ -108,7 +108,7 @@ export function LineItemsEditor({ items, onChange, defaultTvaRate = 20, currency
             </div>
 
             <div className="text-right text-sm text-gray-600">
-              Sous-total: {(item.quantite * item.prix_unitaire).toFixed(2)} {currencySymbol} HT
+              Sous-total: {formatAmount(item.quantite * item.prix_unitaire)} {currencySymbol} HT
             </div>
           </div>
         ))}
@@ -122,15 +122,15 @@ export function LineItemsEditor({ items, onChange, defaultTvaRate = 20, currency
       <div className="border-t border-gray-200 pt-4 space-y-2">
         <div className="flex justify-between text-sm">
           <span className="text-gray-600">Total HT</span>
-          <span className="font-medium">{totals.totalHT.toFixed(2)} {currencySymbol}</span>
+          <span className="font-medium">{formatAmount(totals.totalHT)} {currencySymbol}</span>
         </div>
         <div className="flex justify-between text-sm">
           <span className="text-gray-600">TVA</span>
-          <span className="font-medium">{totals.totalTVA.toFixed(2)} {currencySymbol}</span>
+          <span className="font-medium">{formatAmount(totals.totalTVA)} {currencySymbol}</span>
         </div>
         <div className="flex justify-between text-base font-semibold">
           <span>Total TTC</span>
-          <span>{totals.totalTTC.toFixed(2)} {currencySymbol}</span>
+          <span>{formatAmount(totals.totalTTC)} {currencySymbol}</span>
         </div>
       </div>
     </div>

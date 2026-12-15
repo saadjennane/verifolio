@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { formatAmount } from '@/lib/utils/currency';
 import { createClient } from '@/lib/supabase/client';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { useRefreshTrigger } from '@/lib/hooks/useRefreshTrigger';
@@ -124,7 +125,7 @@ export function QuotesListTab() {
                     </div>
                     <div className="text-right">
                       <p className="font-medium text-gray-900">
-                        {Number(quote.total_ttc).toFixed(2)} {quote.devise}
+                        {formatAmount(quote.total_ttc)} {quote.devise}
                       </p>
                     </div>
                   </div>

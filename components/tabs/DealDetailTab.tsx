@@ -15,7 +15,7 @@ import { EntityTasksSection } from '@/components/tasks/EntityTasksSection';
 import { EntityEmailsSection } from '@/components/inbox/EntityEmailsSection';
 import { EntityAppointmentsSection } from '@/components/calendar/EntityAppointmentsSection';
 import { useTabsStore } from '@/lib/stores/tabs-store';
-import { getCurrencySymbol } from '@/lib/utils/currency';
+import { getCurrencySymbol, formatAmount as formatNumber } from '@/lib/utils/currency';
 import { getTagColorClass, type TagColor } from '@/lib/constants/badges-tags';
 import type { DealWithRelations } from '@/lib/deals';
 import type { EntityDocument } from '@/lib/supabase/types';
@@ -361,7 +361,7 @@ export function DealDetailTab({ dealId }: DealDetailTabProps) {
   function formatAmount(amount: number | null | undefined, currency: string = DEFAULT_CURRENCY) {
     if (!amount) return '-';
     const symbol = getCurrencySymbol(currency);
-    return `${Number(amount).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} ${symbol}`;
+    return `${formatNumber(amount)} ${symbol}`;
   }
 
   function handleBack() {

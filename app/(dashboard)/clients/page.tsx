@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { formatAmount } from '@/lib/utils/currency';
 import { createClient } from '@/lib/supabase/server';
 import { getUserId } from '@/lib/supabase/auth-helper';
 import { Button, Badge } from '@/components/ui';
@@ -81,7 +82,7 @@ export default async function ClientsPage() {
                     <div className="text-right">
                       {balance && balance.total_restant > 0 ? (
                         <p className="text-sm font-medium text-orange-600">
-                          {balance.total_restant.toFixed(2)} {currencySymbol} dû
+                          {formatAmount(balance.total_restant)} {currencySymbol} dû
                         </p>
                       ) : (
                         <p className="text-sm text-gray-400">À jour</p>

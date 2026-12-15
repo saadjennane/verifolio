@@ -8,6 +8,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
+import { formatAmount } from '@/lib/utils/currency';
 import { TableCell } from './table';
 import { STATUS_TONE_CLASSES, type StatusTone } from '@/lib/constants/statuses';
 import { SERVICE_TYPE_CONFIG, isServiceType } from '@/lib/constants/service-types';
@@ -232,7 +233,7 @@ export function ListCard({ children, className }: { children: ReactNode; classNa
 /** Montant formaté, aligné à droite par la cellule */
 export function formatMoney(amount: number | null | undefined, symbol: string): string {
   if (amount === null || amount === undefined || Number.isNaN(Number(amount))) return '—';
-  return `${Number(amount).toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${symbol}`;
+  return `${formatAmount(amount)}\u00a0${symbol}`;
 }
 
 /** « 2 déc. » pour l'année en cours, « 2 déc. 2025 » sinon */

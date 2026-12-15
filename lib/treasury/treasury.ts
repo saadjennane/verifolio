@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/client';
+import { listMovements } from './movements';
 import type {
   TreasuryMovement,
   TreasuryKPIs,
@@ -65,45 +66,14 @@ export async function listTreasuryMovements(
     return { success: false, error: 'Non authentifie' };
   }
 
-  let query = supabase
-    .from('treasury_movements')
-    .select('*')
-    .eq('user_id', userData.user.id)
-    .order('date', { ascending: false })
-    .order('created_at', { ascending: false });
-
-  if (filters?.from_date) {
-    query = query.gte('date', filters.from_date);
-  }
-  if (filters?.to_date) {
-    query = query.lte('date', filters.to_date);
-  }
-  if (filters?.direction) {
-    query = query.eq('direction', filters.direction);
-  }
-  if (filters?.movement_type) {
-    query = query.eq('movement_type', filters.movement_type);
-  }
-  if (filters?.payment_method) {
-    query = query.eq('payment_method', filters.payment_method);
-  }
-  if (filters?.counterpart_id) {
-    query = query.eq('counterpart_id', filters.counterpart_id);
-  }
-  if (filters?.search) {
-    query = query.or(
-      `reference.ilike.%${filters.search}%,notes.ilike.%${filters.search}%,counterpart_name.ilike.%${filters.search}%,document_numero.ilike.%${filters.search}%`
-    );
-  }
-
-  const { data, error } = await query;
+  const { data, error } = await listMovements(supabase, userData.user.id, filters ?? {});
 
   if (error) {
     console.error('listTreasuryMovements error:', error);
-    return { success: false, error: error.message };
+    return { success: false, error };
   }
 
-  return { success: true, data: data || [] };
+  return { success: true, data };
 }
 
 // ============================================================================

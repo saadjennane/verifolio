@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
+import { formatAmount } from '@/lib/utils/currency';
 import { useRouter } from 'next/navigation';
 import { Button, Select, Input, Checkbox } from '@/components/ui';
 import type { ProposalTemplate } from '@/lib/types/proposals';
@@ -600,7 +601,7 @@ export default function NewProposalPage() {
                     <div>
                       <span className="font-medium text-gray-900">{quote.numero}</span>
                       <span className="text-sm text-gray-500 ml-2">
-                        {new Date(quote.date_emission).toLocaleDateString('fr-FR')} - {quote.total_ttc.toFixed(2)} €
+                        {new Date(quote.date_emission).toLocaleDateString('fr-FR')} - {formatAmount(quote.total_ttc)} €
                       </span>
                     </div>
                   </label>

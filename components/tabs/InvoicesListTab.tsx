@@ -1,6 +1,7 @@
 'use client';
 
 import { useOverdueDelayDays } from '@/lib/hooks/useOverdueDelayDays';
+import { formatAmount } from '@/lib/utils/currency';
 
 import { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -129,7 +130,7 @@ export function InvoicesListTab() {
                     </div>
                     <div className="text-right">
                       <p className="font-medium text-gray-900">
-                        {Number(invoice.total_ttc).toFixed(2)} {invoice.devise}
+                        {formatAmount(invoice.total_ttc)} {invoice.devise}
                       </p>
                       {invoice.date_echeance && invoice.status !== 'payee' && (
                         <p className="text-xs text-gray-400">

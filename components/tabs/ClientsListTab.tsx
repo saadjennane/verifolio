@@ -10,7 +10,7 @@ import { Button, Badge, Input } from '@/components/ui';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { BulkActionBar } from '@/components/ui/BulkActionBar';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { getCurrencySymbol } from '@/lib/utils/currency';
+import { getCurrencySymbol, formatAmount } from '@/lib/utils/currency';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -396,7 +396,7 @@ export function ClientsListTab() {
                       <div className="text-right">
                         {balance && balance.total_restant > 0 ? (
                           <p className="text-sm font-medium text-orange-600 dark:text-orange-400">
-                            {Number(balance.total_restant).toFixed(2)} {getCurrencySymbol(currency)} du
+                            {formatAmount(balance.total_restant)} {getCurrencySymbol(currency)} du
                           </p>
                         ) : (
                           <p className="text-sm text-gray-400 dark:text-gray-500">A jour</p>

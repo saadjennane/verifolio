@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { listMovements } from '@/lib/treasury/movements';
 
 /**
  * GET /api/treasury/movements
@@ -17,53 +18,22 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url);
 
-    let query = supabase
-      .from('treasury_movements')
-      .select('*')
-      .eq('user_id', userData.user.id)
-      .order('date', { ascending: false })
-      .order('created_at', { ascending: false });
-
-    const fromDate = searchParams.get('from_date');
-    const toDate = searchParams.get('to_date');
-    const direction = searchParams.get('direction');
-    const movementType = searchParams.get('movement_type');
-    const paymentMethod = searchParams.get('payment_method');
-    const counterpartId = searchParams.get('counterpart_id');
-    const search = searchParams.get('search');
-
-    if (fromDate) {
-      query = query.gte('date', fromDate);
-    }
-    if (toDate) {
-      query = query.lte('date', toDate);
-    }
-    if (direction) {
-      query = query.eq('direction', direction);
-    }
-    if (movementType) {
-      query = query.eq('movement_type', movementType);
-    }
-    if (paymentMethod) {
-      query = query.eq('payment_method', paymentMethod);
-    }
-    if (counterpartId) {
-      query = query.eq('counterpart_id', counterpartId);
-    }
-    if (search) {
-      query = query.or(
-        `reference.ilike.%${search}%,notes.ilike.%${search}%,counterpart_name.ilike.%${search}%,document_numero.ilike.%${search}%`
-      );
-    }
-
-    const { data, error } = await query;
+    const { data, error } = await listMovements(supabase, userData.user.id, {
+      from_date: searchParams.get('from_date'),
+      to_date: searchParams.get('to_date'),
+      direction: searchParams.get('direction'),
+      movement_type: searchParams.get('movement_type'),
+      payment_method: searchParams.get('payment_method'),
+      counterpart_id: searchParams.get('counterpart_id'),
+      search: searchParams.get('search'),
+    });
 
     if (error) {
       console.error('GET /api/treasury/movements error:', error);
       return NextResponse.json({ error: 'Erreur lors du chargement' }, { status: 500 });
     }
 
-    return NextResponse.json({ data: data || [] });
+    return NextResponse.json({ data });
   } catch (error) {
     console.error('GET /api/treasury/movements error:', error);
     return NextResponse.json({ error: 'Erreur serveur' }, { status: 500 });

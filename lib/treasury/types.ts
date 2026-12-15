@@ -40,6 +40,8 @@ export interface TreasuryMovement {
   document_numero: string | null;
   document_type: DocumentType | null;
   mission_id: string | null;
+  /** Amount the document asks for (invoice net to collect, supplier invoice TTC) */
+  document_total?: number | null;
   created_at: string;
 }
 

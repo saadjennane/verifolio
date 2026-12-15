@@ -7,7 +7,7 @@ import { Badge, Button, Card } from '@/components/ui';
 import { EntityTasksSection } from '@/components/tasks/EntityTasksSection';
 import { EntityEmailsSection } from '@/components/inbox/EntityEmailsSection';
 import { EntityAppointmentsSection } from '@/components/calendar/EntityAppointmentsSection';
-import { getCurrencySymbol } from '@/lib/utils/currency';
+import { getCurrencySymbol, formatAmount } from '@/lib/utils/currency';
 import { Building2 } from 'lucide-react';
 import type { Client } from '@/lib/supabase/types';
 import type { CustomField } from '@/lib/types/settings';
@@ -366,13 +366,13 @@ export function ClientDetailTab({ clientId }: ClientDetailTabProps) {
                   <div className="grid grid-cols-3 gap-4 text-center">
                     <div>
                       <p className="text-lg font-semibold text-gray-900">
-                        {Number(balance.total_facture).toFixed(2)} {getCurrencySymbol(currency)}
+                        {formatAmount(balance.total_facture)} {getCurrencySymbol(currency)}
                       </p>
                       <p className="text-xs text-gray-500">Facturé</p>
                     </div>
                     <div>
                       <p className="text-lg font-semibold text-green-600">
-                        {Number(balance.total_paye).toFixed(2)} {getCurrencySymbol(currency)}
+                        {formatAmount(balance.total_paye)} {getCurrencySymbol(currency)}
                       </p>
                       <p className="text-xs text-gray-500">Payé</p>
                     </div>
@@ -382,7 +382,7 @@ export function ClientDetailTab({ clientId }: ClientDetailTabProps) {
                           Number(balance.total_restant) > 0 ? 'text-orange-600' : 'text-gray-400'
                         }`}
                       >
-                        {Number(balance.total_restant).toFixed(2)} {getCurrencySymbol(currency)}
+                        {formatAmount(balance.total_restant)} {getCurrencySymbol(currency)}
                       </p>
                       <p className="text-xs text-gray-500">Restant</p>
                     </div>
@@ -539,7 +539,7 @@ export function ClientDetailTab({ clientId }: ClientDetailTabProps) {
                       <div className="font-medium text-gray-900">{deal.title}</div>
                       {deal.estimated_amount && (
                         <p className="text-sm text-gray-500 mt-1">
-                          {Number(deal.estimated_amount).toFixed(2)} {getCurrencySymbol(currency)}
+                          {formatAmount(deal.estimated_amount)} {getCurrencySymbol(currency)}
                         </p>
                       )}
                     </div>

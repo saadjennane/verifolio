@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef, useCallback } from 'react';
 import type { QuoteWithClientAndItems, InvoiceWithClientAndItems, Company } from '@/lib/supabase/types';
-import { getCurrencySymbol } from '@/lib/utils/currency';
+import { getCurrencySymbol, formatAmount } from '@/lib/utils/currency';
 
 // Props for dynamic loading (authenticated users)
 interface DynamicPreviewProps {
@@ -195,9 +195,9 @@ function StaticDocumentPreview({
             <tr key={index} className="border-b border-gray-100">
               <td className="py-3 text-sm text-gray-900">{item.description}</td>
               <td className="py-3 text-sm text-gray-700 text-right">{Number(item.quantite)}</td>
-              <td className="py-3 text-sm text-gray-700 text-right">{Number(item.prix_unitaire).toFixed(2)} {currencySymbol}</td>
+              <td className="py-3 text-sm text-gray-700 text-right">{formatAmount(item.prix_unitaire)} {currencySymbol}</td>
               <td className="py-3 text-sm text-gray-700 text-right">{Number(item.tva_rate)}%</td>
-              <td className="py-3 text-sm text-gray-900 text-right font-medium">{Number(item.montant_ht).toFixed(2)} {currencySymbol}</td>
+              <td className="py-3 text-sm text-gray-900 text-right font-medium">{formatAmount(item.montant_ht)} {currencySymbol}</td>
             </tr>
           ))}
         </tbody>
@@ -208,15 +208,15 @@ function StaticDocumentPreview({
         <div className="w-64 space-y-2">
           <div className="flex justify-between text-sm">
             <span className="text-gray-500">Total HT</span>
-            <span className="text-gray-900">{Number(document.total_ht).toFixed(2)} {currencySymbol}</span>
+            <span className="text-gray-900">{formatAmount(document.total_ht)} {currencySymbol}</span>
           </div>
           <div className="flex justify-between text-sm">
             <span className="text-gray-500">TVA</span>
-            <span className="text-gray-900">{Number(document.total_tva).toFixed(2)} {currencySymbol}</span>
+            <span className="text-gray-900">{formatAmount(document.total_tva)} {currencySymbol}</span>
           </div>
           <div className="flex justify-between text-lg font-bold border-t border-gray-200 pt-2">
             <span className="text-blue-600">Total TTC</span>
-            <span className="text-blue-600">{Number(document.total_ttc).toFixed(2)} {currencySymbol}</span>
+            <span className="text-blue-600">{formatAmount(document.total_ttc)} {currencySymbol}</span>
           </div>
         </div>
       </div>
