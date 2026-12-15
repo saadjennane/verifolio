@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { applySoleContactRule } from '@/lib/contacts/sole-contact';
 import { createClient } from '@/lib/supabase/server';
 
 interface RouteContext {
@@ -166,7 +167,9 @@ export async function POST(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'Erreur serveur' }, { status: 500 });
     }
 
-    return NextResponse.json({ data: newLink }, { status: 201 });
+    const contactCount = await applySoleContactRule(supabase, clientId);
+
+    return NextResponse.json({ data: newLink, contactCount }, { status: 201 });
   } catch (error) {
     console.error('POST /api/clients/:id/contacts error:', error);
     return NextResponse.json({ error: 'Erreur serveur' }, { status: 500 });

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { applySoleContactRuleForContact } from '@/lib/contacts/sole-contact';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { Badge, Button, Card } from '@/components/ui';
 import { EntityTasksSection } from '@/components/tasks/EntityTasksSection';
@@ -240,6 +241,9 @@ export function ContactDetailTab({ contactId }: ContactDetailTabProps) {
       setShowDeleteConfirm(false);
       return;
     }
+
+    // The client's remaining contact may now be the only one
+    await applySoleContactRuleForContact(supabase, contact.id);
 
     const currentTab = tabs.find((t) => t.id === activeTabId);
     if (currentTab) {

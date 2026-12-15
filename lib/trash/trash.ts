@@ -1,4 +1,5 @@
 import { SupabaseClient } from '@supabase/supabase-js';
+import { applySoleContactRuleForContact } from '@/lib/contacts/sole-contact';
 import {
   TrashedItem,
   TrashEntityType,
@@ -305,6 +306,8 @@ export async function softDelete(
     console.error('Soft delete error:', error);
     return { success: false, error: error.message };
   }
+
+  if (tableName === 'contacts') await applySoleContactRuleForContact(supabase, entityId);
 
   return { success: true };
 }

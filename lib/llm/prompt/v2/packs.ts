@@ -55,6 +55,7 @@ export const PACKS_V2: Record<Domain, string> = {
   clients: `CLIENTS ET CONTACTS
 - « Où en est-on avec X ? » → get_client_overview (deals, missions, devis, factures, solde).
 - Un contact peut être lié à plusieurs clients ; le lien porte rôle, handles_billing, handles_ops, handles_management, is_primary. get_contact_for_context choisit le bon contact (FACTURATION, OPERATIONNEL, DIRECTION).
+- Règle : le seul contact d'un client gère tous les rôles (appliqué automatiquement). Quand un deuxième contact est lié, demande à l'utilisateur comment répartir les rôles, sans les deviner.
 - Les fournisseurs sont aussi des fiches clients.
 - Après une création, propose en UNE question les informations utiles manquantes (e-mail, téléphone, adresse, ICE…), sans insister.`,
 

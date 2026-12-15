@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { applySoleContactRule, SECOND_CONTACT_NOTICE } from '@/lib/contacts/sole-contact';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { Button, Input, PhoneInput, Textarea, Select } from '@/components/ui';
 import { ClientLinkCard, type ClientLinkData } from '@/components/contacts/ClientLinkCard';
@@ -296,6 +297,19 @@ export function ContactFormTab({ contactId }: ContactFormTabProps) {
           if (error) throw new Error('Erreur lors de la creation de la liaison');
         }
       }
+
+      // Sole-contact rule: a client's only contact handles every role
+      const touchedClients = new Set([
+        ...clientLinks.map((l) => l.clientId),
+        ...originalLinks.filter((l) => l.id && toDelete.includes(l.id)).map((l) => l.clientId),
+      ].filter(Boolean));
+      const addedClients = new Set(clientLinks.filter((l) => !l.id).map((l) => l.clientId));
+      let reassign = false;
+      for (const clientId of touchedClients) {
+        const count = await applySoleContactRule(supabase, clientId);
+        if (count === 2 && addedClients.has(clientId)) reassign = true;
+      }
+      if (reassign) window.alert(SECOND_CONTACT_NOTICE);
 
       // Close and navigate back
       const currentTab = tabs.find((t) => t.id === activeTabId);

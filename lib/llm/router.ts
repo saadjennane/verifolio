@@ -1,4 +1,5 @@
 import { SupabaseClient } from '@supabase/supabase-js';
+import { applySoleContactRule, SECOND_CONTACT_NOTICE } from '@/lib/contacts/sole-contact';
 import { invalidRecipients, parseRecipients, sendCustomEmail, sendDocumentEmail } from '@/lib/email/agentEmail';
 import { listInbox, getEmail, replyEmail, markEmailHandled } from '@/lib/gmail/tools';
 import { listCalendarEventsTool, findFreeSlotsTool, createCalendarEventTool } from '@/lib/calendar/tools';
@@ -2819,11 +2820,15 @@ async function linkContactToClient(
   const contactNom = (data.contact as { nom: string })?.nom;
   const clientNom = (data.client as { nom: string })?.nom;
   const roleInfo = data.role ? ` en tant que ${data.role}` : '';
+  const count = await applySoleContactRule(supabase, clientId);
+  const ruleInfo = count === 1
+    ? ' Seul contact du client : il gère tous les rôles (opérations, facturation, direction) et devient le contact principal.'
+    : count === 2 ? ` ${SECOND_CONTACT_NOTICE} Demande à l'utilisateur comment répartir les rôles.` : '';
 
   return {
     success: true,
     data,
-    message: `Contact "${contactNom}" lié au client "${clientNom}"${roleInfo}.`,
+    message: `Contact "${contactNom}" lié au client "${clientNom}"${roleInfo}.${ruleInfo}`,
   };
 }
 
@@ -2861,10 +2866,14 @@ async function unlinkContactFromClient(
     return { success: false, message: `Erreur: ${error.message}` };
   }
 
+  const count = await applySoleContactRule(supabase, clientId);
+
   return {
     success: true,
     data: { contact_id: contactId, client_id: clientId },
-    message: 'Lien contact-client supprimé.',
+    message: count === 1
+      ? 'Lien contact-client supprimé. Le contact restant gère désormais tous les rôles.'
+      : 'Lien contact-client supprimé.',
   };
 }
 
@@ -2974,10 +2983,13 @@ async function updateClientContact(
   }
 
   const contactNom = (data.contact as { nom: string })?.nom;
+  const count = await applySoleContactRule(supabase, clientId);
   return {
     success: true,
     data,
-    message: `Lien mis à jour pour "${contactNom}".`,
+    message: count === 1
+      ? `Lien mis à jour pour "${contactNom}". Seul contact du client : il garde tous les rôles.`
+      : `Lien mis à jour pour "${contactNom}".`,
   };
 }
 
