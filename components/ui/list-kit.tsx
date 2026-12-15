@@ -118,17 +118,27 @@ function colorFor(name: string): string {
   return AVATAR_COLORS[h % AVATAR_COLORS.length];
 }
 
+/** Pastille d'initiales seule, couleur stable par nom */
+export function InitialsAvatar({ name, size = 'sm' }: { name: string; size?: 'sm' | 'lg' }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'flex flex-none items-center justify-center rounded-full font-semibold text-white',
+        size === 'lg' ? 'h-14 w-14 text-lg' : 'h-7 w-7 text-[11px]'
+      )}
+      style={{ background: colorFor(name) }}
+    >
+      {initials(name)}
+    </span>
+  );
+}
+
 export function NameAvatar({ name, className }: { name: string | null | undefined; className?: string }) {
   if (!name) return <span className="text-muted-foreground">—</span>;
   return (
     <div className={cn('flex min-w-0 items-center gap-2.5', className)}>
-      <span
-        aria-hidden="true"
-        className="flex h-7 w-7 flex-none items-center justify-center rounded-full text-[11px] font-semibold text-white"
-        style={{ background: colorFor(name) }}
-      >
-        {initials(name)}
-      </span>
+      <InitialsAvatar name={name} />
       <span className="truncate" title={name}>{name}</span>
     </div>
   );
@@ -152,7 +162,15 @@ export function useGroupedView(storageKey: string, initial = true): [boolean, (v
   return [grouped, update];
 }
 
-export function GroupToggle({ grouped, onChange }: { grouped: boolean; onChange: (v: boolean) => void }) {
+export function GroupToggle({
+  grouped,
+  onChange,
+  groupedLabel = 'Par statut',
+}: {
+  grouped: boolean;
+  onChange: (v: boolean) => void;
+  groupedLabel?: string;
+}) {
   const item = (active: boolean) =>
     cn(
       'h-8 rounded-md px-3 text-[13px] font-medium transition-colors',
@@ -161,7 +179,7 @@ export function GroupToggle({ grouped, onChange }: { grouped: boolean; onChange:
   return (
     <div role="group" aria-label="Affichage" className="inline-flex rounded-lg border border-border bg-muted p-0.5">
       <button type="button" aria-pressed={grouped} className={item(grouped)} onClick={() => onChange(true)}>
-        Par statut
+        {groupedLabel}
       </button>
       <button type="button" aria-pressed={!grouped} className={item(!grouped)} onClick={() => onChange(false)}>
         Tout
@@ -224,4 +242,38 @@ export function formatShortDate(value: string | null | undefined): string {
   if (Number.isNaN(d.getTime())) return '—';
   const sameYear = d.getFullYear() === new Date().getFullYear();
   return d.toLocaleDateString('fr-FR', sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+// ---------------------------------------------------------------------------
+// Rôles d'un contact chez un client : pastilles pleine couleur
+// ---------------------------------------------------------------------------
+
+export interface ContactRoles {
+  is_primary?: boolean | null;
+  handles_ops?: boolean | null;
+  handles_billing?: boolean | null;
+  handles_commercial?: boolean | null;
+  handles_management?: boolean | null;
+}
+
+const ROLE_TAGS: { key: keyof ContactRoles; label: string; className: string }[] = [
+  { key: 'is_primary', label: 'Principal', className: 'bg-[#00c875] text-white' },
+  { key: 'handles_ops', label: 'Opérations', className: 'bg-[#0067d6] text-white' },
+  { key: 'handles_billing', label: 'Facturation', className: 'bg-[#fdab3d] text-[#323338]' },
+  { key: 'handles_commercial', label: 'Commercial', className: 'bg-[#8e4bd0] text-white' },
+  { key: 'handles_management', label: 'Direction', className: 'bg-[#676879] text-white' },
+];
+
+export function RoleTags({ roles, className }: { roles: ContactRoles; className?: string }) {
+  const active = ROLE_TAGS.filter((r) => roles[r.key]);
+  if (active.length === 0) return <span className="text-muted-foreground">—</span>;
+  return (
+    <div className={cn('flex flex-wrap gap-1', className)}>
+      {active.map((r) => (
+        <span key={r.key} className={cn('inline-flex h-6 items-center rounded-md px-2 text-[12px] font-medium', r.className)}>
+          {r.label}
+        </span>
+      ))}
+    </div>
+  );
 }
