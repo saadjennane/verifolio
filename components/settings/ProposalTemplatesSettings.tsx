@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { appConfirm } from '@/lib/ui/dialogs';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { Button, Badge } from '@/components/ui';
+import { ListCard } from '@/components/ui/list-kit';
 import { toast } from 'sonner';
 import { StructureTemplateModal } from '@/components/modals/StructureTemplateModal';
 
@@ -159,7 +160,7 @@ export function ProposalTemplatesSettings() {
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h2 className="text-lg font-semibold text-foreground">Templates de propositions</h2>
+          <h2 className="text-[15px] font-semibold text-foreground">Templates de propositions</h2>
           <p className="text-sm text-muted-foreground mt-1">
             Creez une proposition vide puis enregistrez-la comme template.
           </p>
@@ -170,7 +171,7 @@ export function ProposalTemplatesSettings() {
       </div>
 
       {error && (
-        <div className="mb-4 p-3 bg-destructive/10 border border-destructive/20 rounded-lg text-destructive text-sm flex items-center justify-between">
+        <div className="mb-4 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-destructive text-sm flex items-center justify-between">
           <span>{error}</span>
           <button
             onClick={() => setError('')}
@@ -182,9 +183,9 @@ export function ProposalTemplatesSettings() {
       )}
 
       {/* Info box */}
-      <div className="mb-6 p-4 bg-primary/5 border border-primary/20 rounded-lg">
+      <div className="mb-6 rounded-xl border border-[#0067d6]/30 bg-[#0067d6]/10 px-4 py-3">
         <div className="flex gap-3">
-          <svg className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg className="w-5 h-5 text-[#0067d6] flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
           <div className="text-sm text-foreground">
@@ -200,15 +201,15 @@ export function ProposalTemplatesSettings() {
 
       {/* Templates List */}
       {templates.length > 0 ? (
-        <div className="bg-card rounded-lg border border-border divide-y divide-border">
+        <ListCard className="divide-y divide-border">
           {templates.map((template) => (
             <div
               key={template.id}
-              className="p-4 hover:bg-accent/50 transition-colors"
+              className="px-5 py-3 hover:bg-muted/40 transition-colors"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3 flex-1 min-w-0">
-                  <div className="w-4 h-4 rounded-full bg-purple-500 flex-shrink-0" />
+                  <div className="w-4 h-4 rounded-full bg-[#8e4bd0] flex-shrink-0" />
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="font-medium text-foreground truncate">
@@ -233,7 +234,7 @@ export function ProposalTemplatesSettings() {
                   {!template.is_default && !template.is_system && (
                     <button
                       onClick={() => handleSetDefault(template.id)}
-                      className="p-2 text-muted-foreground hover:text-yellow-600 hover:bg-yellow-500/10 rounded-lg transition-colors"
+                      className="p-2 text-muted-foreground hover:text-[#b06506] hover:bg-muted rounded-lg transition-colors"
                       title="Definir par defaut"
                     >
                       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -275,22 +276,22 @@ export function ProposalTemplatesSettings() {
               </div>
             </div>
           ))}
-        </div>
+        </ListCard>
       ) : (
-        <div className="bg-card rounded-lg border border-border p-8 text-center">
+        <ListCard className="p-8 text-center">
           <div className="w-12 h-12 bg-muted rounded-full flex items-center justify-center mx-auto mb-4">
             <svg className="w-6 h-6 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
           </div>
-          <h3 className="text-lg font-medium text-foreground mb-2">Aucun template</h3>
+          <h3 className="text-[15px] font-semibold text-foreground mb-2">Aucun template</h3>
           <p className="text-muted-foreground mb-4">
             Creez votre premier template de proposition.
           </p>
           <Button onClick={handleCreateTemplate}>
             Creer un template
           </Button>
-        </div>
+        </ListCard>
       )}
 
       {/* Modal de sélection de structure */}

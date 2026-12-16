@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { appConfirm } from '@/lib/ui/dialogs';
 import { Button } from '@/components/ui';
+import { ListCard } from '@/components/ui/list-kit';
 import { ActivityVariablesEditor } from './ActivityVariablesEditor';
 
 interface JobProfile {
@@ -261,7 +262,7 @@ export function ActivitiesSettings() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
       </div>
     );
   }
@@ -278,14 +279,14 @@ export function ActivitiesSettings() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       {/* Message */}
       {message && (
         <div
-          className={`p-3 rounded-lg text-sm ${
+          className={`rounded-xl border px-4 py-3 text-sm ${
             message.type === 'success'
-              ? 'bg-green-50 text-green-700 border border-green-200'
-              : 'bg-red-50 text-red-700 border border-red-200'
+              ? 'border-[#00c875]/40 bg-[#00c875]/10 text-foreground'
+              : 'border-destructive/30 bg-destructive/10 text-destructive'
           }`}
         >
           {message.text}
@@ -293,9 +294,9 @@ export function ActivitiesSettings() {
       )}
 
       {/* Introduction */}
-      <div className="bg-white rounded-lg border border-gray-200 p-6">
-        <h2 className="text-lg font-medium text-gray-900 mb-2">Mes activités</h2>
-        <p className="text-sm text-gray-500">
+      <div className="flex flex-col gap-1">
+        <h2 className="text-[15px] font-semibold text-foreground">Mes activités</h2>
+        <p className="text-sm text-muted-foreground">
           Choisissez vos activités (casquettes). Elles serviront à adapter vos propositions avec des
           variables métier personnalisées.
         </p>
@@ -303,10 +304,10 @@ export function ActivitiesSettings() {
 
       {/* Activité par défaut */}
       {defaultActivity && (
-        <div className="bg-blue-50 rounded-lg border border-blue-200 p-4">
+        <div className="rounded-xl border border-[#0067d6]/30 bg-[#0067d6]/10 px-4 py-3">
           <div className="flex items-center gap-2">
             <svg
-              className="w-5 h-5 text-blue-600"
+              className="w-5 h-5 text-[#0067d6]"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -318,8 +319,8 @@ export function ActivitiesSettings() {
                 d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
               />
             </svg>
-            <span className="text-sm font-medium text-blue-800">Activité par défaut :</span>
-            <span className="text-sm text-blue-700">
+            <span className="text-sm font-medium text-foreground">Activité par défaut :</span>
+            <span className="text-sm text-muted-foreground">
               {defaultActivity.label_override || defaultActivity.job_profile.label}
             </span>
           </div>
@@ -327,11 +328,15 @@ export function ActivitiesSettings() {
       )}
 
       {/* Ajouter une activité */}
-      <div className="bg-white rounded-lg border border-gray-200 p-6">
-        <h3 className="text-sm font-medium text-gray-900 mb-3">Ajouter une activité</h3>
+      <section className="flex flex-col gap-3">
+        <div className="flex items-center gap-3">
+          <span aria-hidden="true" className="h-5 w-1 rounded-full bg-[#00c875]" />
+          <h3 className="text-[15px] font-semibold text-foreground">Ajouter une activité</h3>
+        </div>
+        <ListCard className="overflow-visible p-5">
 
         {activities.length >= MAX_ACTIVITIES ? (
-          <p className="text-sm text-amber-600">
+          <p className="text-sm text-[#b06506]">
             Vous avez atteint le maximum de {MAX_ACTIVITIES} activités.
           </p>
         ) : (
@@ -345,12 +350,12 @@ export function ActivitiesSettings() {
                   setSelectedProfileId('');
                 }}
                 placeholder="Rechercher un métier..."
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
               />
 
               {/* Dropdown des résultats */}
               {searchQuery && filteredProfiles.length > 0 && !selectedProfileId && (
-                <div className="absolute z-10 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-auto">
+                <div className="absolute z-10 mt-1 w-full rounded-lg border border-border bg-popover text-popover-foreground shadow-lg max-h-60 overflow-auto">
                   {filteredProfiles.map((profile) => (
                     <button
                       key={profile.id}
@@ -359,10 +364,10 @@ export function ActivitiesSettings() {
                         setSelectedProfileId(profile.id);
                         setSearchQuery(profile.label);
                       }}
-                      className="w-full text-left px-3 py-2 hover:bg-gray-50 flex items-center justify-between"
+                      className="w-full text-left px-3 py-2 hover:bg-muted/60 flex items-center justify-between"
                     >
-                      <span className="text-sm text-gray-900">{profile.label}</span>
-                      <span className="text-xs text-gray-400">
+                      <span className="text-sm text-foreground">{profile.label}</span>
+                      <span className="text-xs text-muted-foreground">
                         {CATEGORY_LABELS[profile.category] || profile.category}
                       </span>
                     </button>
@@ -371,8 +376,8 @@ export function ActivitiesSettings() {
               )}
 
               {searchQuery && filteredProfiles.length === 0 && !selectedProfileId && (
-                <div className="absolute z-10 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg p-3">
-                  <p className="text-sm text-gray-500">Aucun métier trouvé</p>
+                <div className="absolute z-10 mt-1 w-full rounded-lg border border-border bg-popover text-popover-foreground shadow-lg p-3">
+                  <p className="text-sm text-muted-foreground">Aucun métier trouvé</p>
                 </div>
               )}
             </div>
@@ -382,20 +387,22 @@ export function ActivitiesSettings() {
             </Button>
           </div>
         )}
-      </div>
+        </ListCard>
+      </section>
 
       {/* Liste des activités */}
-      <div className="bg-white rounded-lg border border-gray-200">
-        <div className="p-4 border-b border-gray-100">
-          <h3 className="text-sm font-medium text-gray-900">
-            Vos activités ({activities.length}/{MAX_ACTIVITIES})
-          </h3>
+      <section className="flex flex-col gap-3">
+        <div className="flex items-center gap-3">
+          <span aria-hidden="true" className="h-5 w-1 rounded-full bg-[#0067d6]" />
+          <h3 className="text-[15px] font-semibold text-foreground">Vos activités</h3>
+          <span className="text-[13px] text-muted-foreground">{activities.length}/{MAX_ACTIVITIES}</span>
         </div>
+        <ListCard>
 
         {activities.length === 0 ? (
           <div className="p-8 text-center">
             <svg
-              className="w-12 h-12 mx-auto text-gray-300 mb-3"
+              className="w-12 h-12 mx-auto text-muted-foreground/50 mb-3"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -407,15 +414,15 @@ export function ActivitiesSettings() {
                 d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
               />
             </svg>
-            <p className="text-gray-500 mb-2">Aucune activité configurée</p>
-            <p className="text-sm text-gray-400">Ajoutez votre première activité ci-dessus</p>
+            <p className="text-muted-foreground mb-2">Aucune activité configurée</p>
+            <p className="text-sm text-muted-foreground">Ajoutez votre première activité ci-dessus</p>
           </div>
         ) : (
-          <div className="divide-y divide-gray-100">
+          <div className="divide-y divide-border">
             {activities.map((activity) => (
               <div
                 key={activity.id}
-                className="p-4 flex items-center justify-between hover:bg-gray-50"
+                className="px-5 py-3 flex items-center justify-between hover:bg-muted/40"
               >
                 <div className="flex items-center gap-3 flex-1 min-w-0">
                   {/* Édition inline du label */}
@@ -425,7 +432,7 @@ export function ActivitiesSettings() {
                         type="text"
                         value={editingLabel}
                         onChange={(e) => setEditingLabel(e.target.value)}
-                        className="flex-1 rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="flex-1 rounded-md border border-border bg-card px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                         autoFocus
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') saveLabel(activity.id);
@@ -434,7 +441,7 @@ export function ActivitiesSettings() {
                       />
                       <button
                         onClick={() => saveLabel(activity.id)}
-                        className="text-green-600 hover:text-green-700"
+                        className="text-[#00854e] hover:opacity-80"
                         title="Enregistrer"
                       >
                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -448,7 +455,7 @@ export function ActivitiesSettings() {
                       </button>
                       <button
                         onClick={cancelEditing}
-                        className="text-gray-400 hover:text-gray-600"
+                        className="text-muted-foreground hover:text-foreground"
                         title="Annuler"
                       >
                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -465,21 +472,21 @@ export function ActivitiesSettings() {
                     <>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-medium text-gray-900 truncate">
+                          <span className="text-sm font-medium text-foreground truncate">
                             {activity.label_override || activity.job_profile.label}
                           </span>
                           {activity.label_override && (
-                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs text-gray-500 bg-gray-100">
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-xs text-muted-foreground bg-muted">
                               personnalisé
                             </span>
                           )}
                           {activity.is_default && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">
+                            <span className="inline-flex h-5 items-center rounded-md px-2 text-xs font-medium bg-[#0067d6] text-white">
                               Par défaut
                             </span>
                           )}
                         </div>
-                        <span className="text-xs text-gray-400">
+                        <span className="text-xs text-muted-foreground">
                           {activity.label_override
                             ? `${activity.job_profile.label} · ${CATEGORY_LABELS[activity.job_profile.category] || activity.job_profile.category}`
                             : CATEGORY_LABELS[activity.job_profile.category] || activity.job_profile.category}
@@ -496,7 +503,7 @@ export function ActivitiesSettings() {
                       <button
                         onClick={() => handleSetDefault(activity.id)}
                         disabled={saving}
-                        className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
+                        className="p-1.5 text-muted-foreground hover:text-[#0067d6] hover:bg-muted rounded transition-colors"
                         title="Définir par défaut"
                       >
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -512,7 +519,7 @@ export function ActivitiesSettings() {
 
                     <button
                       onClick={() => setEditingVariablesActivity(activity)}
-                      className="p-1.5 text-gray-400 hover:text-purple-600 hover:bg-purple-50 rounded transition-colors"
+                      className="p-1.5 text-muted-foreground hover:text-[#8e4bd0] hover:bg-muted rounded transition-colors"
                       title="Configurer les variables"
                     >
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -527,7 +534,7 @@ export function ActivitiesSettings() {
 
                     <button
                       onClick={() => startEditing(activity)}
-                      className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors"
+                      className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded transition-colors"
                       title="Renommer"
                     >
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -544,7 +551,7 @@ export function ActivitiesSettings() {
                       <button
                         onClick={() => resetLabel(activity.id)}
                         disabled={saving}
-                        className="p-1.5 text-gray-400 hover:text-amber-600 hover:bg-amber-50 rounded transition-colors"
+                        className="p-1.5 text-muted-foreground hover:text-[#b06506] hover:bg-muted rounded transition-colors"
                         title="Réinitialiser le nom"
                       >
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -561,7 +568,7 @@ export function ActivitiesSettings() {
                     <button
                       onClick={() => handleDelete(activity.id)}
                       disabled={saving}
-                      className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
+                      className="p-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded transition-colors"
                       title="Supprimer"
                     >
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -579,7 +586,8 @@ export function ActivitiesSettings() {
             ))}
           </div>
         )}
-      </div>
+        </ListCard>
+      </section>
     </div>
   );
 }

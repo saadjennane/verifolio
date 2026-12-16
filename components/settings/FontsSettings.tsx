@@ -58,7 +58,7 @@ export function FontsSettings() {
   const currentFont = fonts.find((f) => f.id === selectedFont) || fonts[0];
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       {/* Font Selection */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         {fonts.map((font) => (
@@ -66,16 +66,16 @@ export function FontsSettings() {
             key={font.id}
             onClick={() => setSelectedFont(font.id)}
             className={`
-              relative p-4 rounded-lg border-2 transition-all text-left
+              relative p-4 rounded-xl border-2 transition-all text-left
               ${selectedFont === font.id
-                ? 'border-blue-500 bg-blue-50 dark:bg-blue-950'
+                ? 'border-primary bg-primary/10'
                 : 'border-border hover:border-muted-foreground/50 bg-card'
               }
             `}
           >
             {selectedFont === font.id && (
-              <div className="absolute top-2 right-2 w-5 h-5 bg-blue-500 rounded-full flex items-center justify-center">
-                <Check className="w-3 h-3 text-white" />
+              <div className="absolute top-2 right-2 w-5 h-5 bg-primary rounded-full flex items-center justify-center">
+                <Check className="w-3 h-3 text-primary-foreground" />
               </div>
             )}
             <span className={`text-lg font-semibold block ${font.className}`}>
@@ -89,7 +89,7 @@ export function FontsSettings() {
       </div>
 
       {/* Description */}
-      <div className="p-4 bg-muted rounded-lg border border-border">
+      <div className="rounded-xl border border-border bg-muted/50 px-4 py-3">
         <p className="text-sm text-muted-foreground">
           <span className="font-medium text-foreground">{currentFont.name}:</span> {currentFont.description}
         </p>
@@ -98,8 +98,8 @@ export function FontsSettings() {
       {/* Preview Area */}
       <div className={`${currentFont.className} bg-card rounded-xl border border-border overflow-hidden`}>
         {/* Preview Header */}
-        <div className="px-6 py-4 border-b border-border bg-muted">
-          <span className="text-sm font-medium text-muted-foreground">APERÇU EN DIRECT</span>
+        <div className="px-5 py-3 border-b border-border bg-muted/50">
+          <span className="text-xs font-semibold tracking-wide text-muted-foreground">APERÇU EN DIRECT</span>
         </div>
 
         <div className="p-6 space-y-8">

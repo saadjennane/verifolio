@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { appConfirm } from '@/lib/ui/dialogs';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { Button, Badge, Input } from '@/components/ui';
+import { ListCard } from '@/components/ui/list-kit';
 import type { BriefTemplate } from '@/lib/briefs/types';
 import { NewBriefTemplateWizard } from '@/components/briefs/NewBriefTemplateWizard';
 import type { BriefThemeColor } from '@/lib/briefs/themes';
@@ -257,7 +258,7 @@ export function BriefTemplatesSettings() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
       </div>
     );
   }
@@ -276,8 +277,8 @@ export function BriefTemplatesSettings() {
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h2 className="text-lg font-semibold text-gray-900">Templates de briefs</h2>
-          <p className="text-sm text-gray-500 mt-1">
+          <h2 className="text-[15px] font-semibold text-foreground">Templates de briefs</h2>
+          <p className="text-sm text-muted-foreground mt-1">
             Gerez vos templates pour creer des briefs rapidement.
           </p>
         </div>
@@ -287,11 +288,11 @@ export function BriefTemplatesSettings() {
       </div>
 
       {error && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm flex items-center justify-between">
+        <div className="mb-4 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-destructive text-sm flex items-center justify-between">
           <span>{error}</span>
           <button
             onClick={() => setError('')}
-            className="text-red-500 hover:text-red-700"
+            className="text-destructive hover:opacity-80"
           >
             x
           </button>
@@ -300,11 +301,11 @@ export function BriefTemplatesSettings() {
 
       {/* Templates List */}
       {templates.length > 0 ? (
-        <div className="bg-white rounded-lg border border-gray-200 divide-y divide-gray-200">
+        <ListCard className="divide-y divide-border">
           {templates.map((template) => (
             <div
               key={template.id}
-              className="p-4 hover:bg-gray-50 transition-colors"
+              className="px-5 py-3 hover:bg-muted/40 transition-colors"
             >
               {editingId === template.id ? (
                 // Edit mode
@@ -337,10 +338,10 @@ export function BriefTemplatesSettings() {
                 // View mode
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3 flex-1 min-w-0">
-                    <div className="w-4 h-4 rounded-full bg-blue-500 flex-shrink-0" />
+                    <div className="w-4 h-4 rounded-full bg-[#0067d6] flex-shrink-0" />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="font-medium text-gray-900 truncate">
+                        <span className="font-medium text-foreground truncate">
                           {template.name}
                         </span>
                         {template.is_default && (
@@ -348,7 +349,7 @@ export function BriefTemplatesSettings() {
                         )}
                       </div>
                       {template.description && (
-                        <p className="text-sm text-gray-500 truncate">
+                        <p className="text-sm text-muted-foreground truncate">
                           {template.description}
                         </p>
                       )}
@@ -359,7 +360,7 @@ export function BriefTemplatesSettings() {
                     {!template.is_default && (
                       <button
                         onClick={() => handleSetDefault(template.id)}
-                        className="p-2 text-gray-400 hover:text-yellow-600 hover:bg-yellow-50 rounded-lg transition-colors"
+                        className="p-2 text-muted-foreground hover:text-[#b06506] hover:bg-muted rounded-lg transition-colors"
                         title="Definir par defaut"
                       >
                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -374,7 +375,7 @@ export function BriefTemplatesSettings() {
                         title: template.name,
                         entityId: template.id,
                       }, true)}
-                      className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                      className="p-2 text-muted-foreground hover:text-primary hover:bg-muted rounded-lg transition-colors"
                       title="Editer les questions"
                     >
                       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -383,7 +384,7 @@ export function BriefTemplatesSettings() {
                     </button>
                     <button
                       onClick={() => startEditing(template)}
-                      className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                      className="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors"
                       title="Modifier le nom"
                     >
                       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -393,11 +394,11 @@ export function BriefTemplatesSettings() {
                     <button
                       onClick={() => handleDuplicate(template.id)}
                       disabled={duplicatingId === template.id}
-                      className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors disabled:opacity-50"
+                      className="p-2 text-muted-foreground hover:text-primary hover:bg-muted rounded-lg transition-colors disabled:opacity-50"
                       title="Dupliquer"
                     >
                       {duplicatingId === template.id ? (
-                        <div className="w-4 h-4 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
+                        <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
                       ) : (
                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
@@ -407,11 +408,11 @@ export function BriefTemplatesSettings() {
                     <button
                       onClick={() => handleDelete(template.id)}
                       disabled={deletingId === template.id}
-                      className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
+                      className="p-2 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors disabled:opacity-50"
                       title="Supprimer"
                     >
                       {deletingId === template.id ? (
-                        <div className="w-4 h-4 border-2 border-red-400 border-t-transparent rounded-full animate-spin" />
+                        <div className="w-4 h-4 border-2 border-destructive border-t-transparent rounded-full animate-spin" />
                       ) : (
                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -423,12 +424,12 @@ export function BriefTemplatesSettings() {
               )}
             </div>
           ))}
-        </div>
+        </ListCard>
       ) : (
         // Empty state
-        <div className="bg-white rounded-lg border border-gray-200 p-8 text-center">
+        <ListCard className="p-8 text-center">
           <svg
-            className="w-12 h-12 mx-auto text-gray-300 mb-4"
+            className="w-12 h-12 mx-auto text-muted-foreground/50 mb-4"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -440,14 +441,14 @@ export function BriefTemplatesSettings() {
               d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
             />
           </svg>
-          <p className="text-gray-500 mb-4">Aucun template de brief pour le moment</p>
-          <p className="text-sm text-gray-400 mb-6">
+          <p className="text-muted-foreground mb-4">Aucun template de brief pour le moment</p>
+          <p className="text-sm text-muted-foreground mb-6">
             Creez votre premier template pour commencer a utiliser les briefs.
           </p>
           <Button onClick={() => setShowWizard(true)}>
             Creer un template
           </Button>
-        </div>
+        </ListCard>
       )}
 
     </div>

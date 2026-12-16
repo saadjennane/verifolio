@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { appConfirm } from '@/lib/ui/dialogs';
 import { Button } from '@/components/ui';
+import { ListCard } from '@/components/ui/list-kit';
 import type { CustomField } from '@/lib/types/settings';
 
 // Copy icon component
@@ -383,20 +384,20 @@ export function CustomFieldsSettings() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       {/* Message */}
       {message && (
         <div
-          className={`p-3 rounded-lg text-sm ${
+          className={`rounded-xl border px-4 py-3 text-sm ${
             message.type === 'success'
-              ? 'bg-green-50 text-green-700 border border-green-200'
-              : 'bg-red-50 text-red-700 border border-red-200'
+              ? 'border-[#00c875]/40 bg-[#00c875]/10 text-foreground'
+              : 'border-destructive/30 bg-destructive/10 text-destructive'
           }`}
         >
           {message.text}
@@ -406,7 +407,7 @@ export function CustomFieldsSettings() {
       {/* Header with Add Button */}
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-muted-foreground">
             Créez des champs personnalisés et choisissez où ils s'appliquent.
           </p>
         </div>
@@ -417,15 +418,15 @@ export function CustomFieldsSettings() {
 
       {/* New/Edit Field Form */}
       {showForm && (
-        <div className="bg-white rounded-lg border border-blue-200 p-6">
-          <h3 className="text-sm font-medium text-gray-900 mb-4">
+        <ListCard className="border-primary/40 p-5">
+          <h3 className="text-[15px] font-semibold text-foreground mb-4">
             {editingField ? 'Modifier le champ' : 'Nouveau champ personnalisé'}
           </h3>
 
           <div className="space-y-4">
             {/* Label */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 Libellé *
               </label>
               <input
@@ -433,17 +434,17 @@ export function CustomFieldsSettings() {
                 value={formData.label}
                 onChange={e => setFormData(prev => ({ ...prev, label: e.target.value }))}
                 disabled={!!editingField}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-500"
+                className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:bg-muted disabled:text-muted-foreground"
                 placeholder="Ex: ICE, SIRET, TVA Intracommunautaire..."
               />
               {editingField && (
-                <p className="text-xs text-gray-500 mt-1">Le libellé ne peut pas être modifié</p>
+                <p className="text-xs text-muted-foreground mt-1">Le libellé ne peut pas être modifié</p>
               )}
             </div>
 
             {/* Applies to checkboxes */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label className="mb-2 block text-xs font-medium text-muted-foreground">
                 S'applique à *
               </label>
               <div className="flex flex-wrap gap-4">
@@ -455,9 +456,9 @@ export function CustomFieldsSettings() {
                       ...prev,
                       appliesTo: { ...prev.appliesTo, company: e.target.checked }
                     }))}
-                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                    className="h-4 w-4 rounded border-border accent-primary"
                   />
-                  <span className="text-sm text-gray-700">Mon entreprise</span>
+                  <span className="text-sm text-foreground">Mon entreprise</span>
                 </label>
 
                 <label className="flex items-center gap-2 cursor-pointer">
@@ -468,9 +469,9 @@ export function CustomFieldsSettings() {
                       ...prev,
                       appliesTo: { ...prev.appliesTo, client: e.target.checked }
                     }))}
-                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                    className="h-4 w-4 rounded border-border accent-primary"
                   />
-                  <span className="text-sm text-gray-700">Clients</span>
+                  <span className="text-sm text-foreground">Clients</span>
                 </label>
 
                 <label className="flex items-center gap-2 cursor-pointer">
@@ -481,9 +482,9 @@ export function CustomFieldsSettings() {
                       ...prev,
                       appliesTo: { ...prev.appliesTo, supplier: e.target.checked }
                     }))}
-                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                    className="h-4 w-4 rounded border-border accent-primary"
                   />
-                  <span className="text-sm text-gray-700">Fournisseurs</span>
+                  <span className="text-sm text-foreground">Fournisseurs</span>
                 </label>
               </div>
             </div>
@@ -491,14 +492,14 @@ export function CustomFieldsSettings() {
             {/* Company value */}
             {formData.appliesTo.company && (
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">
                   Valeur pour mon entreprise *
                 </label>
                 <input
                   type="text"
                   value={formData.companyValue}
                   onChange={e => setFormData(prev => ({ ...prev, companyValue: e.target.value }))}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                   placeholder="Saisissez la valeur"
                 />
               </div>
@@ -506,12 +507,12 @@ export function CustomFieldsSettings() {
 
             {/* Info */}
             {formData.appliesTo.client && (
-              <p className="text-xs text-gray-500 bg-gray-50 p-2 rounded">
+              <p className="text-xs text-muted-foreground bg-muted/50 px-3 py-2 rounded-lg">
                 Pour les clients, la valeur sera saisie sur chaque fiche client.
               </p>
             )}
             {formData.appliesTo.supplier && (
-              <p className="text-xs text-gray-500 bg-gray-50 p-2 rounded">
+              <p className="text-xs text-muted-foreground bg-muted/50 px-3 py-2 rounded-lg">
                 Pour les fournisseurs, la valeur sera saisie sur chaque fiche fournisseur.
               </p>
             )}
@@ -525,42 +526,46 @@ export function CustomFieldsSettings() {
               {saving ? 'Enregistrement...' : editingField ? 'Enregistrer' : 'Créer'}
             </Button>
           </div>
-        </div>
+        </ListCard>
       )}
 
       {/* Fields List */}
-      <div className="bg-white rounded-lg border border-gray-200 p-6">
-        <h2 className="text-lg font-medium text-gray-900 mb-4">
-          Champs personnalisés
-        </h2>
+      <section className="flex flex-col gap-3">
+        <div className="flex items-center gap-3">
+          <span aria-hidden="true" className="h-5 w-1 rounded-full bg-[#0067d6]" />
+          <h2 className="text-[15px] font-semibold text-foreground">Champs personnalisés</h2>
+          <span className="text-[13px] text-muted-foreground">{fields.length}</span>
+        </div>
 
         {fields.length === 0 ? (
-          <p className="text-sm text-gray-400 italic">Aucun champ personnalisé créé</p>
+          <ListCard className="px-5 py-8 text-center">
+            <p className="text-sm text-muted-foreground">Aucun champ personnalisé créé</p>
+          </ListCard>
         ) : (
-          <div className="space-y-3">
+          <ListCard className="divide-y divide-border">
             {fields.map(field => (
               <div
                 key={field.key}
-                className="p-4 rounded-lg border border-gray-200 bg-gray-50"
+                className="px-5 py-3 hover:bg-muted/40"
               >
                 <div className="flex items-start justify-between gap-4">
                   {/* Field info */}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-2">
-                      <span className="font-medium text-gray-900">{field.label}</span>
+                      <span className="font-medium text-foreground">{field.label}</span>
                       <div className="flex gap-1">
                         {field.appliesTo.company && (
-                          <span className="text-xs bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded">
+                          <span className="inline-flex h-5 items-center rounded-md px-1.5 text-xs font-medium bg-[#0067d6] text-white">
                             Entreprise
                           </span>
                         )}
                         {field.appliesTo.client && (
-                          <span className="text-xs bg-green-100 text-green-700 px-1.5 py-0.5 rounded">
+                          <span className="inline-flex h-5 items-center rounded-md px-1.5 text-xs font-medium bg-[#00c875] text-[#1f2024]">
                             Clients
                           </span>
                         )}
                         {field.appliesTo.supplier && (
-                          <span className="text-xs bg-orange-100 text-orange-700 px-1.5 py-0.5 rounded">
+                          <span className="inline-flex h-5 items-center rounded-md px-1.5 text-xs font-medium bg-[#fdab3d] text-[#1f2024]">
                             Fournisseurs
                           </span>
                         )}
@@ -570,15 +575,15 @@ export function CustomFieldsSettings() {
                     {/* Company value (read-only display as sub-text) */}
                     {field.appliesTo.company && field.companyValue && (
                       <div className="flex items-center gap-1.5 mt-1">
-                        <span className="text-sm text-gray-500 font-mono">
+                        <span className="text-sm text-muted-foreground font-mono">
                           {field.companyValue}
                         </span>
                         <button
                           onClick={() => copyToClipboard(field.companyValue!, field.key)}
                           className={`p-0.5 rounded transition-colors ${
                             copiedKey === field.key
-                              ? 'text-green-600'
-                              : 'text-gray-400 hover:text-blue-600'
+                              ? 'text-[#00854e]'
+                              : 'text-muted-foreground hover:text-primary'
                           }`}
                           title={copiedKey === field.key ? 'Copié !' : 'Copier'}
                         >
@@ -596,7 +601,7 @@ export function CustomFieldsSettings() {
                   <div className="flex items-center gap-1">
                     <button
                       onClick={() => handleEdit(field)}
-                      className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
+                      className="p-1.5 text-muted-foreground hover:text-primary hover:bg-muted rounded transition-colors"
                       title="Modifier"
                     >
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -605,7 +610,7 @@ export function CustomFieldsSettings() {
                     </button>
                     <button
                       onClick={() => handleDeleteField(field)}
-                      className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
+                      className="p-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded transition-colors"
                       title="Supprimer"
                     >
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -616,9 +621,9 @@ export function CustomFieldsSettings() {
                 </div>
               </div>
             ))}
-          </div>
+          </ListCard>
         )}
-      </div>
+      </section>
     </div>
   );
 }

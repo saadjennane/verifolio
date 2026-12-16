@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { Button, Input, PhoneInput } from '@/components/ui';
+import { ListCard } from '@/components/ui/list-kit';
 import { useSettingsCompletionStore } from '@/lib/stores/settings-completion-store';
 
 interface UserProfile {
@@ -106,29 +107,27 @@ export function ProfileSettings() {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-lg font-medium text-foreground">Mon profil</h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          Gérez vos informations personnelles
-        </p>
-      </div>
-
+    <div className="flex flex-col gap-6">
       {message && (
         <div
-          className={`p-3 rounded-lg text-sm ${
+          className={`rounded-xl border px-4 py-3 text-sm ${
             message.type === 'success'
-              ? 'bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400'
-              : 'bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-400'
+              ? 'border-[#00c875]/40 bg-[#00c875]/10 text-foreground'
+              : 'border-destructive/30 bg-destructive/10 text-destructive'
           }`}
         >
           {message.text}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-8">
         {/* Photo de profil */}
-        <div className="flex items-center gap-6">
+        <section className="flex flex-col gap-3">
+        <div className="flex items-center gap-3">
+          <span aria-hidden="true" className="h-5 w-1 rounded-full bg-[#8e4bd0]" />
+          <h2 className="text-[15px] font-semibold text-foreground">Photo</h2>
+        </div>
+        <ListCard className="flex items-center gap-6 p-5">
           <div
             onClick={handlePhotoClick}
             className="relative w-24 h-24 rounded-full bg-muted flex items-center justify-center cursor-pointer hover:opacity-80 transition-opacity overflow-hidden border-2 border-border"
@@ -198,9 +197,16 @@ export function ProfileSettings() {
               </button>
             )}
           </div>
-        </div>
+        </ListCard>
+        </section>
 
         {/* Informations personnelles */}
+        <section className="flex flex-col gap-3">
+        <div className="flex items-center gap-3">
+          <span aria-hidden="true" className="h-5 w-1 rounded-full bg-[#0067d6]" />
+          <h2 className="text-[15px] font-semibold text-foreground">Informations personnelles</h2>
+        </div>
+        <ListCard className="flex flex-col gap-4 p-5">
         <div className="grid grid-cols-2 gap-4">
           <Input
             label="Prénom"
@@ -255,9 +261,11 @@ export function ProfileSettings() {
             </span>
           </div>
         </div>
+        </ListCard>
+        </section>
 
         {/* Actions */}
-        <div className="flex justify-end pt-4 border-t border-border">
+        <div className="flex justify-end">
           <Button type="submit" disabled={saving}>
             {saving ? 'Enregistrement...' : 'Enregistrer'}
           </Button>

@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { appConfirm } from '@/lib/ui/dialogs';
 import { Button } from '@/components/ui';
+import { ListCard } from '@/components/ui/list-kit';
 
 interface ActivityVariable {
   id: string;
@@ -259,31 +260,31 @@ export function ActivityVariablesEditor({
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <button
             onClick={onClose}
-            className="text-sm text-gray-500 hover:text-gray-700 mb-2 flex items-center gap-1"
+            className="text-sm text-muted-foreground hover:text-foreground mb-2 flex items-center gap-1"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
             </svg>
             Retour aux activités
           </button>
-          <h2 className="text-lg font-medium text-gray-900">Variables : {activityLabel}</h2>
-          <p className="text-sm text-gray-500 mt-1">
+          <h2 className="text-[15px] font-semibold text-foreground">Variables : {activityLabel}</h2>
+          <p className="text-sm text-muted-foreground mt-1">
             Configurez les variables qui seront utilisées dans vos propositions
           </p>
         </div>
-        <span className="text-sm text-gray-500">
+        <span className="text-sm text-muted-foreground">
           {variables.length} / {MAX_VARIABLES} variables
         </span>
       </div>
@@ -291,10 +292,10 @@ export function ActivityVariablesEditor({
       {/* Message */}
       {message && (
         <div
-          className={`p-3 rounded-lg text-sm ${
+          className={`rounded-xl border px-4 py-3 text-sm ${
             message.type === 'success'
-              ? 'bg-green-50 text-green-700 border border-green-200'
-              : 'bg-red-50 text-red-700 border border-red-200'
+              ? 'border-[#00c875]/40 bg-[#00c875]/10 text-foreground'
+              : 'border-destructive/30 bg-destructive/10 text-destructive'
           }`}
         >
           {message.text}
@@ -302,19 +303,19 @@ export function ActivityVariablesEditor({
       )}
 
       {/* Liste des variables */}
-      <div className="bg-white rounded-lg border border-gray-200">
+      <ListCard>
         {variables.length === 0 ? (
           <div className="p-8 text-center">
-            <p className="text-gray-500 mb-2">Aucune variable configurée</p>
-            <p className="text-sm text-gray-400">Ajoutez votre première variable ci-dessous</p>
+            <p className="text-muted-foreground mb-2">Aucune variable configurée</p>
+            <p className="text-sm text-muted-foreground">Ajoutez votre première variable ci-dessous</p>
           </div>
         ) : (
-          <div className="divide-y divide-gray-100">
+          <div className="divide-y divide-border">
             {variables.map((variable, index) => (
               <div
                 key={variable.id}
-                className={`p-4 flex items-center gap-4 ${
-                  !variable.is_active ? 'bg-gray-50 opacity-60' : ''
+                className={`px-5 py-3 flex items-center gap-4 ${
+                  !variable.is_active ? 'bg-muted/50 opacity-60' : ''
                 }`}
               >
                 {/* Boutons up/down */}
@@ -322,7 +323,7 @@ export function ActivityVariablesEditor({
                   <button
                     onClick={() => moveVariable(variable.id, 'up')}
                     disabled={index === 0 || saving}
-                    className="p-1 text-gray-400 hover:text-gray-600 disabled:opacity-30"
+                    className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
                     title="Monter"
                   >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -332,7 +333,7 @@ export function ActivityVariablesEditor({
                   <button
                     onClick={() => moveVariable(variable.id, 'down')}
                     disabled={index === variables.length - 1 || saving}
-                    className="p-1 text-gray-400 hover:text-gray-600 disabled:opacity-30"
+                    className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
                     title="Descendre"
                   >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -349,7 +350,7 @@ export function ActivityVariablesEditor({
                         type="text"
                         value={editingLabel}
                         onChange={(e) => setEditingLabel(e.target.value)}
-                        className="flex-1 rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="flex-1 rounded-md border border-border bg-card px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                         autoFocus
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') saveLabel(variable.id);
@@ -358,7 +359,7 @@ export function ActivityVariablesEditor({
                       />
                       <button
                         onClick={() => saveLabel(variable.id)}
-                        className="text-green-600 hover:text-green-700"
+                        className="text-[#00854e] hover:opacity-80"
                       >
                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
@@ -366,7 +367,7 @@ export function ActivityVariablesEditor({
                       </button>
                       <button
                         onClick={() => setEditingId(null)}
-                        className="text-gray-400 hover:text-gray-600"
+                        className="text-muted-foreground hover:text-foreground"
                       >
                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -375,17 +376,17 @@ export function ActivityVariablesEditor({
                     </div>
                   ) : (
                     <div
-                      className="cursor-pointer hover:text-blue-600"
+                      className="cursor-pointer hover:text-primary"
                       onClick={() => startEditing(variable)}
                       title="Cliquer pour modifier"
                     >
-                      <span className="text-sm font-medium text-gray-900">{variable.label}</span>
+                      <span className="text-sm font-medium text-foreground">{variable.label}</span>
                       {variable.source === 'seed' && (
-                        <span className="ml-2 text-xs text-gray-400">(prédéfinie)</span>
+                        <span className="ml-2 text-xs text-muted-foreground">(prédéfinie)</span>
                       )}
                     </div>
                   )}
-                  <span className="text-xs text-gray-400">{variable.key}</span>
+                  <span className="text-xs text-muted-foreground">{variable.key}</span>
                 </div>
 
                 {/* Type */}
@@ -393,7 +394,7 @@ export function ActivityVariablesEditor({
                   value={variable.type}
                   onChange={(e) => handleTypeChange(variable.id, e.target.value)}
                   disabled={saving}
-                  className="text-sm rounded border border-gray-300 px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="text-sm rounded-md border border-border bg-card px-2 py-1 text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                 >
                   <option value="text">{TYPE_LABELS.text}</option>
                   <option value="number">{TYPE_LABELS.number}</option>
@@ -404,14 +405,14 @@ export function ActivityVariablesEditor({
                 <button
                   onClick={() => handleToggleActive(variable.id, variable.is_active)}
                   disabled={saving}
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                    variable.is_active ? 'bg-blue-600' : 'bg-gray-200'
+                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
+                    variable.is_active ? 'bg-primary' : 'bg-muted-foreground/30'
                   }`}
                   title={variable.is_active ? 'Désactiver' : 'Activer'}
                 >
                   <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                      variable.is_active ? 'translate-x-6' : 'translate-x-1'
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                      variable.is_active ? 'translate-x-4' : 'translate-x-0.5'
                     }`}
                   />
                 </button>
@@ -420,7 +421,7 @@ export function ActivityVariablesEditor({
                 <button
                   onClick={() => handleDelete(variable.id)}
                   disabled={saving}
-                  className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
+                  className="p-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded transition-colors"
                   title="Supprimer"
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -436,30 +437,30 @@ export function ActivityVariablesEditor({
             ))}
           </div>
         )}
-      </div>
+      </ListCard>
 
       {/* Formulaire d'ajout */}
       {showAddForm ? (
-        <div className="bg-white rounded-lg border border-gray-200 p-4">
-          <h3 className="text-sm font-medium text-gray-900 mb-3">Nouvelle variable</h3>
+        <ListCard className="p-5">
+          <h3 className="text-[15px] font-semibold text-foreground mb-3">Nouvelle variable</h3>
           <div className="flex gap-3 items-end">
             <div className="flex-1">
-              <label className="block text-xs text-gray-500 mb-1">Label</label>
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">Label</label>
               <input
                 type="text"
                 value={newLabel}
                 onChange={(e) => setNewLabel(e.target.value)}
                 placeholder="Ex: Durée de la mission"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                 autoFocus
               />
             </div>
             <div className="w-40">
-              <label className="block text-xs text-gray-500 mb-1">Type</label>
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">Type</label>
               <select
                 value={newType}
                 onChange={(e) => setNewType(e.target.value as 'text' | 'number' | 'date_or_period')}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
               >
                 <option value="text">{TYPE_LABELS.text}</option>
                 <option value="number">{TYPE_LABELS.number}</option>
@@ -475,12 +476,12 @@ export function ActivityVariablesEditor({
                 setNewLabel('');
                 setNewType('text');
               }}
-              className="px-3 py-2 text-sm text-gray-500 hover:text-gray-700"
+              className="px-3 py-2 text-sm text-muted-foreground hover:text-foreground"
             >
               Annuler
             </button>
           </div>
-        </div>
+        </ListCard>
       ) : (
         <div>
           {variables.length < MAX_VARIABLES ? (
@@ -488,7 +489,7 @@ export function ActivityVariablesEditor({
               + Ajouter une variable
             </Button>
           ) : (
-            <p className="text-sm text-amber-600">
+            <p className="text-sm text-[#b06506]">
               Limite atteinte ({MAX_VARIABLES} variables maximum)
             </p>
           )}

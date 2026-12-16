@@ -92,16 +92,16 @@ export function TaskTemplatesSettings() {
   if (loading) {
     return (
       <div className="animate-pulse space-y-4">
-        <div className="h-8 bg-gray-200 rounded w-1/4"></div>
-        <div className="h-20 bg-gray-200 rounded"></div>
-        <div className="h-20 bg-gray-200 rounded"></div>
+        <div className="h-8 bg-muted rounded-lg w-1/4"></div>
+        <div className="h-20 bg-muted rounded-xl"></div>
+        <div className="h-20 bg-muted rounded-xl"></div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="text-red-600">
+      <div className="text-sm text-destructive">
         {error}
         <Button size="sm" onClick={fetchTemplates} className="ml-2">
           Réessayer
@@ -115,7 +115,7 @@ export function TaskTemplatesSettings() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-semibold">Templates de tâches</h2>
+          <h2 className="text-[15px] font-semibold text-foreground">Templates de tâches</h2>
           <p className="text-sm text-muted-foreground">
             Créez des templates de tâches à appliquer sur vos missions, deals ou clients
           </p>
@@ -148,7 +148,7 @@ export function TaskTemplatesSettings() {
 
       {/* Templates list */}
       {templates.length === 0 && !isCreating ? (
-        <div className="text-center py-12 text-muted-foreground">
+        <div className="text-center py-12 text-muted-foreground rounded-xl border border-border bg-card">
           <p>Aucun template créé</p>
           <Button className="mt-4" onClick={() => setIsCreating(true)}>
             Créer votre premier template
@@ -159,10 +159,10 @@ export function TaskTemplatesSettings() {
           {templates.map((template) => (
             <div
               key={template.id}
-              className="border rounded-lg bg-background overflow-hidden"
+              className="rounded-xl border border-border bg-card overflow-hidden"
             >
               {/* Header */}
-              <div className="p-4 flex items-center justify-between">
+              <div className="px-5 py-3 flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <button
                     onClick={() => handleExpand(template.id)}
@@ -176,7 +176,7 @@ export function TaskTemplatesSettings() {
                   </button>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-medium">{template.name}</span>
+                      <span className="font-medium text-foreground">{template.name}</span>
                       {template.target_entity_type && (
                         <Badge variant="blue">
                           {TARGET_LABELS[template.target_entity_type]}
@@ -207,14 +207,14 @@ export function TaskTemplatesSettings() {
                     variant="outline"
                     onClick={() => handleDelete(template.id)}
                   >
-                    <Trash2 className="w-4 h-4 text-red-500" />
+                    <Trash2 className="w-4 h-4 text-destructive" />
                   </Button>
                 </div>
               </div>
 
               {/* Expanded content */}
               {expandedTemplateId === template.id && expandedTemplate && (
-                <div className="border-t px-4 py-3 bg-muted/30">
+                <div className="border-t border-border px-5 py-3 bg-muted/30">
                   {template.description && (
                     <p className="text-sm text-muted-foreground mb-3">
                       {template.description}
@@ -243,7 +243,7 @@ export function TaskTemplatesSettings() {
                             {categoryItems.map((item) => (
                               <div
                                 key={item.id}
-                                className="flex items-center gap-3 p-2 bg-background rounded border text-sm"
+                                className="flex items-center gap-3 p-2 bg-card rounded-md border border-border text-sm"
                               >
                                 <span className="flex-1">
                                   {item.subgroup && (
@@ -271,7 +271,7 @@ export function TaskTemplatesSettings() {
 
               {/* Edit modal */}
               {editingTemplateId === template.id && (
-                <div className="border-t">
+                <div className="border-t border-border">
                   <TemplateForm
                     template={expandedTemplate || undefined}
                     templateId={template.id}
@@ -444,28 +444,28 @@ function TemplateForm({ template, templateId, onSave, onCancel }: TemplateFormPr
   return (
     <div className="p-4 bg-muted/30 space-y-4">
       {error && (
-        <div className="p-3 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 text-sm rounded-lg">
+        <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-destructive text-sm">
           {error}
         </div>
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label className="block text-sm font-medium mb-1">Nom *</label>
+          <label className="mb-1 block text-xs font-medium text-muted-foreground">Nom *</label>
           <input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Ex: Workflow mission photo"
-            className="w-full px-3 py-2 border border-border rounded-lg bg-background"
+            className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
           />
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1">Pour</label>
+          <label className="mb-1 block text-xs font-medium text-muted-foreground">Pour</label>
           <select
             value={targetEntityType}
             onChange={(e) => setTargetEntityType(e.target.value as TemplateTargetEntityType | '')}
-            className="w-full px-3 py-2 border border-border rounded-lg bg-background"
+            className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
           >
             <option value="">Tout type d&apos;entité</option>
             <option value="deal">Deals</option>
@@ -476,19 +476,19 @@ function TemplateForm({ template, templateId, onSave, onCancel }: TemplateFormPr
       </div>
 
       <div>
-        <label className="block text-sm font-medium mb-1">Description</label>
+        <label className="mb-1 block text-xs font-medium text-muted-foreground">Description</label>
         <textarea
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder="Description optionnelle..."
           rows={2}
-          className="w-full px-3 py-2 border border-border rounded-lg bg-background resize-none"
+          className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring resize-none"
         />
       </div>
 
       {/* Items list */}
       <div>
-        <label className="block text-sm font-medium mb-2">
+        <label className="mb-2 block text-xs font-medium text-muted-foreground">
           Tâches ({items.length})
         </label>
         {items.length > 0 && (
@@ -510,7 +510,7 @@ function TemplateForm({ template, templateId, onSave, onCancel }: TemplateFormPr
                 {categoryItems.map(({ item, originalIndex }) => (
                   <div
                     key={originalIndex}
-                    className="flex items-center gap-2 p-2 bg-background rounded border text-sm"
+                    className="flex items-center gap-2 p-2 bg-card rounded-md border border-border text-sm"
                   >
                     <div className="flex flex-col gap-0.5">
                       <button
@@ -547,7 +547,7 @@ function TemplateForm({ template, templateId, onSave, onCancel }: TemplateFormPr
                     <button
                       type="button"
                       onClick={() => handleRemoveItem(originalIndex)}
-                      className="text-red-500 hover:text-red-700"
+                      className="text-destructive hover:opacity-80"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -559,35 +559,35 @@ function TemplateForm({ template, templateId, onSave, onCancel }: TemplateFormPr
         )}
 
         {/* Add item form */}
-        <div className="space-y-2 p-3 bg-background rounded-lg border border-dashed">
+        <div className="space-y-2 p-3 bg-card rounded-lg border border-dashed border-border">
           <div className="flex items-end gap-2">
             <div className="flex-1">
-              <label className="block text-xs text-muted-foreground mb-1">Titre de la tâche</label>
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">Titre de la tâche</label>
               <input
                 type="text"
                 value={newItemTitle}
                 onChange={(e) => setNewItemTitle(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleAddItem()}
                 placeholder="Nouvelle tâche..."
-                className="w-full px-3 py-2 border border-border rounded-lg bg-background text-sm"
+                className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
               />
             </div>
             <div className="w-20">
-              <label className="block text-xs text-muted-foreground mb-1">J+</label>
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">J+</label>
               <input
                 type="number"
                 value={newItemDayOffset}
                 onChange={(e) => setNewItemDayOffset(parseInt(e.target.value) || 0)}
                 min={0}
-                className="w-full px-3 py-2 border border-border rounded-lg bg-background text-sm"
+                className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
               />
             </div>
             <div className="w-32">
-              <label className="block text-xs text-muted-foreground mb-1">Responsable</label>
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">Responsable</label>
               <select
                 value={newItemOwnerScope}
                 onChange={(e) => setNewItemOwnerScope(e.target.value as TaskOwnerScope)}
-                className="w-full px-3 py-2 border border-border rounded-lg bg-background text-sm"
+                className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
               >
                 <option value="me">Moi</option>
                 <option value="client">Client</option>
@@ -597,14 +597,14 @@ function TemplateForm({ template, templateId, onSave, onCancel }: TemplateFormPr
           </div>
           <div className="flex items-end gap-2">
             <div className="flex-1">
-              <label className="block text-xs text-muted-foreground mb-1">Catégorie</label>
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">Catégorie</label>
               <input
                 type="text"
                 list="categories-datalist"
                 value={newItemCategory}
                 onChange={(e) => setNewItemCategory(e.target.value)}
                 placeholder="Ex: Administratif, Logistique..."
-                className="w-full px-3 py-2 border border-border rounded-lg bg-background text-sm"
+                className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
               />
               <datalist id="categories-datalist">
                 {existingCategories.map(cat => (
@@ -613,13 +613,13 @@ function TemplateForm({ template, templateId, onSave, onCancel }: TemplateFormPr
               </datalist>
             </div>
             <div className="flex-1">
-              <label className="block text-xs text-muted-foreground mb-1">Sous-groupe (optionnel)</label>
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">Sous-groupe (optionnel)</label>
               <input
                 type="text"
                 value={newItemSubgroup}
                 onChange={(e) => setNewItemSubgroup(e.target.value)}
                 placeholder="Ex: Book Test, Prédiction..."
-                className="w-full px-3 py-2 border border-border rounded-lg bg-background text-sm"
+                className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
               />
             </div>
             <Button size="sm" onClick={handleAddItem} disabled={!newItemTitle.trim()}>
