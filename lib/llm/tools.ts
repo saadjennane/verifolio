@@ -1917,7 +1917,7 @@ export const toolDefinitions = [
           },
           mission_id: {
             type: 'string',
-            description: 'ID de la mission (optionnel, pour rattacher une avance à une mission)',
+            description: 'ID de la mission. Obligatoire pour une avance (paiement sans facture) : demander à l’utilisateur laquelle si inconnue.',
           },
           amount: {
             type: 'number',

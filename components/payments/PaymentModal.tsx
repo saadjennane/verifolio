@@ -25,6 +25,8 @@ interface PaymentModalProps {
   currency?: string;
   // Mode
   defaultType?: PaymentType;
+  /** Missions proposées quand missionId n'est pas imposé (une avance exige une mission) */
+  missionOptions?: { id: string; title: string }[];
   // For editing
   editData?: {
     id: string;
@@ -47,8 +49,10 @@ export function PaymentModal({
   remainingAmount,
   currency = DEFAULT_CURRENCY,
   defaultType = 'payment',
+  missionOptions,
   editData,
 }: PaymentModalProps) {
+  const [chosenMissionId, setChosenMissionId] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -80,9 +84,10 @@ export function PaymentModal({
         setReference('');
         setNotes('');
       }
+      setChosenMissionId(missionOptions?.length === 1 ? missionOptions[0].id : '');
       setError(null);
     }
-  }, [isOpen, editData, defaultType, remainingAmount]);
+  }, [isOpen, editData, defaultType, remainingAmount, missionOptions]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,6 +96,12 @@ export function PaymentModal({
     const numAmount = parseFloat(amount);
     if (isNaN(numAmount) || numAmount === 0) {
       setError('Le montant doit être un nombre différent de 0');
+      return;
+    }
+
+    const finalMissionId = missionId || chosenMissionId || undefined;
+    if (!editData && paymentType === 'advance' && !invoiceId && !finalMissionId) {
+      setError('Choisissez la mission à laquelle rattacher cette avance.');
       return;
     }
 
@@ -103,7 +114,7 @@ export function PaymentModal({
       await onSubmit({
         invoice_id: invoiceId,
         client_id: clientId,
-        mission_id: missionId,
+        mission_id: finalMissionId,
         amount: finalAmount,
         payment_date: paymentDate,
         payment_method: paymentMethod,
@@ -158,6 +169,33 @@ export function PaymentModal({
           {error && (
             <div className="p-3 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 text-sm rounded-lg">
               {error}
+            </div>
+          )}
+
+          {/* Mission (obligatoire pour une avance) */}
+          {!missionId && !invoiceId && !editData && missionOptions && paymentType === 'advance' && (
+            <div>
+              <label htmlFor="payment-mission" className="block text-sm font-medium text-foreground mb-1.5">
+                Mission <span className="text-destructive">*</span>
+              </label>
+              {missionOptions.length > 0 ? (
+                <select
+                  id="payment-mission"
+                  value={chosenMissionId}
+                  onChange={(e) => setChosenMissionId(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background"
+                  required
+                >
+                  <option value="">Choisir une mission…</option>
+                  {missionOptions.map((m) => (
+                    <option key={m.id} value={m.id}>{m.title}</option>
+                  ))}
+                </select>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Ce client n’a aucune mission ouverte. Créez d’abord la mission pour y rattacher l’avance.
+                </p>
+              )}
             </div>
           )}
 

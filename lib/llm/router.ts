@@ -4971,6 +4971,27 @@ async function createPayment(
     return { success: false, message: 'Un client ou une facture est requis' };
   }
 
+  // Une avance est toujours rattachée à une mission : demander laquelle, sans deviner
+  const resolvedType = (payment_type as string) || (resolvedInvoiceId ? 'payment' : 'advance');
+  if (resolvedType === 'advance' && !resolvedInvoiceId && !resolvedMissionId) {
+    const { data: clientMissions } = await supabase
+      .from('missions')
+      .select('id, title, status')
+      .eq('user_id', userId)
+      .eq('client_id', resolvedClientId as string)
+      .is('deleted_at', null)
+      .not('status', 'in', '(closed,cancelled)')
+      .order('created_at', { ascending: false })
+      .limit(10);
+    const list = (clientMissions ?? []).map((m) => `- ${m.title} (id ${m.id})`).join('\n');
+    return {
+      success: false,
+      message: list
+        ? `Une avance doit être rattachée à une mission. À quelle mission la rattacher ?\n${list}`
+        : 'Une avance doit être rattachée à une mission, et ce client n’a aucune mission ouverte. Créez d’abord la mission.',
+    };
+  }
+
   const { data, error } = await supabase
     .from('payments')
     .insert({
@@ -4981,7 +5002,7 @@ async function createPayment(
       amount: amount as number,
       payment_date: (payment_date as string) || new Date().toISOString().split('T')[0],
       payment_method: (payment_method as string) || 'virement',
-      payment_type: (payment_type as string) || (resolvedInvoiceId ? 'payment' : 'advance'),
+      payment_type: resolvedType,
       reference: (reference as string) || null,
       notes: (notes as string) || null,
     })

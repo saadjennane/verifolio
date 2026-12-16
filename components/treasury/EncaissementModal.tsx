@@ -166,6 +166,12 @@ export function EncaissementModal({
       return;
     }
 
+    // Une avance (sans facture) est toujours rattachée à une mission
+    if (!selectedInvoiceId && !selectedMissionId) {
+      setError('Sans facture, choisissez la mission à laquelle rattacher cette avance.');
+      return;
+    }
+
     // Validate amount against invoice if selected
     if (selectedInvoiceId) {
       const selectedInvoice = filteredInvoices.find((i) => i.id === selectedInvoiceId);
@@ -303,6 +309,56 @@ export function EncaissementModal({
             </select>
           </div>
 
+          {/* Invoice selection (optional) */}
+          {selectedClientId && filteredInvoices.length > 0 && (
+            <div>
+              <label className="block text-sm font-medium text-foreground mb-1.5">
+                Facture{' '}
+                <span className="text-muted-foreground font-normal">(optionnel)</span>
+              </label>
+              <select
+                value={selectedInvoiceId}
+                onChange={(e) => setSelectedInvoiceId(e.target.value)}
+                className="w-full px-3 py-2.5 border border-border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary/50"
+              >
+                <option value="">-- Paiement sans facture --</option>
+                {filteredInvoices.map((invoice) => (
+                  <option key={invoice.id} value={invoice.id}>
+                    {invoice.numero} ({formatCurrency(invoice.remaining, currency)} restant)
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                Sans facture, le paiement pourra etre associe plus tard
+              </p>
+            </div>
+          )}
+
+          {/* Mission selection (optional) */}
+          {selectedClientId && missions.length > 0 && (
+            <div>
+              <label className="block text-sm font-medium text-foreground mb-1.5">
+                Mission{' '}
+                {selectedInvoiceId
+                  ? <span className="text-muted-foreground font-normal">(optionnel)</span>
+                  : <span className="text-destructive">*</span>}
+              </label>
+              <select
+                value={selectedMissionId}
+                onChange={(e) => setSelectedMissionId(e.target.value)}
+                className="w-full px-3 py-2.5 border border-border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary/50"
+                disabled={loadingMissions}
+              >
+                <option value="">{selectedInvoiceId ? '-- Sans mission --' : '-- Choisir une mission --'}</option>
+                {missions.map((mission) => (
+                  <option key={mission.id} value={mission.id}>
+                    {mission.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           {/* Toggle for optional fields */}
           <button
             type="button"
@@ -315,54 +371,6 @@ export function EncaissementModal({
 
           {showOptional && (
             <>
-              {/* Invoice selection (optional) */}
-              {selectedClientId && filteredInvoices.length > 0 && (
-                <div>
-                  <label className="block text-sm font-medium text-foreground mb-1.5">
-                    Facture{' '}
-                    <span className="text-muted-foreground font-normal">(optionnel)</span>
-                  </label>
-                  <select
-                    value={selectedInvoiceId}
-                    onChange={(e) => setSelectedInvoiceId(e.target.value)}
-                    className="w-full px-3 py-2.5 border border-border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary/50"
-                  >
-                    <option value="">-- Paiement sans facture --</option>
-                    {filteredInvoices.map((invoice) => (
-                      <option key={invoice.id} value={invoice.id}>
-                        {invoice.numero} ({formatCurrency(invoice.remaining, currency)} restant)
-                      </option>
-                    ))}
-                  </select>
-                  <p className="mt-1.5 text-xs text-muted-foreground">
-                    Sans facture, le paiement pourra etre associe plus tard
-                  </p>
-                </div>
-              )}
-
-              {/* Mission selection (optional) */}
-              {selectedClientId && missions.length > 0 && (
-                <div>
-                  <label className="block text-sm font-medium text-foreground mb-1.5">
-                    Mission{' '}
-                    <span className="text-muted-foreground font-normal">(optionnel)</span>
-                  </label>
-                  <select
-                    value={selectedMissionId}
-                    onChange={(e) => setSelectedMissionId(e.target.value)}
-                    className="w-full px-3 py-2.5 border border-border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary/50"
-                    disabled={loadingMissions}
-                  >
-                    <option value="">-- Sans mission --</option>
-                    {missions.map((mission) => (
-                      <option key={mission.id} value={mission.id}>
-                        {mission.title}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
               {/* Reference */}
               <div>
                 <label className="block text-sm font-medium text-foreground mb-1.5">
@@ -393,10 +401,16 @@ export function EncaissementModal({
             </>
           )}
 
+          {selectedClientId && !selectedInvoiceId && !loadingMissions && missions.length === 0 && (
+            <p className="text-sm text-muted-foreground">
+              Ce client n’a aucune mission : créez d’abord la mission pour y rattacher l’avance.
+            </p>
+          )}
+
           {/* Info about payment type */}
           {selectedClientId && !selectedInvoiceId && (
             <div className="p-3 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 text-sm rounded-lg">
-              Ce paiement sera enregistre comme une <strong>avance client</strong> et pourra etre associe a une facture ulterieurement.
+              Ce paiement sera enregistré comme une <strong>avance</strong> sur la mission choisie, et pourra être associé à une facture ultérieurement.
             </div>
           )}
 

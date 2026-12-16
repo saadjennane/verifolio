@@ -18,6 +18,13 @@ type Supabase = SupabaseClient;
 /**
  * Create a new payment
  */
+export const ADVANCE_NEEDS_MISSION = 'Une avance doit être rattachée à une mission (même si elle n’est pas encore facturée).';
+
+/** Vrai si c'est une avance client sans facture ni mission. */
+export function advanceMissingMission(p: { payment_type?: string | null; invoice_id?: string | null; mission_id?: string | null }): boolean {
+  return p.payment_type === 'advance' && !p.invoice_id && !p.mission_id;
+}
+
 export async function createPayment(
   supabase: Supabase,
   userId: string,
@@ -26,6 +33,11 @@ export async function createPayment(
   // Validation: au moins client_id ou invoice_id
   if (!data.client_id && !data.invoice_id) {
     return { success: false, error: 'client_id ou invoice_id requis' };
+  }
+
+  // Règle : une avance (paiement sans facture) est toujours rattachée à une mission
+  if (advanceMissingMission(data)) {
+    return { success: false, error: ADVANCE_NEEDS_MISSION };
   }
 
   // Validation: montant non nul
