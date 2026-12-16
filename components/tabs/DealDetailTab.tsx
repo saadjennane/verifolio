@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
+import { InitialsAvatar, ListCard, StatusCell, STATUS_TONE_BAR, TitleCell } from '@/components/ui/list-kit';
 import { BadgeSelector } from '@/components/ui/BadgeSelector';
 import { TagColorPicker } from '@/components/ui/TagColorPicker';
 import { StructureTemplateModal } from '@/components/modals/StructureTemplateModal';
@@ -23,7 +24,7 @@ import type { BriefListItem } from '@/lib/briefs/types';
 import { BRIEF_STATUS_LABELS, BRIEF_STATUS_VARIANTS } from '@/lib/briefs/types';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 import { ServiceTypeBadge } from '@/components/ui/ServiceType';
-import { DEAL_STATUSES, statusVariants as toVariants, statusLabels as toLabels } from '@/lib/constants/statuses';
+import { DEAL_STATUSES, statusVariants as toVariants, statusLabels as toLabels, type StatusTone } from '@/lib/constants/statuses';
 
 const statusVariants = toVariants(DEAL_STATUSES);
 
@@ -417,120 +418,200 @@ export function DealDetailTab({ dealId }: DealDetailTabProps) {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
-      </div>
+      <div className="flex h-full items-center justify-center text-muted-foreground">Chargement…</div>
     );
   }
 
   if (!deal) {
-    return <div className="p-6">Deal introuvable</div>;
+    return <div className="p-8 text-muted-foreground">Deal introuvable</div>;
   }
 
-  return (
-    <div className="h-full overflow-auto p-6">
-      <div className="flex justify-between items-start mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">{deal.title}</h1>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={statusVariants[deal.status]}>
-              {statusLabels[deal.status]}
-            </Badge>
-            <ServiceTypeBadge value={deal.service_type} />
-          </div>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={handleBack}>
-            Retour
-          </Button>
-          <Button onClick={() => openTab({
-            type: 'edit-deal',
-            path: `/deals/${dealId}/edit`,
-            title: 'Modifier le deal',
-            entityId: dealId,
-          }, true)}>
-            Modifier
-          </Button>
-        </div>
-      </div>
+  const dealStatusTone = statusVariants[deal.status] ?? 'draft';
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Informations principales */}
-        <Card>
-          <div className="p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Informations</h2>
-            <div className="space-y-3">
-              <div>
-                <div className="text-sm text-gray-500">Client</div>
-                <div className="font-medium text-gray-900">
-                  {deal.client ? (
-                    <button
-                      onClick={() => openTab({
-                        type: 'client',
-                        path: `/clients/${deal.client!.id}`,
-                        title: deal.client!.nom,
-                        entityId: deal.client!.id,
-                      })}
-                      className="text-blue-600 hover:underline"
-                    >
-                      {deal.client.nom}
-                    </button>
-                  ) : '-'}
+  const sectionTitle = (label: string, bar?: string, count?: number, action?: ReactNode) => (
+    <div className="flex flex-wrap items-center gap-3">
+      {bar && <span aria-hidden="true" className={`h-5 w-1 rounded-full ${bar}`} />}
+      <h2 className="text-[15px] font-semibold text-foreground">{label}</h2>
+      {count !== undefined && <span className="text-[13px] text-muted-foreground">{count}</span>}
+      {action && <div className="ml-auto flex flex-wrap items-center gap-2">{action}</div>}
+    </div>
+  );
+
+  const linkClass = 'text-left font-medium text-foreground underline-offset-4 hover:text-primary hover:underline';
+
+  const infoFields: { key: string; label: string; value: ReactNode }[] = [
+    {
+      key: 'client',
+      label: 'Client',
+      value: deal.client ? (
+        <button
+          onClick={() => openTab({
+            type: 'client',
+            path: `/clients/${deal.client!.id}`,
+            title: deal.client!.nom,
+            entityId: deal.client!.id,
+          })}
+          className={linkClass}
+        >
+          {deal.client.nom}
+        </button>
+      ) : '-',
+    },
+    ...(deal.mission
+      ? [{
+          key: 'mission',
+          label: 'Mission',
+          value: (
+            <button
+              onClick={() => openTab({
+                type: 'mission',
+                path: `/missions/${deal.mission!.id}`,
+                title: deal.mission!.title,
+                entityId: deal.mission!.id,
+              })}
+              className={linkClass}
+            >
+              {deal.mission.title}
+            </button>
+          ),
+        }]
+      : []),
+    { key: 'amount', label: 'Montant estimé HT', value: <span className="tabular-nums">{formatAmount(deal.estimated_amount, deal.currency || DEFAULT_CURRENCY)}</span> },
+    { key: 'created', label: 'Date de création', value: formatDate(deal.created_at) },
+    ...(deal.sent_at ? [{ key: 'sent', label: 'Date d’envoi', value: formatDate(deal.sent_at) }] : []),
+    ...(deal.won_at ? [{ key: 'won', label: 'Date de gain', value: formatDate(deal.won_at) }] : []),
+    ...(deal.lost_at ? [{ key: 'lost', label: 'Date de perte', value: formatDate(deal.lost_at) }] : []),
+  ];
+
+  // Documents : briefs, puis devis, puis propositions
+  const quoteDocs = deal.documents?.filter(d => d.document_type === 'quote') ?? [];
+  const proposalDocs = deal.documents?.filter(d => d.document_type === 'proposal') ?? [];
+  const documentRows: { key: string; kind: string; title: string; tone: StatusTone; label: string; onClick: () => void }[] = [
+    ...briefs.map((brief) => ({
+      key: `brief-${brief.id}`,
+      kind: 'Brief',
+      title: brief.title,
+      tone: BRIEF_STATUS_VARIANTS[brief.status] ?? 'draft',
+      label: BRIEF_STATUS_LABELS[brief.status],
+      onClick: () => openTab({
+        type: 'brief',
+        path: `/briefs/${brief.id}`,
+        title: brief.title,
+        entityId: brief.id,
+      }),
+    })),
+    ...quoteDocs.map((d) => ({
+      key: d.id,
+      kind: 'Devis',
+      title: d.quote?.numero || `Devis #${d.quote_id?.slice(0, 8)}`,
+      tone: (
+        d.quote?.status === 'envoye' ? 'sent' :
+        d.quote?.status === 'accepted' ? 'done' :
+        d.quote?.status === 'refused' ? 'late' : 'draft'
+      ) as StatusTone,
+      label:
+        d.quote?.status === 'brouillon' ? 'Brouillon' :
+        d.quote?.status === 'envoye' ? 'Envoyé' :
+        d.quote?.status === 'accepted' ? 'Accepté' :
+        d.quote?.status === 'refused' ? 'Refusé' : 'Brouillon',
+      onClick: () => {
+        if (d.quote_id) {
+          openTab({
+            type: 'quote',
+            path: `/quotes/${d.quote_id}`,
+            title: d.quote?.numero ? `Devis ${d.quote.numero}` : 'Devis',
+            entityId: d.quote_id,
+          });
+        }
+      },
+    })),
+    ...proposalDocs.map((d) => ({
+      key: d.id,
+      kind: 'Proposition',
+      title: d.proposal?.title || `Proposition #${d.proposal_id?.slice(0, 8)}`,
+      tone: (
+        d.proposal?.status === 'SENT' ? 'sent' :
+        d.proposal?.status === 'ACCEPTED' ? 'done' :
+        d.proposal?.status === 'REFUSED' ? 'late' : 'draft'
+      ) as StatusTone,
+      label:
+        d.proposal?.status === 'DRAFT' ? 'Brouillon' :
+        d.proposal?.status === 'SENT' ? 'Envoyé' :
+        d.proposal?.status === 'ACCEPTED' ? 'Accepté' :
+        d.proposal?.status === 'REFUSED' ? 'Refusé' : 'Brouillon',
+      onClick: () => {
+        if (d.proposal_id) {
+          openTab({
+            type: 'proposal',
+            path: `/proposals/${d.proposal_id}`,
+            title: d.proposal?.title || 'Proposition',
+            entityId: d.proposal_id,
+          });
+        }
+      },
+    })),
+  ];
+  const showNoDocuments = !(deal.documents && deal.documents.length > 0) && briefs.length === 0;
+
+  return (
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-5xl flex-col gap-8 px-8 py-8">
+        {/* Header */}
+        <div className="flex flex-col gap-4">
+          <button onClick={handleBack} className="w-fit text-sm text-muted-foreground hover:text-foreground">
+            ← Retour
+          </button>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-4">
+              <InitialsAvatar name={deal.client?.nom || deal.title} size="lg" />
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <h1 className="truncate text-2xl font-bold text-foreground">{deal.title}</h1>
+                <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                  <Badge variant={dealStatusTone} className="h-6 px-2.5 text-[12px]">
+                    {statusLabels[deal.status]}
+                  </Badge>
+                  <ServiceTypeBadge value={deal.service_type} />
+                  {deal.client && <span className="truncate">{deal.client.nom}</span>}
                 </div>
               </div>
-              {deal.mission && (
-                <div>
-                  <div className="text-sm text-gray-500">Mission</div>
-                  <div className="font-medium text-gray-900">
-                    <button
-                      onClick={() => openTab({
-                        type: 'mission',
-                        path: `/missions/${deal.mission!.id}`,
-                        title: deal.mission!.title,
-                        entityId: deal.mission!.id,
-                      })}
-                      className="text-blue-600 hover:underline"
-                    >
-                      {deal.mission.title}
-                    </button>
-                  </div>
-                </div>
-              )}
-              <div>
-                <div className="text-sm text-gray-500">Montant estimé HT</div>
-                <div className="font-medium text-gray-900">{formatAmount(deal.estimated_amount, deal.currency || DEFAULT_CURRENCY)}</div>
-              </div>
-              <div>
-                <div className="text-sm text-gray-500">Date de création</div>
-                <div className="text-gray-900">{formatDate(deal.created_at)}</div>
-              </div>
-              {deal.sent_at && (
-                <div>
-                  <div className="text-sm text-gray-500">Date d'envoi</div>
-                  <div className="text-gray-900">{formatDate(deal.sent_at)}</div>
-                </div>
-              )}
-              {deal.won_at && (
-                <div>
-                  <div className="text-sm text-gray-500">Date de gain</div>
-                  <div className="text-gray-900">{formatDate(deal.won_at)}</div>
-                </div>
-              )}
-              {deal.lost_at && (
-                <div>
-                  <div className="text-sm text-gray-500">Date de perte</div>
-                  <div className="text-gray-900">{formatDate(deal.lost_at)}</div>
-                </div>
-              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <Button onClick={() => openTab({
+                type: 'edit-deal',
+                path: `/deals/${dealId}/edit`,
+                title: 'Modifier le deal',
+                entityId: dealId,
+              }, true)}>
+                Modifier
+              </Button>
             </div>
           </div>
-        </Card>
+        </div>
 
-        {/* Changement de statut */}
-        <Card>
-          <div className="p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Gestion du statut</h2>
-            <div className="space-y-3">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+          {/* Informations principales */}
+          <section className="flex flex-col gap-3">
+            {sectionTitle('Informations')}
+            <ListCard className="grid flex-1 grid-cols-1 gap-x-8 gap-y-4 p-5 sm:grid-cols-2">
+              {infoFields.map((field) => (
+                <div key={field.key} className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-xs text-muted-foreground">{field.label}</span>
+                  <span className="truncate text-sm font-medium text-foreground">{field.value}</span>
+                </div>
+              ))}
+            </ListCard>
+          </section>
+
+          {/* Changement de statut */}
+          <section className="flex flex-col gap-3">
+            {sectionTitle('Gestion du statut', STATUS_TONE_BAR[dealStatusTone])}
+            <ListCard className="flex flex-1 flex-col gap-4 p-5">
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                Statut actuel
+                <Badge variant={dealStatusTone} className="h-6 px-2.5 text-[12px]">
+                  {statusLabels[deal.status]}
+                </Badge>
+              </div>
               <div className="flex flex-wrap gap-2">
                 {deal.status === 'new' && (
                   <>
@@ -579,204 +660,27 @@ export function DealDetailTab({ dealId }: DealDetailTabProps) {
                   </Button>
                 )}
               </div>
-            </div>
-          </div>
-        </Card>
+            </ListCard>
+          </section>
+        </div>
 
         {/* Description */}
         {deal.description && (
-          <Card className="lg:col-span-2">
-            <div className="p-6">
-              <h2 className="text-lg font-semibold text-gray-900 mb-4">Description</h2>
-              <p className="whitespace-pre-wrap text-gray-900">{deal.description}</p>
-            </div>
-          </Card>
+          <section className="flex flex-col gap-3">
+            {sectionTitle('Description')}
+            <ListCard className="p-5">
+              <p className="whitespace-pre-wrap text-sm text-foreground">{deal.description}</p>
+            </ListCard>
+          </section>
         )}
 
-        {/* Checklist admin */}
-        <Card>
-          <div className="p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Checklist admin</h2>
-            {(() => {
-              // Vérifier si au moins un devis a été envoyé
-              const hasQuoteSent = deal.documents?.some(
-                (d) => d.document_type === 'quote' && d.quote?.status === 'envoye'
-              ) || false;
-
-              const checklistItems: ChecklistItem[] = [
-                {
-                  label: 'Devis envoyé',
-                  checked: hasQuoteSent,
-                  linkText: 'Voir',
-                  onLinkClick: hasQuoteSent
-                    ? () => {
-                        const sentQuote = deal.documents?.find(
-                          (d) => d.document_type === 'quote' && d.quote?.status === 'envoye'
-                        );
-                        if (sentQuote?.quote_id) {
-                          openTab({
-                            type: 'quote',
-                            path: `/quotes/${sentQuote.quote_id}`,
-                            title: `Devis ${sentQuote.quote?.numero || ''}`,
-                            entityId: sentQuote.quote_id,
-                          });
-                        }
-                      }
-                    : undefined,
-                },
-                {
-                  label: 'Bon de commande reçu',
-                  checked: hasPO,
-                  linkText: 'Voir',
-                  onLinkClick: hasPO
-                    ? () => {
-                        // Scroll to PO section (or just focus on it)
-                        const poSection = document.querySelector('[data-section="po"]');
-                        poSection?.scrollIntoView({ behavior: 'smooth' });
-                      }
-                    : undefined,
-                },
-              ];
-
-              return <AdminChecklist items={checklistItems} />;
-            })()}
-          </div>
-        </Card>
-
-        {/* Contacts */}
-        <Card>
-          <div className="p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Contacts</h2>
-            <DealContactsEditor dealId={dealId} onUpdate={loadDeal} />
-          </div>
-        </Card>
-
-        {/* Bon de commande (PO) */}
-        <Card data-section="po">
-          <div className="p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Bon de commande</h2>
-            <DealPOUploader dealId={dealId} onUploadComplete={loadPOStatus} />
-          </div>
-        </Card>
-
         {/* Documents */}
-        <Card>
-          <div className="p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Documents</h2>
-
-            {/* Briefs */}
-            {briefs.length > 0 && (
-              <div className="mb-4">
-                <h3 className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Briefs</h3>
-                <ul className="space-y-2">
-                  {briefs.map((brief) => (
-                    <li key={brief.id}>
-                      <button
-                        onClick={() => openTab({
-                          type: 'brief',
-                          path: `/briefs/${brief.id}`,
-                          title: brief.title,
-                          entityId: brief.id,
-                        })}
-                        className="w-full text-left p-2 rounded-lg border border-gray-200 hover:border-gray-300 hover:bg-gray-50 transition-colors"
-                      >
-                        <div className="flex items-center gap-2">
-                          <Badge variant={BRIEF_STATUS_VARIANTS[brief.status]}>
-                            {BRIEF_STATUS_LABELS[brief.status]}
-                          </Badge>
-                          <span className="font-medium text-gray-900">{brief.title}</span>
-                        </div>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {/* Devis et Propositions */}
-            {deal.documents && deal.documents.length > 0 ? (
-              <div className="space-y-4">
-                {/* Devis */}
-                {deal.documents.filter(d => d.document_type === 'quote').length > 0 && (
-                  <div>
-                    <h3 className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Devis</h3>
-                    <ul className="space-y-2">
-                      {deal.documents.filter(d => d.document_type === 'quote').map((d) => (
-                        <li key={d.id}>
-                          <button
-                            onClick={() => d.quote_id && openTab({
-                              type: 'quote',
-                              path: `/quotes/${d.quote_id}`,
-                              title: d.quote?.numero ? `Devis ${d.quote.numero}` : 'Devis',
-                              entityId: d.quote_id,
-                            })}
-                            className="w-full text-left p-2 rounded-lg border border-gray-200 hover:border-gray-300 hover:bg-gray-50 transition-colors"
-                          >
-                            <div className="flex items-center gap-2">
-                              <Badge variant={
-                                d.quote?.status === 'envoye' ? 'yellow' :
-                                d.quote?.status === 'accepted' ? 'green' :
-                                d.quote?.status === 'refused' ? 'red' : 'gray'
-                              }>
-                                {d.quote?.status === 'brouillon' ? 'Brouillon' :
-                                 d.quote?.status === 'envoye' ? 'Envoyé' :
-                                 d.quote?.status === 'accepted' ? 'Accepté' :
-                                 d.quote?.status === 'refused' ? 'Refusé' : 'Brouillon'}
-                              </Badge>
-                              <span className="font-medium text-gray-900">
-                                {d.quote?.numero || `Devis #${d.quote_id?.slice(0, 8)}`}
-                              </span>
-                            </div>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {/* Propositions */}
-                {deal.documents.filter(d => d.document_type === 'proposal').length > 0 && (
-                  <div>
-                    <h3 className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Propositions</h3>
-                    <ul className="space-y-2">
-                      {deal.documents.filter(d => d.document_type === 'proposal').map((d) => (
-                        <li key={d.id}>
-                          <button
-                            onClick={() => d.proposal_id && openTab({
-                              type: 'proposal',
-                              path: `/proposals/${d.proposal_id}`,
-                              title: d.proposal?.title || 'Proposition',
-                              entityId: d.proposal_id,
-                            })}
-                            className="w-full text-left p-2 rounded-lg border border-gray-200 hover:border-gray-300 hover:bg-gray-50 transition-colors"
-                          >
-                            <div className="flex items-center gap-2">
-                              <Badge variant={
-                                d.proposal?.status === 'SENT' ? 'yellow' :
-                                d.proposal?.status === 'ACCEPTED' ? 'green' :
-                                d.proposal?.status === 'REFUSED' ? 'red' : 'gray'
-                              }>
-                                {d.proposal?.status === 'DRAFT' ? 'Brouillon' :
-                                 d.proposal?.status === 'SENT' ? 'Envoyé' :
-                                 d.proposal?.status === 'ACCEPTED' ? 'Accepté' :
-                                 d.proposal?.status === 'REFUSED' ? 'Refusé' : 'Brouillon'}
-                              </Badge>
-                              <span className="font-medium text-gray-900">
-                                {d.proposal?.title || `Proposition #${d.proposal_id?.slice(0, 8)}`}
-                              </span>
-                            </div>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            ) : briefs.length === 0 ? (
-              <p className="text-sm text-gray-500">Aucun document</p>
-            ) : null}
-
-            <div className="flex flex-wrap gap-2 mt-4">
+        <section className="flex flex-col gap-3">
+          {sectionTitle(
+            'Documents',
+            'bg-[#0067d6]',
+            documentRows.length,
+            <>
               <Button size="sm" onClick={handleCreateQuote}>
                 + Créer un devis
               </Button>
@@ -786,100 +690,189 @@ export function DealDetailTab({ dealId }: DealDetailTabProps) {
               <Button size="sm" variant="secondary" onClick={() => setShowBriefModal(true)}>
                 + Créer un brief
               </Button>
-            </div>
-          </div>
-        </Card>
+            </>
+          )}
+          {documentRows.length > 0 && (
+            <ListCard>
+              <Table className="table-fixed">
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead>Document</TableHead>
+                    <TableHead className="w-32">Type</TableHead>
+                    <TableHead className="w-32 text-center">Statut</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {documentRows.map((row) => (
+                    <TableRow key={row.key} onClick={row.onClick} className="cursor-pointer">
+                      <TableCell><TitleCell title={row.title} /></TableCell>
+                      <TableCell className="text-muted-foreground">{row.kind}</TableCell>
+                      <StatusCell tone={row.tone} label={row.label} />
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </ListCard>
+          )}
+          {showNoDocuments && (
+            <ListCard className="p-6 text-center text-sm text-muted-foreground">Aucun document</ListCard>
+          )}
+        </section>
 
-        {/* Tags */}
-        <Card>
-          <div className="p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Tags</h2>
-            <div className="flex flex-wrap gap-2 mb-3">
-              {deal.tags && deal.tags.length > 0 ? (
-                deal.tags.map((t) => (
-                  <span
-                    key={t.tag}
-                    className={`${getTagColorClass(t.color || 'gray')} px-3 py-1 rounded-full text-sm cursor-pointer`}
-                    onClick={() => removeTag(t.tag)}
-                  >
-                    {t.tag} ×
-                  </span>
-                ))
-              ) : (
-                <p className="text-sm text-gray-500">Aucun tag</p>
-              )}
-            </div>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={newTag}
-                onChange={(e) => setNewTag(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && addTag()}
-                placeholder="Nouveau tag"
-                className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm"
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+          {/* Checklist admin */}
+          <section className="flex flex-col gap-3">
+            {sectionTitle('Checklist admin')}
+            <ListCard className="flex-1 p-5">
+              {(() => {
+                // Vérifier si au moins un devis a été envoyé
+                const hasQuoteSent = deal.documents?.some(
+                  (d) => d.document_type === 'quote' && d.quote?.status === 'envoye'
+                ) || false;
+
+                const checklistItems: ChecklistItem[] = [
+                  {
+                    label: 'Devis envoyé',
+                    checked: hasQuoteSent,
+                    linkText: 'Voir',
+                    onLinkClick: hasQuoteSent
+                      ? () => {
+                          const sentQuote = deal.documents?.find(
+                            (d) => d.document_type === 'quote' && d.quote?.status === 'envoye'
+                          );
+                          if (sentQuote?.quote_id) {
+                            openTab({
+                              type: 'quote',
+                              path: `/quotes/${sentQuote.quote_id}`,
+                              title: `Devis ${sentQuote.quote?.numero || ''}`,
+                              entityId: sentQuote.quote_id,
+                            });
+                          }
+                        }
+                      : undefined,
+                  },
+                  {
+                    label: 'Bon de commande reçu',
+                    checked: hasPO,
+                    linkText: 'Voir',
+                    onLinkClick: hasPO
+                      ? () => {
+                          // Scroll to PO section (or just focus on it)
+                          const poSection = document.querySelector('[data-section="po"]');
+                          poSection?.scrollIntoView({ behavior: 'smooth' });
+                        }
+                      : undefined,
+                  },
+                ];
+
+                return <AdminChecklist items={checklistItems} />;
+              })()}
+            </ListCard>
+          </section>
+
+          {/* Bon de commande (PO) */}
+          <section className="flex flex-col gap-3" data-section="po">
+            {sectionTitle('Bon de commande')}
+            <ListCard className="flex-1 p-5">
+              <DealPOUploader dealId={dealId} onUploadComplete={loadPOStatus} />
+            </ListCard>
+          </section>
+        </div>
+
+        {/* Contacts */}
+        <section className="flex flex-col gap-3">
+          {sectionTitle('Contacts', 'bg-[#0067d6]')}
+          <ListCard className="p-5">
+            <DealContactsEditor dealId={dealId} onUpdate={loadDeal} />
+          </ListCard>
+        </section>
+
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+          {/* Tags */}
+          <section className="flex flex-col gap-3">
+            {sectionTitle('Tags', undefined, deal.tags?.length || undefined)}
+            <ListCard className="flex flex-1 flex-col gap-3 p-5">
+              <div className="flex flex-wrap gap-2">
+                {deal.tags && deal.tags.length > 0 ? (
+                  deal.tags.map((t) => (
+                    <span
+                      key={t.tag}
+                      className={`${getTagColorClass(t.color || 'gray')} cursor-pointer rounded-full px-3 py-1 text-sm`}
+                      onClick={() => removeTag(t.tag)}
+                    >
+                      {t.tag} ×
+                    </span>
+                  ))
+                ) : (
+                  <p className="text-sm text-muted-foreground">Aucun tag</p>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newTag}
+                  onChange={(e) => setNewTag(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && addTag()}
+                  placeholder="Nouveau tag"
+                  className="h-8 min-w-0 flex-1 rounded-lg border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+                <TagColorPicker selectedColor={tagColor} onColorChange={setTagColor} />
+                <Button size="sm" onClick={addTag}>
+                  Ajouter
+                </Button>
+              </div>
+            </ListCard>
+          </section>
+
+          {/* Badges */}
+          <section className="flex flex-col gap-3">
+            {sectionTitle('Badges', undefined, deal.badges?.length || undefined)}
+            <ListCard className="flex flex-1 flex-col gap-3 p-5">
+              <div className="flex flex-wrap gap-2">
+                {deal.badges && deal.badges.length > 0 ? (
+                  deal.badges.map((b) => {
+                    const isAutomatic = b.badge === 'EN RETARD';
+                    return (
+                      <Badge
+                        key={b.badge}
+                        variant={b.variant as any || 'gray'}
+                        className={isAutomatic ? '' : 'cursor-pointer'}
+                        onClick={isAutomatic ? undefined : () => removeBadge(b.badge)}
+                      >
+                        {b.badge} {!isAutomatic && '×'}
+                      </Badge>
+                    );
+                  })
+                ) : (
+                  <p className="text-sm text-muted-foreground">Aucun badge</p>
+                )}
+              </div>
+              <BadgeSelector
+                onSelect={addBadge}
+                existingBadges={deal.badges?.map(b => b.badge) || []}
               />
-              <TagColorPicker selectedColor={tagColor} onColorChange={setTagColor} />
-              <Button size="sm" onClick={addTag}>
-                Ajouter
-              </Button>
-            </div>
-          </div>
-        </Card>
+            </ListCard>
+          </section>
+        </div>
 
         {/* Rendez-vous */}
-        <Card className="lg:col-span-2">
-          <div className="p-6">
-            <EntityAppointmentsSection entityType="deal" entityId={dealId} />
-          </div>
-        </Card>
+        <ListCard className="p-5">
+          <EntityAppointmentsSection entityType="deal" entityId={dealId} />
+        </ListCard>
 
         {/* E-mails */}
-        <Card className="lg:col-span-2">
-          <div className="p-6">
-            <EntityEmailsSection entityType="deal" entityId={dealId} />
-          </div>
-        </Card>
+        <ListCard className="p-5">
+          <EntityEmailsSection entityType="deal" entityId={dealId} />
+        </ListCard>
 
         {/* Taches */}
-        <Card className="lg:col-span-2">
-          <div className="p-6">
-            <EntityTasksSection
-              entityType="deal"
-              entityId={dealId}
-              entityName={deal.title}
-            />
-          </div>
-        </Card>
-
-        {/* Badges */}
-        <Card>
-          <div className="p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Badges</h2>
-            <div className="flex flex-wrap gap-2 mb-3">
-              {deal.badges && deal.badges.length > 0 ? (
-                deal.badges.map((b) => {
-                  const isAutomatic = b.badge === 'EN RETARD';
-                  return (
-                    <Badge
-                      key={b.badge}
-                      variant={b.variant as any || 'gray'}
-                      className={isAutomatic ? '' : 'cursor-pointer'}
-                      onClick={isAutomatic ? undefined : () => removeBadge(b.badge)}
-                    >
-                      {b.badge} {!isAutomatic && '×'}
-                    </Badge>
-                  );
-                })
-              ) : (
-                <p className="text-sm text-gray-500">Aucun badge</p>
-              )}
-            </div>
-            <BadgeSelector
-              onSelect={addBadge}
-              existingBadges={deal.badges?.map(b => b.badge) || []}
-            />
-          </div>
-        </Card>
+        <ListCard className="p-5">
+          <EntityTasksSection
+            entityType="deal"
+            entityId={dealId}
+            entityName={deal.title}
+          />
+        </ListCard>
       </div>
 
       {/* Modal de création de proposition */}

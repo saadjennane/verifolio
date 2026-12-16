@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { ListCard } from '@/components/ui/list-kit';
 import { PAYMENT_METHOD_LABELS } from '@/lib/payments/types';
 import {
   PERIOD_PRESET_LABELS,
@@ -17,6 +18,14 @@ import type {
 } from '@/lib/treasury/types';
 import type { PaymentMethod } from '@/lib/payments/types';
 import { Filter, X, Calendar, Search } from 'lucide-react';
+
+const chip = (active: boolean) =>
+  `h-8 rounded-full border px-3 text-[13px] font-medium transition-colors ${
+    active ? 'border-primary bg-primary/10 text-foreground' : 'border-border text-muted-foreground hover:text-foreground'
+  }`;
+
+const fieldClass =
+  'h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary';
 
 interface TreasuryFiltersProps {
   filters: TreasuryFiltersType;
@@ -53,61 +62,64 @@ export function TreasuryFilters({
     filters.direction || filters.movement_type || filters.payment_method || filters.search;
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-3">
       {/* Period selector */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div role="group" aria-label="Période" className="flex flex-wrap items-center gap-2">
         {(Object.keys(PERIOD_PRESET_LABELS) as PeriodPreset[]).map((preset) => (
-          <Button
+          <button
             key={preset}
-            variant={periodPreset === preset ? 'default' : 'outline'}
-            size="sm"
+            type="button"
+            aria-pressed={periodPreset === preset}
+            className={chip(periodPreset === preset)}
             onClick={() => handlePeriodChange(preset)}
           >
             {PERIOD_PRESET_LABELS[preset]}
-          </Button>
+          </button>
         ))}
       </div>
 
       {/* Custom date range */}
       {periodPreset === 'custom' && (
-        <div className="flex items-center gap-2 flex-wrap">
-          <Calendar className="w-4 h-4 text-muted-foreground" />
+        <div className="flex flex-wrap items-center gap-2">
+          <Calendar className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           <input
             type="date"
             value={filters.from_date || ''}
             onChange={(e) => onFiltersChange({ ...filters, from_date: e.target.value })}
-            className="px-3 py-1.5 border border-border rounded-lg bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+            aria-label="Du"
+            className="h-9 rounded-lg border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
           />
-          <span className="text-muted-foreground">a</span>
+          <span className="text-sm text-muted-foreground">a</span>
           <input
             type="date"
             value={filters.to_date || ''}
             onChange={(e) => onFiltersChange({ ...filters, to_date: e.target.value })}
-            className="px-3 py-1.5 border border-border rounded-lg bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+            aria-label="Au"
+            className="h-9 rounded-lg border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
           />
         </div>
       )}
 
       {/* Advanced filters toggle */}
-      <div className="flex items-center justify-between">
-        <Button
-          variant="ghost"
-          size="sm"
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          aria-expanded={showAdvanced}
           onClick={() => setShowAdvanced(!showAdvanced)}
-          className="gap-2"
+          className={`inline-flex items-center gap-1.5 ${chip(showAdvanced)}`}
         >
-          <Filter className="w-4 h-4" />
+          <Filter className="h-4 w-4" aria-hidden="true" />
           Filtres avances
           {hasActiveFilters && (
-            <span className="bg-primary text-primary-foreground rounded-full w-5 h-5 text-xs flex items-center justify-center">
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground">
               !
             </span>
           )}
-        </Button>
+        </button>
 
         {hasActiveFilters && (
           <Button variant="ghost" size="sm" onClick={handleClearFilters} className="gap-2">
-            <X className="w-4 h-4" />
+            <X className="h-4 w-4" />
             Effacer les filtres
           </Button>
         )}
@@ -115,10 +127,10 @@ export function TreasuryFilters({
 
       {/* Advanced filters panel */}
       {showAdvanced && (
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 bg-muted/50 rounded-xl border border-border">
+        <ListCard className="grid grid-cols-1 gap-4 p-5 md:grid-cols-4">
           {/* Direction filter */}
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+            <label className="mb-1.5 block text-xs text-muted-foreground">
               Direction
             </label>
             <select
@@ -129,7 +141,7 @@ export function TreasuryFilters({
                   direction: (e.target.value as MovementDirection) || undefined,
                 })
               }
-              className="w-full px-3 py-2 border border-border rounded-lg bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+              className={fieldClass}
             >
               <option value="">Toutes</option>
               {(Object.keys(DIRECTION_LABELS) as MovementDirection[]).map((dir) => (
@@ -142,7 +154,7 @@ export function TreasuryFilters({
 
           {/* Movement type filter */}
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">Type</label>
+            <label className="mb-1.5 block text-xs text-muted-foreground">Type</label>
             <select
               value={filters.movement_type || ''}
               onChange={(e) =>
@@ -151,7 +163,7 @@ export function TreasuryFilters({
                   movement_type: (e.target.value as MovementType) || undefined,
                 })
               }
-              className="w-full px-3 py-2 border border-border rounded-lg bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+              className={fieldClass}
             >
               <option value="">Tous</option>
               {(Object.keys(MOVEMENT_TYPE_LABELS) as MovementType[]).map((type) => (
@@ -164,7 +176,7 @@ export function TreasuryFilters({
 
           {/* Payment method filter */}
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+            <label className="mb-1.5 block text-xs text-muted-foreground">
               Mode de paiement
             </label>
             <select
@@ -175,7 +187,7 @@ export function TreasuryFilters({
                   payment_method: (e.target.value as PaymentMethod) || undefined,
                 })
               }
-              className="w-full px-3 py-2 border border-border rounded-lg bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+              className={fieldClass}
             >
               <option value="">Tous</option>
               {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map((method) => (
@@ -188,11 +200,11 @@ export function TreasuryFilters({
 
           {/* Search */}
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+            <label className="mb-1.5 block text-xs text-muted-foreground">
               Recherche
             </label>
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <input
                 type="text"
                 value={filters.search || ''}
@@ -200,11 +212,11 @@ export function TreasuryFilters({
                   onFiltersChange({ ...filters, search: e.target.value || undefined })
                 }
                 placeholder="Reference, notes, nom..."
-                className="w-full pl-9 pr-3 py-2 border border-border rounded-lg bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+                className={`${fieldClass} pl-9 placeholder:text-muted-foreground`}
               />
             </div>
           </div>
-        </div>
+        </ListCard>
       )}
     </div>
   );

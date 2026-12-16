@@ -2,19 +2,20 @@
 
 import { useOverdueDelayDays } from '@/lib/hooks/useOverdueDelayDays';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import {
   GroupToggle,
+  ListCard,
   NameAvatar,
   StatusCell,
   TableGroup,
   TitleCell,
+  formatMoney,
   formatShortDate,
   groupByStatus,
   useGroupedView,
@@ -133,6 +134,11 @@ interface PurchaseOrder {
 const statusVariants = toVariants(DOCUMENT_STATUSES);
 
 const statusLabels = toLabels(DOCUMENT_STATUSES);
+
+// Onglets segmentés (même rendu que les fiches client / contact)
+const TAB_LIST = 'h-auto flex-wrap rounded-lg border border-border bg-muted p-0.5';
+const TAB_TRIGGER =
+  'h-8 flex-none rounded-md px-3 text-[13px] font-medium text-muted-foreground hover:text-foreground data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm dark:text-muted-foreground dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-background';
 
 // ================== PROPS ==================
 
@@ -292,11 +298,7 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
 
   function formatAmount(amount: number | null | undefined) {
     if (!amount) return '-';
-    const symbol = getCurrencySymbol(currency);
-    return `${new Intl.NumberFormat('fr-FR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(amount)} ${symbol}`;
+    return formatMoney(amount, getCurrencySymbol(currency));
   }
 
   // ================== CLIENT DOC HANDLERS ==================
@@ -624,8 +626,8 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
   // ================== RENDER HELPERS ==================
 
   const renderEmptyState = (message: string, onAction: () => void, actionLabel: string) => (
-    <div className="p-8 text-center">
-      <p className="text-gray-500 mb-4">{message}</p>
+    <div className="flex flex-col items-center gap-4 p-8 text-center">
+      <p className="text-muted-foreground">{message}</p>
       <Button onClick={onAction}>{actionLabel}</Button>
     </div>
   );
@@ -734,21 +736,21 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
   );
 
   const renderClientDocuments = () => (
-    <Tabs value={clientTab} onValueChange={handleClientTabChange}>
-      <TabsList className="mb-4">
-        <TabsTrigger value="proposals">Propositions ({proposals.length})</TabsTrigger>
-        <TabsTrigger value="briefs">Briefs ({briefs.length})</TabsTrigger>
-        <TabsTrigger value="quotes">Devis ({quotes.length})</TabsTrigger>
-        <TabsTrigger value="invoices">Factures ({invoices.length})</TabsTrigger>
-        <TabsTrigger value="delivery-notes">Bons de livraison ({deliveryNotes.length})</TabsTrigger>
+    <Tabs value={clientTab} onValueChange={handleClientTabChange} className="gap-4">
+      <TabsList className={TAB_LIST}>
+        <TabsTrigger value="proposals" className={TAB_TRIGGER}>Propositions<span className="text-muted-foreground">{proposals.length}</span></TabsTrigger>
+        <TabsTrigger value="briefs" className={TAB_TRIGGER}>Briefs<span className="text-muted-foreground">{briefs.length}</span></TabsTrigger>
+        <TabsTrigger value="quotes" className={TAB_TRIGGER}>Devis<span className="text-muted-foreground">{quotes.length}</span></TabsTrigger>
+        <TabsTrigger value="invoices" className={TAB_TRIGGER}>Factures<span className="text-muted-foreground">{invoices.length}</span></TabsTrigger>
+        <TabsTrigger value="delivery-notes" className={TAB_TRIGGER}>Bons de livraison<span className="text-muted-foreground">{deliveryNotes.length}</span></TabsTrigger>
       </TabsList>
 
       {/* Quotes */}
       <TabsContent value="quotes">
         {loading ? (
-          <Card><div className="p-8 text-center text-muted-foreground">Chargement…</div></Card>
+          <ListCard className="p-8 text-center text-muted-foreground">Chargement…</ListCard>
         ) : quotes.length === 0 ? (
-          <Card>{renderEmptyState('Aucun devis', handleNewQuote, 'Créer un devis')}</Card>
+          <ListCard>{renderEmptyState('Aucun devis', handleNewQuote, 'Créer un devis')}</ListCard>
         ) : (
           <div className="flex flex-col gap-8">
             <div className="flex justify-end"><GroupToggle grouped={groupedQuotes} onChange={setGroupedQuotes} /></div>
@@ -759,7 +761,7 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                 </TableGroup>
               ))
             ) : (
-              <Card className="overflow-hidden rounded-xl">{renderQuotesTable(quotes)}</Card>
+              <ListCard>{renderQuotesTable(quotes)}</ListCard>
             )}
           </div>
         )}
@@ -768,9 +770,9 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
       {/* Invoices */}
       <TabsContent value="invoices">
         {loading ? (
-          <Card><div className="p-8 text-center text-muted-foreground">Chargement…</div></Card>
+          <ListCard className="p-8 text-center text-muted-foreground">Chargement…</ListCard>
         ) : invoices.length === 0 ? (
-          <Card>{renderEmptyState('Aucune facture', handleNewInvoice, 'Créer une facture')}</Card>
+          <ListCard>{renderEmptyState('Aucune facture', handleNewInvoice, 'Créer une facture')}</ListCard>
         ) : (
           <div className="flex flex-col gap-8">
             <div className="flex justify-end"><GroupToggle grouped={groupedInvoices} onChange={setGroupedInvoices} /></div>
@@ -781,7 +783,7 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                 </TableGroup>
               ))
             ) : (
-              <Card className="overflow-hidden rounded-xl">{renderInvoicesTable(invoices)}</Card>
+              <ListCard>{renderInvoicesTable(invoices)}</ListCard>
             )}
           </div>
         )}
@@ -789,26 +791,26 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
 
       {/* Proposals */}
       <TabsContent value="proposals">
-        <div className="flex justify-end mb-4">
+        <div className="mb-4 flex justify-end">
           {!proposalsBulk.isSelectionMode && (
             <Button variant="outline" size="sm" onClick={handleProposalTemplates}>
               Gérer les templates
             </Button>
           )}
         </div>
-        <Card>
+        <ListCard>
           {loading ? (
-            <div className="p-8 text-center text-gray-500">Chargement...</div>
+            <div className="p-8 text-center text-muted-foreground">Chargement…</div>
           ) : proposals.length === 0 ? (
             renderEmptyState('Aucune proposition', handleNewProposal, 'Créer une proposition')
           ) : (
-            <Table>
+            <Table className="table-fixed">
               <TableHeader>
-                <TableRow>
+                <TableRow className="hover:bg-transparent">
                   {proposalsBulk.isSelectionMode && <TableHead className="w-10"></TableHead>}
                   <TableHead>Titre</TableHead>
-                  <TableHead>Client</TableHead>
-                  <TableHead>Date création</TableHead>
+                  <TableHead className="w-[24%]">Client</TableHead>
+                  <TableHead className="w-28 text-right">Date création</TableHead>
                   <TableHead className="w-32 text-center">Statut</TableHead>
                 </TableRow>
               </TableHeader>
@@ -840,39 +842,39 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                     )}
                     <TableCell><TitleCell title={proposal.title} service={proposal.service_type} /></TableCell>
                     <TableCell><NameAvatar name={proposal.client?.nom} /></TableCell>
-                    <TableCell className="text-muted-foreground">{formatDate(proposal.created_at)}</TableCell>
+                    <TableCell className="text-right text-muted-foreground">{formatDate(proposal.created_at)}</TableCell>
                     {renderStatusBadge('proposals', proposal.id, proposal.status)}
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           )}
-        </Card>
+        </ListCard>
       </TabsContent>
 
       {/* Briefs */}
       <TabsContent value="briefs">
-        <div className="flex justify-end mb-4">
+        <div className="mb-4 flex justify-end">
           {!briefsBulk.isSelectionMode && (
             <Button variant="outline" size="sm" onClick={handleBriefTemplates}>
               Gérer les templates
             </Button>
           )}
         </div>
-        <Card>
+        <ListCard>
           {loading ? (
-            <div className="p-8 text-center text-gray-500">Chargement...</div>
+            <div className="p-8 text-center text-muted-foreground">Chargement…</div>
           ) : briefs.length === 0 ? (
             renderEmptyState('Aucun brief', handleNewBrief, 'Créer un brief')
           ) : (
-            <Table>
+            <Table className="table-fixed">
               <TableHeader>
-                <TableRow>
+                <TableRow className="hover:bg-transparent">
                   {briefsBulk.isSelectionMode && <TableHead className="w-10"></TableHead>}
                   <TableHead>Titre</TableHead>
-                  <TableHead>Client</TableHead>
-                  <TableHead>Deal</TableHead>
-                  <TableHead>Date création</TableHead>
+                  <TableHead className="w-[24%]">Client</TableHead>
+                  <TableHead className="w-[20%]">Deal</TableHead>
+                  <TableHead className="w-28 text-right">Date création</TableHead>
                   <TableHead className="w-32 text-center">Statut</TableHead>
                 </TableRow>
               </TableHeader>
@@ -904,33 +906,33 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                     )}
                     <TableCell><TitleCell title={brief.title} /></TableCell>
                     <TableCell><NameAvatar name={brief.client?.nom} /></TableCell>
-                    <TableCell>{brief.deal?.title || '-'}</TableCell>
-                    <TableCell className="text-muted-foreground">{formatDate(brief.created_at)}</TableCell>
+                    <TableCell className="truncate text-muted-foreground">{brief.deal?.title || '-'}</TableCell>
+                    <TableCell className="text-right text-muted-foreground">{formatDate(brief.created_at)}</TableCell>
                     {renderStatusBadge('briefs', brief.id, brief.status)}
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           )}
-        </Card>
+        </ListCard>
       </TabsContent>
 
       {/* Delivery Notes */}
       <TabsContent value="delivery-notes">
-        <Card>
+        <ListCard>
           {loading ? (
-            <div className="p-8 text-center text-gray-500">Chargement...</div>
+            <div className="p-8 text-center text-muted-foreground">Chargement…</div>
           ) : deliveryNotes.length === 0 ? (
             renderEmptyState('Aucun bon de livraison', handleNewDeliveryNote, 'Créer un bon de livraison')
           ) : (
-            <Table>
+            <Table className="table-fixed">
               <TableHeader>
-                <TableRow>
+                <TableRow className="hover:bg-transparent">
                   {deliveryNotesBulk.isSelectionMode && <TableHead className="w-10"></TableHead>}
                   <TableHead>Numéro</TableHead>
-                  <TableHead>Client</TableHead>
-                  <TableHead>Mission</TableHead>
-                  <TableHead>Date</TableHead>
+                  <TableHead className="w-[24%]">Client</TableHead>
+                  <TableHead className="w-[22%]">Mission</TableHead>
+                  <TableHead className="w-24 text-right">Date</TableHead>
                   <TableHead className="w-32 text-center">Statut</TableHead>
                 </TableRow>
               </TableHeader>
@@ -960,46 +962,46 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                         />
                       </TableCell>
                     )}
-                    <TableCell className="font-medium">{dn.numero}</TableCell>
+                    <TableCell><TitleCell title={dn.numero} /></TableCell>
                     <TableCell><NameAvatar name={dn.client?.nom} /></TableCell>
-                    <TableCell>{dn.mission?.title || '-'}</TableCell>
-                    <TableCell className="text-muted-foreground">{formatDate(dn.date_emission)}</TableCell>
+                    <TableCell className="truncate text-muted-foreground">{dn.mission?.title || '-'}</TableCell>
+                    <TableCell className="text-right text-muted-foreground">{formatDate(dn.date_emission)}</TableCell>
                     {renderStatusBadge('delivery-notes', dn.id, dn.status)}
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           )}
-        </Card>
+        </ListCard>
       </TabsContent>
     </Tabs>
   );
 
   const renderSupplierDocuments = () => (
-    <Tabs value={supplierTab} onValueChange={handleSupplierTabChange}>
-      <TabsList className="mb-4">
-        <TabsTrigger value="supplier-invoices">Factures reçues ({supplierInvoices.length})</TabsTrigger>
-        <TabsTrigger value="supplier-quotes">Devis reçus ({supplierQuotes.length})</TabsTrigger>
-        <TabsTrigger value="supplier-delivery-notes">BL reçus ({supplierDeliveryNotes.length})</TabsTrigger>
-        <TabsTrigger value="purchase-orders">Bons de commande ({purchaseOrders.length})</TabsTrigger>
+    <Tabs value={supplierTab} onValueChange={handleSupplierTabChange} className="gap-4">
+      <TabsList className={TAB_LIST}>
+        <TabsTrigger value="supplier-invoices" className={TAB_TRIGGER}>Factures reçues<span className="text-muted-foreground">{supplierInvoices.length}</span></TabsTrigger>
+        <TabsTrigger value="supplier-quotes" className={TAB_TRIGGER}>Devis reçus<span className="text-muted-foreground">{supplierQuotes.length}</span></TabsTrigger>
+        <TabsTrigger value="supplier-delivery-notes" className={TAB_TRIGGER}>BL reçus<span className="text-muted-foreground">{supplierDeliveryNotes.length}</span></TabsTrigger>
+        <TabsTrigger value="purchase-orders" className={TAB_TRIGGER}>Bons de commande<span className="text-muted-foreground">{purchaseOrders.length}</span></TabsTrigger>
       </TabsList>
 
       {/* Supplier Invoices */}
       <TabsContent value="supplier-invoices">
-        <Card>
+        <ListCard>
           {loading ? (
-            <div className="p-8 text-center text-gray-500">Chargement...</div>
+            <div className="p-8 text-center text-muted-foreground">Chargement…</div>
           ) : supplierInvoices.length === 0 ? (
             renderEmptyState('Aucune facture fournisseur', handleImportSupplierInvoice, 'Importer une facture')
           ) : (
-            <Table>
+            <Table className="table-fixed">
               <TableHeader>
-                <TableRow>
+                <TableRow className="hover:bg-transparent">
                   <TableHead>Numéro</TableHead>
-                  <TableHead>Fournisseur</TableHead>
-                  <TableHead>Date</TableHead>
+                  <TableHead className="w-[26%]">Fournisseur</TableHead>
+                  <TableHead className="w-24 text-right">Date</TableHead>
                   <TableHead className="w-32 text-center">Statut</TableHead>
-                  <TableHead className="text-right">Montant TTC</TableHead>
+                  <TableHead className="w-36 text-right">Montant TTC</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1016,9 +1018,9 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                     }}
                     className="cursor-pointer"
                   >
-                    <TableCell className="font-medium">{inv.numero || '-'}</TableCell>
+                    <TableCell><TitleCell title={inv.numero || '-'} /></TableCell>
                     <TableCell><NameAvatar name={inv.supplier?.nom} /></TableCell>
-                    <TableCell className="text-muted-foreground">{formatDate(inv.date_facture)}</TableCell>
+                    <TableCell className="text-right text-muted-foreground">{formatDate(inv.date_facture)}</TableCell>
                     <StatusCell tone={statusVariants[inv.status] || 'draft'} label={statusLabels[inv.status] || inv.status} />
                     <TableCell className="text-right tabular-nums">{formatAmount(inv.total_ttc)}</TableCell>
                   </TableRow>
@@ -1026,25 +1028,25 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
               </TableBody>
             </Table>
           )}
-        </Card>
+        </ListCard>
       </TabsContent>
 
       {/* Supplier Quotes */}
       <TabsContent value="supplier-quotes">
-        <Card>
+        <ListCard>
           {loading ? (
-            <div className="p-8 text-center text-gray-500">Chargement...</div>
+            <div className="p-8 text-center text-muted-foreground">Chargement…</div>
           ) : supplierQuotes.length === 0 ? (
             renderEmptyState('Aucun devis fournisseur', handleImportSupplierQuote, 'Importer un devis')
           ) : (
-            <Table>
+            <Table className="table-fixed">
               <TableHeader>
-                <TableRow>
+                <TableRow className="hover:bg-transparent">
                   <TableHead>Référence</TableHead>
-                  <TableHead>Fournisseur</TableHead>
-                  <TableHead>Date</TableHead>
+                  <TableHead className="w-[26%]">Fournisseur</TableHead>
+                  <TableHead className="w-24 text-right">Date</TableHead>
                   <TableHead className="w-32 text-center">Statut</TableHead>
-                  <TableHead className="text-right">Montant TTC</TableHead>
+                  <TableHead className="w-36 text-right">Montant TTC</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1061,9 +1063,9 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                     }}
                     className="cursor-pointer"
                   >
-                    <TableCell className="font-medium">{quote.reference || '-'}</TableCell>
+                    <TableCell><TitleCell title={quote.reference || '-'} /></TableCell>
                     <TableCell><NameAvatar name={quote.supplier?.nom} /></TableCell>
-                    <TableCell className="text-muted-foreground">{formatDate(quote.date_devis)}</TableCell>
+                    <TableCell className="text-right text-muted-foreground">{formatDate(quote.date_devis)}</TableCell>
                     <StatusCell tone={statusVariants[quote.status] || 'draft'} label={statusLabels[quote.status] || quote.status} />
                     <TableCell className="text-right tabular-nums">{formatAmount(quote.total_ttc)}</TableCell>
                   </TableRow>
@@ -1071,23 +1073,23 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
               </TableBody>
             </Table>
           )}
-        </Card>
+        </ListCard>
       </TabsContent>
 
       {/* Supplier Delivery Notes */}
       <TabsContent value="supplier-delivery-notes">
-        <Card>
+        <ListCard>
           {loading ? (
-            <div className="p-8 text-center text-gray-500">Chargement...</div>
+            <div className="p-8 text-center text-muted-foreground">Chargement…</div>
           ) : supplierDeliveryNotes.length === 0 ? (
             renderEmptyState('Aucun BL fournisseur', handleImportSupplierDeliveryNote, 'Importer un BL')
           ) : (
-            <Table>
+            <Table className="table-fixed">
               <TableHeader>
-                <TableRow>
+                <TableRow className="hover:bg-transparent">
                   <TableHead>Référence</TableHead>
-                  <TableHead>Fournisseur</TableHead>
-                  <TableHead>Date réception</TableHead>
+                  <TableHead className="w-[26%]">Fournisseur</TableHead>
+                  <TableHead className="w-32 text-right">Date réception</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1104,33 +1106,33 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                     }}
                     className="cursor-pointer"
                   >
-                    <TableCell className="font-medium">{dn.reference || '-'}</TableCell>
+                    <TableCell><TitleCell title={dn.reference || '-'} /></TableCell>
                     <TableCell><NameAvatar name={dn.supplier?.nom} /></TableCell>
-                    <TableCell className="text-muted-foreground">{formatDate(dn.date_reception)}</TableCell>
+                    <TableCell className="text-right text-muted-foreground">{formatDate(dn.date_reception)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           )}
-        </Card>
+        </ListCard>
       </TabsContent>
 
       {/* Purchase Orders */}
       <TabsContent value="purchase-orders">
-        <Card>
+        <ListCard>
           {loading ? (
-            <div className="p-8 text-center text-gray-500">Chargement...</div>
+            <div className="p-8 text-center text-muted-foreground">Chargement…</div>
           ) : purchaseOrders.length === 0 ? (
             renderEmptyState('Aucun bon de commande', handleNewPurchaseOrder, 'Créer un bon de commande')
           ) : (
-            <Table>
+            <Table className="table-fixed">
               <TableHeader>
-                <TableRow>
+                <TableRow className="hover:bg-transparent">
                   <TableHead>Numéro</TableHead>
-                  <TableHead>Fournisseur</TableHead>
-                  <TableHead>Date</TableHead>
+                  <TableHead className="w-[26%]">Fournisseur</TableHead>
+                  <TableHead className="w-24 text-right">Date</TableHead>
                   <TableHead className="w-32 text-center">Statut</TableHead>
-                  <TableHead className="text-right">Montant TTC</TableHead>
+                  <TableHead className="w-36 text-right">Montant TTC</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1147,9 +1149,9 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
                     }}
                     className="cursor-pointer"
                   >
-                    <TableCell className="font-medium">{po.numero}</TableCell>
+                    <TableCell><TitleCell title={po.numero} /></TableCell>
                     <TableCell><NameAvatar name={po.supplier?.nom} /></TableCell>
-                    <TableCell className="text-muted-foreground">{formatDate(po.date_emission)}</TableCell>
+                    <TableCell className="text-right text-muted-foreground">{formatDate(po.date_emission)}</TableCell>
                     <StatusCell tone={statusVariants[po.status] || 'draft'} label={statusLabels[po.status] || po.status} />
                     <TableCell className="text-right tabular-nums">{formatAmount(po.total_ttc)}</TableCell>
                   </TableRow>
@@ -1157,7 +1159,7 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
               </TableBody>
             </Table>
           )}
-        </Card>
+        </ListCard>
       </TabsContent>
     </Tabs>
   );
@@ -1165,89 +1167,96 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
   // ================== MAIN RENDER ==================
 
   return (
-    <div className="p-6 h-full overflow-auto">
-      {/* Header */}
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Documents</h1>
-        <div className="flex gap-2">
-          {family === 'clients' && !currentBulk.isSelectionMode && (
-            <>
-              {clientTab === 'quotes' && (
-                <Button variant="outline" onClick={handleNewQuote}>Nouveau Devis</Button>
-              )}
-              {clientTab === 'invoices' && (
-                <Button variant="outline" onClick={handleNewInvoice}>Nouvelle Facture</Button>
-              )}
-              {clientTab === 'proposals' && (
-                <Button variant="outline" onClick={handleNewProposal}>Nouvelle Proposition</Button>
-              )}
-              {clientTab === 'briefs' && (
-                <Button variant="outline" onClick={handleNewBrief}>Nouveau Brief</Button>
-              )}
-              {clientTab === 'delivery-notes' && (
-                <Button variant="outline" onClick={handleNewDeliveryNote}>Nouveau BL</Button>
-              )}
-            </>
-          )}
-          {family === 'suppliers' && (
-            <>
-              {supplierTab === 'supplier-invoices' && (
-                <Button variant="outline" onClick={handleImportSupplierInvoice}>
-                  <Upload className="w-4 h-4 mr-2" />
-                  Importer
-                </Button>
-              )}
-              {supplierTab === 'supplier-quotes' && (
-                <Button variant="outline" onClick={handleImportSupplierQuote}>
-                  <Upload className="w-4 h-4 mr-2" />
-                  Importer
-                </Button>
-              )}
-              {supplierTab === 'supplier-delivery-notes' && (
-                <Button variant="outline" onClick={handleImportSupplierDeliveryNote}>
-                  <Upload className="w-4 h-4 mr-2" />
-                  Importer
-                </Button>
-              )}
-              {supplierTab === 'purchase-orders' && (
-                <Button variant="outline" onClick={handleNewPurchaseOrder}>
-                  Nouveau Bon de Commande
-                </Button>
-              )}
-            </>
-          )}
-          {family === 'clients' && (
-            <Button
-              variant={currentBulk.isSelectionMode ? 'ghost' : 'outline'}
-              onClick={currentBulk.isSelectionMode ? currentBulk.exitSelectionMode : currentBulk.enterSelectionMode}
-            >
-              {currentBulk.isSelectionMode ? 'Annuler' : 'Modifier'}
-            </Button>
-          )}
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-8 py-8">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-2xl font-bold text-foreground">Documents</h1>
+            <p className="text-sm text-muted-foreground">
+              {family === 'clients' ? 'Documents clients' : 'Documents fournisseurs'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {family === 'clients' && !currentBulk.isSelectionMode && (
+              <>
+                {clientTab === 'quotes' && (
+                  <Button onClick={handleNewQuote}>Nouveau Devis</Button>
+                )}
+                {clientTab === 'invoices' && (
+                  <Button onClick={handleNewInvoice}>Nouvelle Facture</Button>
+                )}
+                {clientTab === 'proposals' && (
+                  <Button onClick={handleNewProposal}>Nouvelle Proposition</Button>
+                )}
+                {clientTab === 'briefs' && (
+                  <Button onClick={handleNewBrief}>Nouveau Brief</Button>
+                )}
+                {clientTab === 'delivery-notes' && (
+                  <Button onClick={handleNewDeliveryNote}>Nouveau BL</Button>
+                )}
+              </>
+            )}
+            {family === 'suppliers' && (
+              <>
+                {supplierTab === 'supplier-invoices' && (
+                  <Button onClick={handleImportSupplierInvoice}>
+                    <Upload className="h-4 w-4" />
+                    Importer
+                  </Button>
+                )}
+                {supplierTab === 'supplier-quotes' && (
+                  <Button onClick={handleImportSupplierQuote}>
+                    <Upload className="h-4 w-4" />
+                    Importer
+                  </Button>
+                )}
+                {supplierTab === 'supplier-delivery-notes' && (
+                  <Button onClick={handleImportSupplierDeliveryNote}>
+                    <Upload className="h-4 w-4" />
+                    Importer
+                  </Button>
+                )}
+                {supplierTab === 'purchase-orders' && (
+                  <Button onClick={handleNewPurchaseOrder}>
+                    Nouveau Bon de Commande
+                  </Button>
+                )}
+              </>
+            )}
+            {family === 'clients' && (
+              <Button
+                variant={currentBulk.isSelectionMode ? 'ghost' : 'outline'}
+                onClick={currentBulk.isSelectionMode ? currentBulk.exitSelectionMode : currentBulk.enterSelectionMode}
+              >
+                {currentBulk.isSelectionMode ? 'Annuler' : 'Modifier'}
+              </Button>
+            )}
+          </div>
         </div>
+
+        {/* Family Tabs */}
+        <Tabs value={family} onValueChange={handleFamilyChange} className="gap-4">
+          <TabsList className={TAB_LIST}>
+            <TabsTrigger value="clients" className={TAB_TRIGGER}>
+              <Users className="h-4 w-4" aria-hidden="true" />
+              Clients
+            </TabsTrigger>
+            <TabsTrigger value="suppliers" className={TAB_TRIGGER}>
+              <Building2 className="h-4 w-4" aria-hidden="true" />
+              Fournisseurs
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="clients">
+            {renderClientDocuments()}
+          </TabsContent>
+
+          <TabsContent value="suppliers">
+            {renderSupplierDocuments()}
+          </TabsContent>
+        </Tabs>
       </div>
-
-      {/* Family Tabs */}
-      <Tabs value={family} onValueChange={handleFamilyChange} className="mb-6">
-        <TabsList>
-          <TabsTrigger value="clients" className="flex items-center gap-2">
-            <Users className="w-4 h-4" />
-            Clients
-          </TabsTrigger>
-          <TabsTrigger value="suppliers" className="flex items-center gap-2">
-            <Building2 className="w-4 h-4" />
-            Fournisseurs
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="clients" className="mt-4">
-          {renderClientDocuments()}
-        </TabsContent>
-
-        <TabsContent value="suppliers" className="mt-4">
-          {renderSupplierDocuments()}
-        </TabsContent>
-      </Tabs>
 
       {/* Bulk Action Bar */}
       {family === 'clients' && currentBulk.hasSelection && (
