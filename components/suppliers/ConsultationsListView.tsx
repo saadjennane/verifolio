@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
+import { ListCard, StatusCell, TitleCell } from '@/components/ui/list-kit';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { CONSULTATION_STATUSES, statusVariants as toVariants, statusLabels as toLabels } from '@/lib/constants/statuses';
 
@@ -54,31 +53,33 @@ export function ConsultationsListView() {
   }
 
   return (
-    <div className="p-6">
-      <div className="flex justify-between items-center mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Consultations fournisseurs</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Comparez les devis de plusieurs fournisseurs
-          </p>
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-8 py-8">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-2xl font-bold text-foreground">Consultations fournisseurs</h1>
+            <p className="text-sm text-muted-foreground">
+              Comparez les devis de plusieurs fournisseurs
+            </p>
+          </div>
+          <Button
+            onClick={() => openTab({
+              type: 'new-supplier-consultation',
+              path: '/suppliers/consultations/new',
+              title: 'Nouvelle consultation',
+            }, true)}
+          >
+            Nouvelle consultation
+          </Button>
         </div>
-        <Button
-          onClick={() => openTab({
-            type: 'new-supplier-consultation',
-            path: '/suppliers/consultations/new',
-            title: 'Nouvelle consultation',
-          }, true)}
-        >
-          Nouvelle consultation
-        </Button>
-      </div>
 
-      <Card>
+        {/* Content */}
         {loading ? (
-          <div className="p-8 text-center text-gray-500">Chargement...</div>
+          <div className="p-8 text-center text-muted-foreground">Chargement...</div>
         ) : consultations.length === 0 ? (
-          <div className="p-8 text-center">
-            <p className="text-gray-500 mb-4">Aucune consultation</p>
+          <ListCard className="flex flex-col items-center gap-4 p-8 text-center text-muted-foreground">
+            <p>Aucune consultation</p>
             <Button
               onClick={() => openTab({
                 type: 'new-supplier-consultation',
@@ -88,49 +89,48 @@ export function ConsultationsListView() {
             >
               Créer une consultation
             </Button>
-          </div>
+          </ListCard>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Titre</TableHead>
-                <TableHead>Description</TableHead>
-                <TableHead>Devis reçus</TableHead>
-                <TableHead>Statut</TableHead>
-                <TableHead>Créée le</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {consultations.map((consultation) => (
-                <TableRow
-                  key={consultation.id}
-                  className="cursor-pointer hover:bg-gray-50"
-                  onClick={() => openTab({
-                    type: 'supplier-consultation',
-                    path: `/suppliers/consultations/${consultation.id}`,
-                    title: consultation.title,
-                    entityId: consultation.id,
-                  }, false)}
-                >
-                  <TableCell className="font-medium">{consultation.title}</TableCell>
-                  <TableCell className="text-gray-500 max-w-xs truncate">
-                    {consultation.description || '-'}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="gray">{consultation.quotes_count || 0}</Badge>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={statusVariants[consultation.status]}>
-                      {statusLabels[consultation.status]}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>{formatDate(consultation.created_at)}</TableCell>
+          <ListCard>
+            <Table className="table-fixed">
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="w-[30%]">Titre</TableHead>
+                  <TableHead>Description</TableHead>
+                  <TableHead className="w-28 text-right">Devis reçus</TableHead>
+                  <TableHead className="w-32 text-center">Statut</TableHead>
+                  <TableHead className="w-32">Créée le</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {consultations.map((consultation) => (
+                  <TableRow
+                    key={consultation.id}
+                    className="cursor-pointer"
+                    onClick={() => openTab({
+                      type: 'supplier-consultation',
+                      path: `/suppliers/consultations/${consultation.id}`,
+                      title: consultation.title,
+                      entityId: consultation.id,
+                    }, false)}
+                  >
+                    <TableCell><TitleCell title={consultation.title} /></TableCell>
+                    <TableCell className="truncate text-[13px] text-muted-foreground" title={consultation.description || undefined}>
+                      {consultation.description || '—'}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">{consultation.quotes_count || 0}</TableCell>
+                    <StatusCell
+                      tone={statusVariants[consultation.status] ?? 'draft'}
+                      label={statusLabels[consultation.status]}
+                    />
+                    <TableCell className="tabular-nums text-muted-foreground">{formatDate(consultation.created_at)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </ListCard>
         )}
-      </Card>
+      </div>
     </div>
   );
 }

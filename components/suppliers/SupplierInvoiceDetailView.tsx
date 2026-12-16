@@ -3,11 +3,12 @@
 import { useEffect, useState } from 'react';
 import { appConfirm } from '@/lib/ui/dialogs';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
+import { InitialsAvatar, ListCard, STATUS_TONE_BAR, formatMoney } from '@/components/ui/list-kit';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
-import { SUPPLIER_INVOICE_STATUSES, statusVariants as toVariants, statusLabels as toLabels } from '@/lib/constants/statuses';
+import { getCurrencySymbol } from '@/lib/utils/currency';
+import { STATUS_TONE_TEXT, SUPPLIER_INVOICE_STATUSES, statusVariants as toVariants, statusLabels as toLabels } from '@/lib/constants/statuses';
 
 interface SupplierInvoice {
   id: string;
@@ -124,10 +125,7 @@ export function SupplierInvoiceDetailView({ invoiceId }: { invoiceId: string }) 
 
   function formatAmount(amount: number | null) {
     if (amount === null || amount === undefined) return '-';
-    return new Intl.NumberFormat('fr-FR', {
-      style: 'currency',
-      currency: DEFAULT_CURRENCY,
-    }).format(amount);
+    return formatMoney(amount, getCurrencySymbol(DEFAULT_CURRENCY));
   }
 
   function isOverdue(): boolean {
@@ -137,10 +135,10 @@ export function SupplierInvoiceDetailView({ invoiceId }: { invoiceId: string }) 
 
   if (loading) {
     return (
-      <div className="p-6">
-        <div className="animate-pulse space-y-4">
-          <div className="h-8 bg-gray-200 rounded w-1/4"></div>
-          <div className="h-64 bg-gray-200 rounded"></div>
+      <div className="h-full overflow-auto">
+        <div className="mx-auto flex max-w-5xl flex-col gap-4 px-8 py-8">
+          <div className="h-8 w-1/4 animate-pulse rounded-lg bg-muted"></div>
+          <div className="h-64 animate-pulse rounded-xl bg-muted"></div>
         </div>
       </div>
     );
@@ -148,9 +146,11 @@ export function SupplierInvoiceDetailView({ invoiceId }: { invoiceId: string }) 
 
   if (error && !invoice) {
     return (
-      <div className="p-6">
-        <div className="p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
-          {error}
+      <div className="h-full overflow-auto">
+        <div className="mx-auto max-w-5xl px-8 py-8">
+          <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-destructive">
+            {error}
+          </div>
         </div>
       </div>
     );
@@ -160,196 +160,218 @@ export function SupplierInvoiceDetailView({ invoiceId }: { invoiceId: string }) 
 
   const overdue = isOverdue();
   const displayStatus = overdue ? 'overdue' : invoice.status;
+  const statusTone = statusVariants[displayStatus] ?? 'draft';
+
+  const sectionTitle = (label: string, bar?: string) => (
+    <div className="flex flex-wrap items-center gap-3">
+      {bar && <span aria-hidden="true" className={`h-5 w-1 rounded-full ${bar}`} />}
+      <h2 className="text-[15px] font-semibold text-foreground">{label}</h2>
+    </div>
+  );
+
+  const linkClass = 'text-left font-medium text-foreground underline-offset-4 hover:text-primary hover:underline';
 
   return (
-    <div className="p-6 max-w-4xl">
-      <div className="flex justify-between items-start mb-6">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold text-gray-900">
-              {invoice.numero || 'Facture fournisseur'}
-            </h1>
-            <Badge variant={statusVariants[displayStatus] || 'gray'}>
-              {statusLabels[displayStatus] || displayStatus}
-            </Badge>
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-5xl flex-col gap-8 px-8 py-8">
+        <button
+          onClick={() => openTab({ type: 'supplier-invoices', path: '/suppliers/invoices', title: 'Factures fournisseurs' }, true)}
+          className="w-fit text-sm text-muted-foreground hover:text-foreground"
+        >
+          ← Factures fournisseurs
+        </button>
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-4">
+            <InitialsAvatar name={invoice.supplier?.nom || invoice.numero || 'Facture'} size="lg" />
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <h1 className="truncate text-2xl font-bold text-foreground">
+                {invoice.numero || 'Facture fournisseur'}
+              </h1>
+              <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                <Badge variant={statusTone} className="h-6 px-2.5 text-[12px]">
+                  {statusLabels[displayStatus] || displayStatus}
+                </Badge>
+                <span className="truncate">{invoice.supplier?.nom || 'Fournisseur inconnu'}</span>
+              </div>
+            </div>
           </div>
-          <p className="text-sm text-gray-500 mt-1">
-            {invoice.supplier?.nom || 'Fournisseur inconnu'}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          {invoice.status === 'pending' && (
-            <>
-              <Button variant="outline" onClick={handleCreateExpense}>
-                Créer dépense
-              </Button>
-              <Button onClick={handleMarkPaid}>
-                Marquer payée
-              </Button>
-            </>
-          )}
-          <Button variant="outline" onClick={handleDelete}>
-            Supprimer
-          </Button>
-        </div>
-      </div>
-
-      {error && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-          {error}
-        </div>
-      )}
-
-      {overdue && (
-        <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg">
-          <div className="flex items-center gap-2">
-            <svg className="w-5 h-5 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-            <span className="font-medium text-red-800">
-              Cette facture est en retard de paiement
-            </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {invoice.status === 'pending' && (
+              <>
+                <Button variant="outline" onClick={handleCreateExpense}>
+                  Créer dépense
+                </Button>
+                <Button onClick={handleMarkPaid}>
+                  Marquer payée
+                </Button>
+              </>
+            )}
+            <Button variant="outline" onClick={handleDelete}>
+              Supprimer
+            </Button>
           </div>
-          <p className="text-sm text-red-700 mt-1">
-            Date d'échéance : {formatDate(invoice.date_echeance)}
-          </p>
         </div>
-      )}
 
-      <div className="grid grid-cols-3 gap-6">
-        {/* Main Info */}
-        <div className="col-span-2 space-y-6">
-          <Card>
-            <div className="p-6">
-              <h2 className="text-lg font-semibold mb-4">Informations de la facture</h2>
-              <dl className="grid grid-cols-2 gap-4">
-                <div>
-                  <dt className="text-sm text-gray-500">Date de facture</dt>
-                  <dd className="text-gray-900">{formatDate(invoice.date_facture)}</dd>
-                </div>
-                <div>
-                  <dt className="text-sm text-gray-500">Date d'échéance</dt>
-                  <dd className={overdue ? 'text-red-600 font-medium' : 'text-gray-900'}>
-                    {formatDate(invoice.date_echeance)}
-                  </dd>
-                </div>
-                {invoice.status === 'paid' && invoice.paid_at && (
-                  <div>
-                    <dt className="text-sm text-gray-500">Payée le</dt>
-                    <dd className="text-green-600 font-medium">{formatDate(invoice.paid_at)}</dd>
+        {error && (
+          <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+            {error}
+          </div>
+        )}
+
+        {overdue && (
+          <div className="flex items-start gap-3 rounded-xl border border-[#d1304a]/30 bg-[#d1304a]/10 p-4">
+            <span aria-hidden="true" className="mt-0.5 h-10 w-1 flex-none rounded-full bg-[#d1304a]" />
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center gap-2">
+                <svg className={`h-5 w-5 ${STATUS_TONE_TEXT.late}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+                <span className="font-medium text-foreground">
+                  Cette facture est en retard de paiement
+                </span>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Date d&apos;échéance : {formatDate(invoice.date_echeance)}
+              </p>
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+          {/* Main Info */}
+          <div className="flex flex-col gap-8 lg:col-span-2">
+            <section className="flex flex-col gap-3">
+              {sectionTitle('Informations de la facture', STATUS_TONE_BAR[statusTone])}
+              <ListCard className="p-5">
+                <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <dt className="text-xs text-muted-foreground">Date de facture</dt>
+                    <dd className="text-sm font-medium text-foreground">{formatDate(invoice.date_facture)}</dd>
                   </div>
-                )}
-                {invoice.supplier_quote && (
-                  <div className="col-span-2">
-                    <dt className="text-sm text-gray-500">Devis associé</dt>
-                    <dd>
-                      <button
-                        onClick={() => openTab({
-                          type: 'supplier-quote',
-                          path: `/suppliers/quotes/${invoice.supplier_quote!.id}`,
-                          title: invoice.supplier_quote!.reference || 'Devis',
-                          entityId: invoice.supplier_quote!.id,
-                        }, false)}
-                        className="text-blue-600 hover:underline"
-                      >
-                        {invoice.supplier_quote.reference || 'Voir le devis'}
-                      </button>
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <dt className="text-xs text-muted-foreground">Date d&apos;échéance</dt>
+                    <dd className={`text-sm font-medium ${overdue ? STATUS_TONE_TEXT.late : 'text-foreground'}`}>
+                      {formatDate(invoice.date_echeance)}
                     </dd>
                   </div>
-                )}
-              </dl>
-            </div>
-          </Card>
-
-          {/* Amounts */}
-          <Card>
-            <div className="p-6">
-              <h2 className="text-lg font-semibold mb-4">Montants</h2>
-              {invoice.vat_enabled ? (
-                <dl className="space-y-3">
-                  <div className="flex justify-between">
-                    <dt className="text-gray-500">Total HT</dt>
-                    <dd className="font-medium">{formatAmount(invoice.total_ht)}</dd>
-                  </div>
-                  <div className="flex justify-between">
-                    <dt className="text-gray-500">TVA</dt>
-                    <dd className="font-medium">{formatAmount(invoice.total_tva)}</dd>
-                  </div>
-                  <div className="flex justify-between pt-3 border-t border-gray-200">
-                    <dt className="font-semibold">Total TTC</dt>
-                    <dd className="text-xl font-bold text-blue-600">{formatAmount(invoice.total_ttc)}</dd>
-                  </div>
+                  {invoice.status === 'paid' && invoice.paid_at && (
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <dt className="text-xs text-muted-foreground">Payée le</dt>
+                      <dd className={`text-sm font-medium ${STATUS_TONE_TEXT.done}`}>{formatDate(invoice.paid_at)}</dd>
+                    </div>
+                  )}
+                  {invoice.supplier_quote && (
+                    <div className="flex min-w-0 flex-col gap-0.5 sm:col-span-2">
+                      <dt className="text-xs text-muted-foreground">Devis associé</dt>
+                      <dd className="text-sm">
+                        <button
+                          onClick={() => openTab({
+                            type: 'supplier-quote',
+                            path: `/suppliers/quotes/${invoice.supplier_quote!.id}`,
+                            title: invoice.supplier_quote!.reference || 'Devis',
+                            entityId: invoice.supplier_quote!.id,
+                          }, false)}
+                          className={linkClass}
+                        >
+                          {invoice.supplier_quote.reference || 'Voir le devis'}
+                        </button>
+                      </dd>
+                    </div>
+                  )}
                 </dl>
+              </ListCard>
+            </section>
+
+            {/* Amounts */}
+            <section className="flex flex-col gap-3">
+              {sectionTitle('Montants')}
+              {invoice.vat_enabled ? (
+                <ListCard className="grid grid-cols-1 divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                  <div className="flex flex-col gap-0.5 p-5">
+                    <span className="text-xs text-muted-foreground">Total HT</span>
+                    <span className="text-lg font-semibold tabular-nums text-foreground">{formatAmount(invoice.total_ht)}</span>
+                  </div>
+                  <div className="flex flex-col gap-0.5 p-5">
+                    <span className="text-xs text-muted-foreground">TVA</span>
+                    <span className="text-lg font-semibold tabular-nums text-foreground">{formatAmount(invoice.total_tva)}</span>
+                  </div>
+                  <div className="flex flex-col gap-0.5 p-5">
+                    <span className="text-xs text-muted-foreground">Total TTC</span>
+                    <span className="text-lg font-bold tabular-nums text-foreground">{formatAmount(invoice.total_ttc)}</span>
+                  </div>
+                </ListCard>
               ) : (
-                <div className="flex justify-between">
-                  <dt className="font-semibold">Total</dt>
-                  <dd className="text-xl font-bold text-blue-600">{formatAmount(invoice.total_ttc)}</dd>
-                </div>
+                <ListCard className="flex flex-col gap-0.5 p-5">
+                  <span className="text-xs text-muted-foreground">Total</span>
+                  <span className="text-lg font-bold tabular-nums text-foreground">{formatAmount(invoice.total_ttc)}</span>
+                </ListCard>
               )}
-            </div>
-          </Card>
+            </section>
 
-          {/* Notes */}
-          {invoice.notes && (
-            <Card>
-              <div className="p-6">
-                <h2 className="text-lg font-semibold mb-4">Notes</h2>
-                <p className="text-gray-700 whitespace-pre-line">{invoice.notes}</p>
-              </div>
-            </Card>
-          )}
-        </div>
+            {/* Notes */}
+            {invoice.notes && (
+              <section className="flex flex-col gap-3">
+                {sectionTitle('Notes')}
+                <ListCard className="p-5">
+                  <p className="whitespace-pre-line text-sm text-foreground">{invoice.notes}</p>
+                </ListCard>
+              </section>
+            )}
+          </div>
 
-        {/* Sidebar */}
-        <div className="space-y-6">
-          {/* Supplier Card */}
-          <Card>
-            <div className="p-4">
-              <h3 className="font-medium text-gray-900 mb-3">Fournisseur</h3>
-              {invoice.supplier ? (
-                <button
-                  onClick={() => openTab({
-                    type: 'supplier',
-                    path: `/suppliers/${invoice.supplier!.id}`,
-                    title: invoice.supplier!.nom,
-                    entityId: invoice.supplier!.id,
-                  }, false)}
-                  className="text-blue-600 hover:underline"
-                >
-                  {invoice.supplier.nom}
-                </button>
-              ) : (
-                <span className="text-gray-500">Non défini</span>
-              )}
-            </div>
-          </Card>
+          {/* Sidebar */}
+          <div className="flex flex-col gap-8">
+            {/* Supplier Card */}
+            <section className="flex flex-col gap-3">
+              {sectionTitle('Fournisseur')}
+              <ListCard className="p-5">
+                {invoice.supplier ? (
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <InitialsAvatar name={invoice.supplier.nom} />
+                    <button
+                      onClick={() => openTab({
+                        type: 'supplier',
+                        path: `/suppliers/${invoice.supplier!.id}`,
+                        title: invoice.supplier!.nom,
+                        entityId: invoice.supplier!.id,
+                      }, false)}
+                      className={`truncate text-sm ${linkClass}`}
+                    >
+                      {invoice.supplier.nom}
+                    </button>
+                  </div>
+                ) : (
+                  <span className="text-sm text-muted-foreground">Non défini</span>
+                )}
+              </ListCard>
+            </section>
 
-          {/* Document */}
-          {invoice.document_url && (
-            <Card>
-              <div className="p-4">
-                <h3 className="font-medium text-gray-900 mb-3">Document</h3>
-                <a
-                  href={invoice.document_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2 text-blue-600 hover:underline"
-                >
-                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                  </svg>
-                  Voir le document
-                </a>
-              </div>
-            </Card>
-          )}
+            {/* Document */}
+            {invoice.document_url && (
+              <section className="flex flex-col gap-3">
+                {sectionTitle('Document')}
+                <ListCard className="p-5">
+                  <a
+                    href={invoice.document_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`flex items-center gap-2 text-sm ${linkClass}`}
+                  >
+                    <svg className="h-5 w-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    Voir le document
+                  </a>
+                </ListCard>
+              </section>
+            )}
 
-          {/* Actions */}
-          {invoice.status === 'pending' && (
-            <Card>
-              <div className="p-4">
-                <h3 className="font-medium text-gray-900 mb-3">Actions rapides</h3>
-                <div className="space-y-2">
+            {/* Actions */}
+            {invoice.status === 'pending' && (
+              <section className="flex flex-col gap-3">
+                {sectionTitle('Actions rapides')}
+                <ListCard className="flex flex-col gap-2 p-5">
                   <Button
                     className="w-full"
                     variant="outline"
@@ -365,27 +387,27 @@ export function SupplierInvoiceDetailView({ invoiceId }: { invoiceId: string }) 
                   >
                     Marquer comme payée
                   </Button>
-                </div>
-              </div>
-            </Card>
-          )}
+                </ListCard>
+              </section>
+            )}
 
-          {/* Metadata */}
-          <Card>
-            <div className="p-4">
-              <h3 className="font-medium text-gray-900 mb-3">Informations</h3>
-              <dl className="space-y-2 text-sm">
-                <div>
-                  <dt className="text-gray-500">Créée le</dt>
-                  <dd className="text-gray-900">{formatDate(invoice.created_at)}</dd>
-                </div>
-                <div>
-                  <dt className="text-gray-500">TVA</dt>
-                  <dd className="text-gray-900">{invoice.vat_enabled ? 'Appliquée' : 'Non appliquée'}</dd>
-                </div>
-              </dl>
-            </div>
-          </Card>
+            {/* Metadata */}
+            <section className="flex flex-col gap-3">
+              {sectionTitle('Informations')}
+              <ListCard className="p-5">
+                <dl className="flex flex-col gap-4">
+                  <div className="flex flex-col gap-0.5">
+                    <dt className="text-xs text-muted-foreground">Créée le</dt>
+                    <dd className="text-sm font-medium text-foreground">{formatDate(invoice.created_at)}</dd>
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <dt className="text-xs text-muted-foreground">TVA</dt>
+                    <dd className="text-sm font-medium text-foreground">{invoice.vat_enabled ? 'Appliquée' : 'Non appliquée'}</dd>
+                  </div>
+                </dl>
+              </ListCard>
+            </section>
+          </div>
         </div>
       </div>
     </div>

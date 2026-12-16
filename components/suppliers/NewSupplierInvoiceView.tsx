@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef } from 'react';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
+import { ListCard } from '@/components/ui/list-kit';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 
 interface Supplier {
@@ -222,213 +222,224 @@ export function NewSupplierInvoiceView({ searchParams }: { searchParams: Pick<UR
   }
 
   return (
-    <div className="p-6 max-w-3xl">
-      <h1 className="text-2xl font-bold text-gray-900 mb-6">Nouvelle facture fournisseur</h1>
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-3xl flex-col gap-8 px-8 py-8">
+        <h1 className="text-2xl font-bold text-foreground">Nouvelle facture fournisseur</h1>
 
-      {/* OCR Upload */}
-      <Card className="mb-6">
-        <div className="p-6">
-          <h2 className="text-lg font-semibold mb-4">Scanner un document</h2>
-          <p className="text-sm text-gray-500 mb-4">
-            Uploadez une image ou un PDF de la facture pour extraction automatique.
-          </p>
+        {/* OCR Upload */}
+        <section className="flex flex-col gap-3">
+          <div className="flex items-center gap-3">
+            <span aria-hidden="true" className="h-5 w-1 rounded-full bg-[#8e4bd0]" />
+            <h2 className="text-[15px] font-semibold text-foreground">Scanner un document</h2>
+          </div>
+          <ListCard className="flex flex-col gap-4 p-5">
+            <p className="text-sm text-muted-foreground">
+              Uploadez une image ou un PDF de la facture pour extraction automatique.
+            </p>
 
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*,.pdf"
-            onChange={handleFileUpload}
-            className="hidden"
-          />
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*,.pdf"
+              onChange={handleFileUpload}
+              className="hidden"
+            />
 
-          <div className="flex items-center gap-4">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={uploading}
-            >
-              {uploading ? 'Analyse en cours...' : 'Uploader un document'}
-            </Button>
-
-            {documentUrl && (
-              <a
-                href={documentUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-sm text-blue-600 hover:underline"
+            <div className="flex items-center gap-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploading}
               >
-                Voir le document
-              </a>
+                {uploading ? 'Analyse en cours...' : 'Uploader un document'}
+              </Button>
+
+              {documentUrl && (
+                <a
+                  href={documentUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm font-medium text-foreground underline-offset-4 hover:text-primary hover:underline"
+                >
+                  Voir le document
+                </a>
+              )}
+            </div>
+
+            {ocrData && (
+              <div className="flex items-center gap-3 rounded-lg border border-[#00c875]/40 bg-[#00c875]/10 p-3">
+                <span aria-hidden="true" className="h-4 w-1 flex-none rounded-full bg-[#00c875]" />
+                <p className="text-sm text-foreground">
+                  Données extraites avec succès. Vérifiez et corrigez si nécessaire.
+                </p>
+              </div>
             )}
+          </ListCard>
+        </section>
+
+        {/* Form */}
+        <section className="flex flex-col gap-3">
+          <div className="flex items-center gap-3">
+            <h2 className="text-[15px] font-semibold text-foreground">Informations</h2>
           </div>
+          <ListCard>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4 p-5">
+              {error && (
+                <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+                  {error}
+                </div>
+              )}
 
-          {ocrData && (
-            <div className="mt-4 p-3 bg-green-50 border border-green-200 rounded-lg">
-              <p className="text-sm text-green-700">
-                Données extraites avec succès. Vérifiez et corrigez si nécessaire.
-              </p>
-            </div>
-          )}
-        </div>
-      </Card>
-
-      {/* Form */}
-      <Card>
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {error && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-              {error}
-            </div>
-          )}
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Fournisseur *
-            </label>
-            <select
-              value={form.supplier_id}
-              onChange={(e) => handleSupplierChange(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-              required
-            >
-              <option value="">Sélectionner un fournisseur</option>
-              {suppliers.map((supplier) => (
-                <option key={supplier.id} value={supplier.id}>
-                  {supplier.nom}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Numéro de facture
-              </label>
-              <input
-                type="text"
-                value={form.numero}
-                onChange={(e) => setForm({ ...form, numero: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                placeholder="FA-2024-001"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Date de facture
-              </label>
-              <input
-                type="date"
-                value={form.date_facture}
-                onChange={(e) => setForm({ ...form, date_facture: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Date d'échéance
-            </label>
-            <input
-              type="date"
-              value={form.date_echeance}
-              onChange={(e) => setForm({ ...form, date_echeance: e.target.value })}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-
-          <div className="flex items-center gap-2 py-2">
-            <input
-              type="checkbox"
-              id="vat_enabled"
-              checked={form.vat_enabled}
-              onChange={(e) => setForm({ ...form, vat_enabled: e.target.checked })}
-              className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-            />
-            <label htmlFor="vat_enabled" className="text-sm text-gray-700">
-              TVA appliquée
-            </label>
-          </div>
-
-          {form.vat_enabled ? (
-            <div className="grid grid-cols-3 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Total HT
+                <label className="mb-1.5 block text-sm font-medium text-foreground">
+                  Fournisseur *
+                </label>
+                <select
+                  value={form.supplier_id}
+                  onChange={(e) => handleSupplierChange(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  required
+                >
+                  <option value="">Sélectionner un fournisseur</option>
+                  {suppliers.map((supplier) => (
+                    <option key={supplier.id} value={supplier.id}>
+                      {supplier.nom}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-foreground">
+                    Numéro de facture
+                  </label>
+                  <input
+                    type="text"
+                    value={form.numero}
+                    onChange={(e) => setForm({ ...form, numero: e.target.value })}
+                    className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                    placeholder="FA-2024-001"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-foreground">
+                    Date de facture
+                  </label>
+                  <input
+                    type="date"
+                    value={form.date_facture}
+                    onChange={(e) => setForm({ ...form, date_facture: e.target.value })}
+                    className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-foreground">
+                  Date d&apos;échéance
                 </label>
                 <input
-                  type="number"
-                  step="0.01"
-                  value={form.total_ht}
-                  onChange={(e) => setForm({ ...form, total_ht: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  type="date"
+                  value={form.date_echeance}
+                  onChange={(e) => setForm({ ...form, date_echeance: e.target.value })}
+                  className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  TVA
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  value={form.total_tva}
-                  onChange={(e) => setForm({ ...form, total_tva: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Total TTC
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  value={form.total_ttc}
-                  onChange={(e) => setForm({ ...form, total_ttc: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-            </div>
-          ) : (
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Montant total
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                value={form.total_ttc}
-                onChange={(e) => setForm({ ...form, total_ttc: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-          )}
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Notes
-            </label>
-            <textarea
-              value={form.notes}
-              onChange={(e) => setForm({ ...form, notes: e.target.value })}
-              rows={3}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-              placeholder="Remarques..."
-            />
-          </div>
+              <div className="flex items-center gap-2 py-2">
+                <input
+                  type="checkbox"
+                  id="vat_enabled"
+                  checked={form.vat_enabled}
+                  onChange={(e) => setForm({ ...form, vat_enabled: e.target.checked })}
+                  className="h-4 w-4 rounded border-border accent-primary"
+                />
+                <label htmlFor="vat_enabled" className="text-sm text-foreground">
+                  TVA appliquée
+                </label>
+              </div>
 
-          <div className="flex justify-end gap-3 pt-4">
-            <Button type="button" variant="outline" onClick={() => activeTabId && closeTab(activeTabId)}>
-              Annuler
-            </Button>
-            <Button type="submit" disabled={loading || !form.supplier_id}>
-              {loading ? 'Création...' : 'Créer la facture'}
-            </Button>
-          </div>
-        </form>
-      </Card>
+              {form.vat_enabled ? (
+                <div className="grid grid-cols-3 gap-4">
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-foreground">
+                      Total HT
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={form.total_ht}
+                      onChange={(e) => setForm({ ...form, total_ht: e.target.value })}
+                      className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-foreground">
+                      TVA
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={form.total_tva}
+                      onChange={(e) => setForm({ ...form, total_tva: e.target.value })}
+                      className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-foreground">
+                      Total TTC
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={form.total_ttc}
+                      onChange={(e) => setForm({ ...form, total_ttc: e.target.value })}
+                      className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-foreground">
+                    Montant total
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={form.total_ttc}
+                    onChange={(e) => setForm({ ...form, total_ttc: e.target.value })}
+                    className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-foreground">
+                  Notes
+                </label>
+                <textarea
+                  value={form.notes}
+                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                  rows={3}
+                  className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  placeholder="Remarques..."
+                />
+              </div>
+
+              <div className="flex justify-end gap-3 border-t border-border pt-4">
+                <Button type="button" variant="outline" onClick={() => activeTabId && closeTab(activeTabId)}>
+                  Annuler
+                </Button>
+                <Button type="submit" disabled={loading || !form.supplier_id}>
+                  {loading ? 'Création...' : 'Créer la facture'}
+                </Button>
+              </div>
+            </form>
+          </ListCard>
+        </section>
+      </div>
     </div>
   );
 }

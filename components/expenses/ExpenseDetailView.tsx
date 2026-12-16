@@ -3,10 +3,10 @@
 import { useEffect, useState } from 'react';
 import { appConfirm } from '@/lib/ui/dialogs';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
+import { InitialsAvatar, ListCard, formatMoney } from '@/components/ui/list-kit';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
+import { getCurrencySymbol } from '@/lib/utils/currency';
 
 interface Expense {
   id: string;
@@ -159,18 +159,15 @@ export function ExpenseDetailView({ expenseId }: { expenseId: string }) {
 
   function formatAmount(amount: number | null) {
     if (amount === null || amount === undefined) return '-';
-    return new Intl.NumberFormat('fr-FR', {
-      style: 'currency',
-      currency: DEFAULT_CURRENCY,
-    }).format(amount);
+    return formatMoney(amount, getCurrencySymbol(DEFAULT_CURRENCY));
   }
 
   if (loading) {
     return (
-      <div className="p-6">
-        <div className="animate-pulse space-y-4">
-          <div className="h-8 bg-gray-200 rounded w-1/4"></div>
-          <div className="h-64 bg-gray-200 rounded"></div>
+      <div className="h-full overflow-auto">
+        <div className="mx-auto flex max-w-5xl flex-col gap-4 px-8 py-8">
+          <div className="h-8 w-1/4 animate-pulse rounded-lg bg-muted"></div>
+          <div className="h-64 animate-pulse rounded-xl bg-muted"></div>
         </div>
       </div>
     );
@@ -178,9 +175,11 @@ export function ExpenseDetailView({ expenseId }: { expenseId: string }) {
 
   if (error && !expense) {
     return (
-      <div className="p-6">
-        <div className="p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
-          {error}
+      <div className="h-full overflow-auto">
+        <div className="mx-auto max-w-5xl px-8 py-8">
+          <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-destructive">
+            {error}
+          </div>
         </div>
       </div>
     );
@@ -190,265 +189,287 @@ export function ExpenseDetailView({ expenseId }: { expenseId: string }) {
 
   const categoryColor = categories.find(c => c.name === expense.category)?.color || '#6B7280';
 
+  const sectionTitle = (label: string, bar?: string) => (
+    <div className="flex flex-wrap items-center gap-3">
+      {bar && <span aria-hidden="true" className={`h-5 w-1 rounded-full ${bar}`} />}
+      <h2 className="text-[15px] font-semibold text-foreground">{label}</h2>
+    </div>
+  );
+
+  const linkClass = 'text-left font-medium text-foreground underline-offset-4 hover:text-primary hover:underline';
+  const fieldClass = 'h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary';
+  const labelClass = 'mb-1.5 block text-sm font-medium text-foreground';
+
   return (
-    <div className="p-6 max-w-3xl">
-      <div className="flex justify-between items-start mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">{expense.description}</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            {formatDate(expense.date_expense)}
-            {expense.category && (
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-5xl flex-col gap-8 px-8 py-8">
+        <button
+          onClick={() => openTab({ type: 'expenses', path: '/expenses', title: 'Dépenses' }, true)}
+          className="w-fit text-sm text-muted-foreground hover:text-foreground"
+        >
+          ← Dépenses
+        </button>
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-4">
+            <InitialsAvatar name={expense.supplier?.nom || expense.description} size="lg" />
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <h1 className="truncate text-2xl font-bold text-foreground">{expense.description}</h1>
+              <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                {formatDate(expense.date_expense)}
+                {expense.category && (
+                  <>
+                    {' • '}
+                    <span
+                      className="inline-flex items-center gap-1.5"
+                    >
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: categoryColor }}
+                      />
+                      {expense.category}
+                    </span>
+                  </>
+                )}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {editing ? (
               <>
-                {' • '}
-                <span
-                  className="inline-flex items-center gap-1"
-                >
-                  <span
-                    className="w-2 h-2 rounded-full"
-                    style={{ backgroundColor: categoryColor }}
-                  />
-                  {expense.category}
-                </span>
+                <Button variant="outline" onClick={() => { setEditing(false); setForm(expense); }}>
+                  Annuler
+                </Button>
+                <Button onClick={handleSave} disabled={saving}>
+                  {saving ? 'Sauvegarde...' : 'Sauvegarder'}
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button variant="outline" onClick={handleDelete}>
+                  Supprimer
+                </Button>
+                <Button onClick={() => setEditing(true)}>
+                  Modifier
+                </Button>
               </>
             )}
-          </p>
+          </div>
         </div>
-        <div className="flex gap-2">
-          {editing ? (
-            <>
-              <Button variant="outline" onClick={() => { setEditing(false); setForm(expense); }}>
-                Annuler
-              </Button>
-              <Button onClick={handleSave} disabled={saving}>
-                {saving ? 'Sauvegarde...' : 'Sauvegarder'}
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button variant="outline" onClick={handleDelete}>
-                Supprimer
-              </Button>
-              <Button onClick={() => setEditing(true)}>
-                Modifier
-              </Button>
-            </>
-          )}
-        </div>
-      </div>
 
-      {error && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-          {error}
-        </div>
-      )}
+        {error && (
+          <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+            {error}
+          </div>
+        )}
 
-      <div className="grid grid-cols-3 gap-6">
-        {/* Main Info */}
-        <div className="col-span-2 space-y-6">
-          <Card>
-            <div className="p-6">
-              <h2 className="text-lg font-semibold mb-4">Détails</h2>
-
-              {editing ? (
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
-                    <input
-                      type="text"
-                      value={form.description || ''}
-                      onChange={(e) => setForm({ ...form, description: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+          {/* Main Info */}
+          <div className="flex flex-col gap-8 lg:col-span-2">
+            <section className="flex flex-col gap-3">
+              {sectionTitle('Détails')}
+              <ListCard className="p-5">
+                {editing ? (
+                  <div className="flex flex-col gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
+                      <label className={labelClass}>Description</label>
                       <input
-                        type="date"
-                        value={form.date_expense || ''}
-                        onChange={(e) => setForm({ ...form, date_expense: e.target.value })}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                        type="text"
+                        value={form.description || ''}
+                        onChange={(e) => setForm({ ...form, description: e.target.value })}
+                        className={fieldClass}
                       />
                     </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className={labelClass}>Date</label>
+                        <input
+                          type="date"
+                          value={form.date_expense || ''}
+                          onChange={(e) => setForm({ ...form, date_expense: e.target.value })}
+                          className={fieldClass}
+                        />
+                      </div>
+                      <div>
+                        <label className={labelClass}>Catégorie</label>
+                        <select
+                          value={form.category || ''}
+                          onChange={(e) => setForm({ ...form, category: e.target.value || null })}
+                          className={fieldClass}
+                        >
+                          <option value="">Aucune</option>
+                          {categories.map((cat) => (
+                            <option key={cat.id} value={cat.name}>{cat.name}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Catégorie</label>
-                      <select
-                        value={form.category || ''}
-                        onChange={(e) => setForm({ ...form, category: e.target.value || null })}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                      >
-                        <option value="">Aucune</option>
-                        {categories.map((cat) => (
-                          <option key={cat.id} value={cat.name}>{cat.name}</option>
-                        ))}
-                      </select>
+                      <label className={labelClass}>Notes</label>
+                      <textarea
+                        value={form.notes || ''}
+                        onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                        rows={3}
+                        className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                      />
                     </div>
                   </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
-                    <textarea
-                      value={form.notes || ''}
-                      onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                      rows={3}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-                </div>
-              ) : (
-                <dl className="space-y-3">
-                  <div>
-                    <dt className="text-sm text-gray-500">Mode de paiement</dt>
-                    <dd className="text-gray-900">
-                      {expense.payment_method ? paymentMethodLabels[expense.payment_method] : '-'}
-                    </dd>
-                  </div>
-                  {expense.notes && (
-                    <div>
-                      <dt className="text-sm text-gray-500">Notes</dt>
-                      <dd className="text-gray-900 whitespace-pre-line">{expense.notes}</dd>
+                ) : (
+                  <dl className="flex flex-col gap-4">
+                    <div className="flex flex-col gap-0.5">
+                      <dt className="text-xs text-muted-foreground">Mode de paiement</dt>
+                      <dd className="text-sm font-medium text-foreground">
+                        {expense.payment_method ? paymentMethodLabels[expense.payment_method] : '-'}
+                      </dd>
                     </div>
-                  )}
-                </dl>
-              )}
-            </div>
-          </Card>
+                    {expense.notes && (
+                      <div className="flex flex-col gap-0.5">
+                        <dt className="text-xs text-muted-foreground">Notes</dt>
+                        <dd className="whitespace-pre-line text-sm text-foreground">{expense.notes}</dd>
+                      </div>
+                    )}
+                  </dl>
+                )}
+              </ListCard>
+            </section>
 
-          {/* Amounts */}
-          <Card>
-            <div className="p-6">
-              <h2 className="text-lg font-semibold mb-4">Montants</h2>
-
+            {/* Amounts */}
+            <section className="flex flex-col gap-3">
+              {sectionTitle('Montants', 'bg-[#d1304a]')}
               {editing ? (
-                <div className="grid grid-cols-3 gap-4">
+                <ListCard className="grid grid-cols-3 gap-4 p-5">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Montant HT</label>
+                    <label className={labelClass}>Montant HT</label>
                     <input
                       type="number"
                       step="0.01"
                       value={form.amount_ht || ''}
                       onChange={(e) => setForm({ ...form, amount_ht: e.target.value ? parseFloat(e.target.value) : null })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                      className={fieldClass}
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">TVA</label>
+                    <label className={labelClass}>TVA</label>
                     <input
                       type="number"
                       step="0.01"
                       value={form.amount_tva || ''}
                       onChange={(e) => setForm({ ...form, amount_tva: e.target.value ? parseFloat(e.target.value) : null })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                      className={fieldClass}
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Montant TTC</label>
+                    <label className={labelClass}>Montant TTC</label>
                     <input
                       type="number"
                       step="0.01"
                       value={form.amount_ttc || ''}
                       onChange={(e) => setForm({ ...form, amount_ttc: e.target.value ? parseFloat(e.target.value) : 0 })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                      className={fieldClass}
                     />
                   </div>
-                </div>
+                </ListCard>
               ) : (
-                <dl className="space-y-3">
+                <ListCard className="flex flex-col divide-y divide-border sm:flex-row sm:divide-x sm:divide-y-0">
                   {expense.amount_ht !== null && (
-                    <div className="flex justify-between">
-                      <dt className="text-gray-500">Montant HT</dt>
-                      <dd className="font-medium">{formatAmount(expense.amount_ht)}</dd>
+                    <div className="flex flex-1 flex-col gap-0.5 p-5">
+                      <span className="text-xs text-muted-foreground">Montant HT</span>
+                      <span className="text-lg font-semibold tabular-nums text-foreground">{formatAmount(expense.amount_ht)}</span>
                     </div>
                   )}
                   {expense.amount_tva !== null && (
-                    <div className="flex justify-between">
-                      <dt className="text-gray-500">TVA</dt>
-                      <dd className="font-medium">{formatAmount(expense.amount_tva)}</dd>
+                    <div className="flex flex-1 flex-col gap-0.5 p-5">
+                      <span className="text-xs text-muted-foreground">TVA</span>
+                      <span className="text-lg font-semibold tabular-nums text-foreground">{formatAmount(expense.amount_tva)}</span>
                     </div>
                   )}
-                  <div className="flex justify-between pt-3 border-t border-gray-200">
-                    <dt className="font-semibold">Total TTC</dt>
-                    <dd className="text-xl font-bold text-blue-600">{formatAmount(expense.amount_ttc)}</dd>
+                  <div className="flex flex-1 flex-col gap-0.5 p-5">
+                    <span className="text-xs text-muted-foreground">Total TTC</span>
+                    <span className="text-lg font-bold tabular-nums text-[#d1304a]">{formatAmount(expense.amount_ttc)}</span>
+                  </div>
+                </ListCard>
+              )}
+            </section>
+          </div>
+
+          {/* Sidebar */}
+          <div className="flex flex-col gap-8">
+            {/* Supplier */}
+            {expense.supplier && (
+              <section className="flex flex-col gap-3">
+                {sectionTitle('Fournisseur')}
+                <ListCard className="p-5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <InitialsAvatar name={expense.supplier.nom} />
+                    <button
+                      onClick={() => openTab({
+                        type: 'supplier',
+                        path: `/suppliers/${expense.supplier!.id}`,
+                        title: expense.supplier!.nom,
+                        entityId: expense.supplier!.id,
+                      }, false)}
+                      className={`truncate text-sm ${linkClass}`}
+                    >
+                      {expense.supplier.nom}
+                    </button>
+                  </div>
+                </ListCard>
+              </section>
+            )}
+
+            {/* Invoice */}
+            {expense.supplier_invoice && (
+              <section className="flex flex-col gap-3">
+                {sectionTitle('Facture liée')}
+                <ListCard className="p-5">
+                  <button
+                    onClick={() => openTab({
+                      type: 'supplier-invoice',
+                      path: `/suppliers/invoices/${expense.supplier_invoice!.id}`,
+                      title: expense.supplier_invoice!.numero || 'Facture',
+                      entityId: expense.supplier_invoice!.id,
+                    }, false)}
+                    className={`text-sm ${linkClass}`}
+                  >
+                    {expense.supplier_invoice.numero || 'Voir la facture'}
+                  </button>
+                </ListCard>
+              </section>
+            )}
+
+            {/* Receipt */}
+            {expense.receipt_url && (
+              <section className="flex flex-col gap-3">
+                {sectionTitle('Justificatif')}
+                <ListCard className="p-5">
+                  <a
+                    href={expense.receipt_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`flex items-center gap-2 text-sm ${linkClass}`}
+                  >
+                    <svg className="h-5 w-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    Voir le justificatif
+                  </a>
+                </ListCard>
+              </section>
+            )}
+
+            {/* Metadata */}
+            <section className="flex flex-col gap-3">
+              {sectionTitle('Informations')}
+              <ListCard className="p-5">
+                <dl className="flex flex-col gap-4">
+                  <div className="flex flex-col gap-0.5">
+                    <dt className="text-xs text-muted-foreground">Créée le</dt>
+                    <dd className="text-sm font-medium text-foreground">{formatDate(expense.created_at)}</dd>
                   </div>
                 </dl>
-              )}
-            </div>
-          </Card>
-        </div>
-
-        {/* Sidebar */}
-        <div className="space-y-6">
-          {/* Supplier */}
-          {expense.supplier && (
-            <Card>
-              <div className="p-4">
-                <h3 className="font-medium text-gray-900 mb-3">Fournisseur</h3>
-                <button
-                  onClick={() => openTab({
-                    type: 'supplier',
-                    path: `/suppliers/${expense.supplier!.id}`,
-                    title: expense.supplier!.nom,
-                    entityId: expense.supplier!.id,
-                  }, false)}
-                  className="text-blue-600 hover:underline"
-                >
-                  {expense.supplier.nom}
-                </button>
-              </div>
-            </Card>
-          )}
-
-          {/* Invoice */}
-          {expense.supplier_invoice && (
-            <Card>
-              <div className="p-4">
-                <h3 className="font-medium text-gray-900 mb-3">Facture liée</h3>
-                <button
-                  onClick={() => openTab({
-                    type: 'supplier-invoice',
-                    path: `/suppliers/invoices/${expense.supplier_invoice!.id}`,
-                    title: expense.supplier_invoice!.numero || 'Facture',
-                    entityId: expense.supplier_invoice!.id,
-                  }, false)}
-                  className="text-blue-600 hover:underline"
-                >
-                  {expense.supplier_invoice.numero || 'Voir la facture'}
-                </button>
-              </div>
-            </Card>
-          )}
-
-          {/* Receipt */}
-          {expense.receipt_url && (
-            <Card>
-              <div className="p-4">
-                <h3 className="font-medium text-gray-900 mb-3">Justificatif</h3>
-                <a
-                  href={expense.receipt_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2 text-blue-600 hover:underline"
-                >
-                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                  </svg>
-                  Voir le justificatif
-                </a>
-              </div>
-            </Card>
-          )}
-
-          {/* Metadata */}
-          <Card>
-            <div className="p-4">
-              <h3 className="font-medium text-gray-900 mb-3">Informations</h3>
-              <dl className="space-y-2 text-sm">
-                <div>
-                  <dt className="text-gray-500">Créée le</dt>
-                  <dd className="text-gray-900">{formatDate(expense.created_at)}</dd>
-                </div>
-              </dl>
-            </div>
-          </Card>
+              </ListCard>
+            </section>
+          </div>
         </div>
       </div>
     </div>

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef } from 'react';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
+import { ListCard } from '@/components/ui/list-kit';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 
 interface Supplier {
@@ -195,219 +195,221 @@ export function NewExpenseView({ searchParams }: { searchParams: Pick<URLSearchP
   }
 
   return (
-    <div className="p-6 max-w-2xl">
-      <h1 className="text-2xl font-bold text-gray-900 mb-6">Nouvelle dépense</h1>
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-2xl flex-col gap-8 px-8 py-8">
+        <h1 className="text-2xl font-bold text-foreground">Nouvelle dépense</h1>
 
-      <Card>
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {error && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-              {error}
-            </div>
-          )}
+        <ListCard>
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4 p-5">
+            {error && (
+              <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+                {error}
+              </div>
+            )}
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Description *
-            </label>
-            <input
-              type="text"
-              value={form.description}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-              placeholder="Ex: Achat fournitures bureau"
-              required
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Catégorie
-              </label>
-              <select
-                value={form.category}
-                onChange={(e) => setForm({ ...form, category: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="">Sélectionner...</option>
-                {categories.map((cat) => (
-                  <option key={cat.id} value={cat.name}>{cat.name}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Date *
+              <label className="mb-1.5 block text-sm font-medium text-foreground">
+                Description *
               </label>
               <input
-                type="date"
-                value={form.date_expense}
-                onChange={(e) => setForm({ ...form, date_expense: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                type="text"
+                value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+                className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                placeholder="Ex: Achat fournitures bureau"
                 required
               />
             </div>
-          </div>
 
-          <div className="flex items-center gap-2 py-2">
-            <input
-              type="checkbox"
-              id="vat_enabled"
-              checked={form.vat_enabled}
-              onChange={(e) => setForm({ ...form, vat_enabled: e.target.checked })}
-              className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-            />
-            <label htmlFor="vat_enabled" className="text-sm text-gray-700">
-              TVA déductible
-            </label>
-          </div>
-
-          {form.vat_enabled ? (
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Montant HT
+                <label className="mb-1.5 block text-sm font-medium text-foreground">
+                  Catégorie
                 </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  value={form.amount_ht}
-                  onChange={(e) => setForm({ ...form, amount_ht: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                />
+                <select
+                  value={form.category}
+                  onChange={(e) => setForm({ ...form, category: e.target.value })}
+                  className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                >
+                  <option value="">Sélectionner...</option>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.name}>{cat.name}</option>
+                  ))}
+                </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  TVA
+                <label className="mb-1.5 block text-sm font-medium text-foreground">
+                  Date *
                 </label>
                 <input
-                  type="number"
-                  step="0.01"
-                  value={form.amount_tva}
-                  onChange={(e) => setForm({ ...form, amount_tva: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  type="date"
+                  value={form.date_expense}
+                  onChange={(e) => setForm({ ...form, date_expense: e.target.value })}
+                  className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  required
                 />
               </div>
+            </div>
+
+            <div className="flex items-center gap-2 py-2">
+              <input
+                type="checkbox"
+                id="vat_enabled"
+                checked={form.vat_enabled}
+                onChange={(e) => setForm({ ...form, vat_enabled: e.target.checked })}
+                className="h-4 w-4 rounded border-border accent-primary"
+              />
+              <label htmlFor="vat_enabled" className="text-sm text-foreground">
+                TVA déductible
+              </label>
+            </div>
+
+            {form.vat_enabled ? (
+              <div className="grid grid-cols-3 gap-4">
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-foreground">
+                    Montant HT
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={form.amount_ht}
+                    onChange={(e) => setForm({ ...form, amount_ht: e.target.value })}
+                    className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-foreground">
+                    TVA
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={form.amount_tva}
+                    onChange={(e) => setForm({ ...form, amount_tva: e.target.value })}
+                    className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-foreground">
+                    Montant TTC *
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={form.amount_ttc}
+                    onChange={(e) => setForm({ ...form, amount_ttc: e.target.value })}
+                    className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                    required
+                  />
+                </div>
+              </div>
+            ) : (
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Montant TTC *
+                <label className="mb-1.5 block text-sm font-medium text-foreground">
+                  Montant *
                 </label>
                 <input
                   type="number"
                   step="0.01"
                   value={form.amount_ttc}
                   onChange={(e) => setForm({ ...form, amount_ttc: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                   required
                 />
               </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-foreground">
+                  Mode de paiement
+                </label>
+                <select
+                  value={form.payment_method}
+                  onChange={(e) => setForm({ ...form, payment_method: e.target.value })}
+                  className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                >
+                  {PAYMENT_METHODS.map((method) => (
+                    <option key={method.value} value={method.value}>{method.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-foreground">
+                  Fournisseur
+                </label>
+                <select
+                  value={form.supplier_id}
+                  onChange={(e) => setForm({ ...form, supplier_id: e.target.value })}
+                  className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                >
+                  <option value="">Aucun</option>
+                  {suppliers.map((supplier) => (
+                    <option key={supplier.id} value={supplier.id}>{supplier.nom}</option>
+                  ))}
+                </select>
+              </div>
             </div>
-          ) : (
+
+            {/* Receipt upload */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Montant *
+              <label className="mb-1.5 block text-sm font-medium text-foreground">
+                Justificatif
               </label>
               <input
-                type="number"
-                step="0.01"
-                value={form.amount_ttc}
-                onChange={(e) => setForm({ ...form, amount_ttc: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                required
+                ref={fileInputRef}
+                type="file"
+                accept="image/*,.pdf"
+                onChange={handleReceiptUpload}
+                className="hidden"
+              />
+              <div className="flex items-center gap-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploading}
+                >
+                  {uploading ? 'Téléchargement...' : 'Ajouter un justificatif'}
+                </Button>
+                {receiptUrl && (
+                  <a
+                    href={receiptUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sm font-medium text-foreground underline-offset-4 hover:text-primary hover:underline"
+                  >
+                    Voir le justificatif
+                  </a>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-foreground">
+                Notes
+              </label>
+              <textarea
+                value={form.notes}
+                onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                rows={2}
+                className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                placeholder="Remarques, détails..."
               />
             </div>
-          )}
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Mode de paiement
-              </label>
-              <select
-                value={form.payment_method}
-                onChange={(e) => setForm({ ...form, payment_method: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-              >
-                {PAYMENT_METHODS.map((method) => (
-                  <option key={method.value} value={method.value}>{method.label}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Fournisseur
-              </label>
-              <select
-                value={form.supplier_id}
-                onChange={(e) => setForm({ ...form, supplier_id: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="">Aucun</option>
-                {suppliers.map((supplier) => (
-                  <option key={supplier.id} value={supplier.id}>{supplier.nom}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Receipt upload */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Justificatif
-            </label>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*,.pdf"
-              onChange={handleReceiptUpload}
-              className="hidden"
-            />
-            <div className="flex items-center gap-4">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={uploading}
-              >
-                {uploading ? 'Téléchargement...' : 'Ajouter un justificatif'}
+            <div className="flex justify-end gap-3 border-t border-border pt-4">
+              <Button type="button" variant="outline" onClick={() => activeTabId && closeTab(activeTabId)}>
+                Annuler
               </Button>
-              {receiptUrl && (
-                <a
-                  href={receiptUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-sm text-blue-600 hover:underline"
-                >
-                  Voir le justificatif
-                </a>
-              )}
+              <Button type="submit" disabled={loading}>
+                {loading ? 'Création...' : 'Créer la dépense'}
+              </Button>
             </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Notes
-            </label>
-            <textarea
-              value={form.notes}
-              onChange={(e) => setForm({ ...form, notes: e.target.value })}
-              rows={2}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-              placeholder="Remarques, détails..."
-            />
-          </div>
-
-          <div className="flex justify-end gap-3 pt-4">
-            <Button type="button" variant="outline" onClick={() => activeTabId && closeTab(activeTabId)}>
-              Annuler
-            </Button>
-            <Button type="submit" disabled={loading}>
-              {loading ? 'Création...' : 'Créer la dépense'}
-            </Button>
-          </div>
-        </form>
-      </Card>
+          </form>
+        </ListCard>
+      </div>
     </div>
   );
 }

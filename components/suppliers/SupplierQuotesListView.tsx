@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
+import { ListCard, NameAvatar, StatusCell, TitleCell, formatMoney, formatShortDate } from '@/components/ui/list-kit';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
+import { getCurrencySymbol } from '@/lib/utils/currency';
 import { SUPPLIER_QUOTE_STATUSES, statusVariants as toVariants, statusLabels as toLabels } from '@/lib/constants/statuses';
 
 interface SupplierQuote {
@@ -54,106 +55,98 @@ export function SupplierQuotesListView() {
     }
   }
 
-  function formatDate(dateString: string | null) {
-    if (!dateString) return '-';
-    return new Date(dateString).toLocaleDateString('fr-FR');
-  }
-
   function formatAmount(amount: number | null) {
     if (!amount) return '-';
-    return new Intl.NumberFormat('fr-FR', {
-      style: 'currency',
-      currency: DEFAULT_CURRENCY,
-    }).format(amount);
+    return formatMoney(amount, getCurrencySymbol(DEFAULT_CURRENCY));
   }
 
-  return (
-    <div className="p-6">
-      <div className="flex justify-between items-center mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Devis fournisseurs</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Tous les devis reçus de vos fournisseurs
-          </p>
-        </div>
-        <Button
-          onClick={() => openTab({
-            type: 'new-supplier-quote',
-            path: '/suppliers/quotes/new',
-            title: 'Nouveau devis',
-          }, true)}
-        >
-          Ajouter un devis
-        </Button>
-      </div>
+  const openNewQuote = () =>
+    openTab({
+      type: 'new-supplier-quote',
+      path: '/suppliers/quotes/new',
+      title: 'Nouveau devis',
+    }, true);
 
-      <Card>
-        {loading ? (
-          <div className="p-8 text-center text-gray-500">Chargement...</div>
-        ) : quotes.length === 0 ? (
-          <div className="p-8 text-center">
-            <p className="text-gray-500 mb-4">Aucun devis fournisseur</p>
-            <Button
-              onClick={() => openTab({
-                type: 'new-supplier-quote',
-                path: '/suppliers/quotes/new',
-                title: 'Nouveau devis',
-              }, true)}
-            >
-              Ajouter le premier devis
-            </Button>
+  return (
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-8 py-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-2xl font-bold text-foreground">Devis fournisseurs</h1>
+            <p className="text-sm text-muted-foreground">
+              Tous les devis reçus de vos fournisseurs
+            </p>
           </div>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Référence</TableHead>
-                <TableHead>Fournisseur</TableHead>
-                <TableHead>Date</TableHead>
-                <TableHead>Montant TTC</TableHead>
-                <TableHead>Consultation</TableHead>
-                <TableHead>Statut</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {quotes.map((quote) => (
-                <TableRow
-                  key={quote.id}
-                  className="cursor-pointer hover:bg-gray-50"
-                  onClick={() => openTab({
-                    type: 'supplier-quote',
-                    path: `/suppliers/quotes/${quote.id}`,
-                    title: quote.reference || 'Devis',
-                    entityId: quote.id,
-                  }, false)}
-                >
-                  <TableCell className="font-medium">{quote.reference || '-'}</TableCell>
-                  <TableCell>{quote.supplier?.nom || '-'}</TableCell>
-                  <TableCell>{formatDate(quote.date_devis)}</TableCell>
-                  <TableCell>{formatAmount(quote.total_ttc)}</TableCell>
-                  <TableCell>
-                    {quote.consultation ? (
-                      <Badge variant="blue">{quote.consultation.title}</Badge>
-                    ) : (
-                      <span className="text-gray-400">-</span>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <Badge variant={statusVariants[quote.status] || 'gray'}>
-                        {statusLabels[quote.status] || quote.status}
-                      </Badge>
-                      {quote.is_selected && (
-                        <Badge variant="green">Retenu</Badge>
-                      )}
-                    </div>
-                  </TableCell>
+          <Button onClick={openNewQuote}>
+            Ajouter un devis
+          </Button>
+        </div>
+
+        <ListCard>
+          {loading ? (
+            <div className="p-8 text-center text-muted-foreground">Chargement...</div>
+          ) : quotes.length === 0 ? (
+            <div className="flex flex-col items-center gap-4 p-8 text-center">
+              <p className="text-muted-foreground">Aucun devis fournisseur</p>
+              <Button onClick={openNewQuote}>
+                Ajouter le premier devis
+              </Button>
+            </div>
+          ) : (
+            <Table className="table-fixed">
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>Référence</TableHead>
+                  <TableHead className="w-[22%]">Fournisseur</TableHead>
+                  <TableHead className="w-[20%]">Consultation</TableHead>
+                  <TableHead className="w-24 text-right">Date</TableHead>
+                  <TableHead className="w-32 text-center">Statut</TableHead>
+                  <TableHead className="w-36 text-right">Montant TTC</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </Card>
+              </TableHeader>
+              <TableBody>
+                {quotes.map((quote) => (
+                  <TableRow
+                    key={quote.id}
+                    className="cursor-pointer"
+                    onClick={() => openTab({
+                      type: 'supplier-quote',
+                      path: `/suppliers/quotes/${quote.id}`,
+                      title: quote.reference || 'Devis',
+                      entityId: quote.id,
+                    }, false)}
+                  >
+                    <TableCell>
+                      <div className="flex min-w-0 items-center gap-2">
+                        <TitleCell title={quote.reference || '-'} />
+                        {quote.is_selected && (
+                          <Badge variant="green">Retenu</Badge>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell><NameAvatar name={quote.supplier?.nom} /></TableCell>
+                    <TableCell>
+                      {quote.consultation ? (
+                        <span className="block truncate text-foreground" title={quote.consultation.title}>
+                          {quote.consultation.title}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">-</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right text-muted-foreground">{formatShortDate(quote.date_devis)}</TableCell>
+                    <StatusCell
+                      tone={statusVariants[quote.status] || 'draft'}
+                      label={statusLabels[quote.status] || quote.status}
+                    />
+                    <TableCell className="text-right tabular-nums">{formatAmount(quote.total_ttc)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </ListCard>
+      </div>
     </div>
   );
 }

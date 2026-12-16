@@ -1,14 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { appConfirm } from '@/lib/ui/dialogs';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { InitialsAvatar, ListCard, StatusCell, TitleCell, formatMoney } from '@/components/ui/list-kit';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
+import { getCurrencySymbol } from '@/lib/utils/currency';
 import { SUPPLIER_INVOICE_STATUSES, SUPPLIER_QUOTE_STATUSES, statusVariants as toVariants, statusLabels as toLabels } from '@/lib/constants/statuses';
 
 interface Supplier {
@@ -45,6 +44,19 @@ interface SupplierInvoice {
 const statusVariants = toVariants({ ...SUPPLIER_INVOICE_STATUSES, ...SUPPLIER_QUOTE_STATUSES });
 
 const statusLabels = toLabels({ ...SUPPLIER_INVOICE_STATUSES, ...SUPPLIER_QUOTE_STATUSES });
+
+const fieldClass =
+  'w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring';
+const labelClass = 'mb-1 block text-xs font-medium text-muted-foreground';
+
+const sectionTitle = (label: string, bar?: string, count?: number, action?: ReactNode) => (
+  <div className="flex items-center gap-3">
+    {bar && <span aria-hidden="true" className={`h-5 w-1 rounded-full ${bar}`} />}
+    <h2 className="text-[15px] font-semibold text-foreground">{label}</h2>
+    {count !== undefined && <span className="text-[13px] text-muted-foreground">{count}</span>}
+    {action && <div className="ml-auto">{action}</div>}
+  </div>
+);
 
 export function SupplierDetailView({ supplierId }: { supplierId: string }) {
   const { openTab, closeTab, updateTabTitle, activeTabId } = useTabsStore();
@@ -146,24 +158,23 @@ export function SupplierDetailView({ supplierId }: { supplierId: string }) {
   }
 
   function formatDate(dateString: string | null) {
-    if (!dateString) return '-';
+    if (!dateString) return '—';
     return new Date(dateString).toLocaleDateString('fr-FR');
   }
 
   function formatAmount(amount: number | null) {
-    if (!amount) return '-';
-    return new Intl.NumberFormat('fr-FR', {
-      style: 'currency',
-      currency: DEFAULT_CURRENCY,
-    }).format(amount);
+    if (!amount) return '—';
+    return formatMoney(amount, getCurrencySymbol(DEFAULT_CURRENCY));
   }
 
   if (loading) {
     return (
-      <div className="p-6">
-        <div className="animate-pulse space-y-4">
-          <div className="h-8 bg-gray-200 rounded w-1/4"></div>
-          <div className="h-64 bg-gray-200 rounded"></div>
+      <div className="h-full overflow-auto">
+        <div className="mx-auto max-w-5xl px-8 py-8">
+          <div className="animate-pulse space-y-4">
+            <div className="h-8 w-1/4 rounded bg-muted"></div>
+            <div className="h-64 rounded-xl bg-muted"></div>
+          </div>
         </div>
       </div>
     );
@@ -171,9 +182,11 @@ export function SupplierDetailView({ supplierId }: { supplierId: string }) {
 
   if (error && !supplier) {
     return (
-      <div className="p-6">
-        <div className="p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
-          {error}
+      <div className="h-full overflow-auto">
+        <div className="mx-auto max-w-5xl px-8 py-8">
+          <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-destructive">
+            {error}
+          </div>
         </div>
       </div>
     );
@@ -181,192 +194,221 @@ export function SupplierDetailView({ supplierId }: { supplierId: string }) {
 
   if (!supplier) return null;
 
+  const docTabs = [
+    { id: 'quotes', label: 'Devis', count: quotes.length },
+    { id: 'invoices', label: 'Factures', count: invoices.length },
+  ];
+
   return (
-    <div className="p-6 max-w-4xl">
-      <div className="flex justify-between items-start mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">{supplier.nom}</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            {supplier.type === 'entreprise' ? 'Entreprise' : 'Particulier'}
-            {!supplier.vat_enabled && ' • Non assujetti TVA'}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          {editing ? (
-            <>
-              <Button variant="outline" onClick={() => { setEditing(false); setForm(supplier); }}>
-                Annuler
-              </Button>
-              <Button onClick={handleSave} disabled={saving}>
-                {saving ? 'Sauvegarde...' : 'Sauvegarder'}
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button variant="outline" onClick={handleDelete}>
-                Supprimer
-              </Button>
-              <Button onClick={() => setEditing(true)}>
-                Modifier
-              </Button>
-            </>
-          )}
-        </div>
-      </div>
-
-      {error && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-          {error}
-        </div>
-      )}
-
-      <div className="space-y-6">
-        {/* Info Card */}
-        <Card>
-          <div className="p-6">
-            <h2 className="text-lg font-semibold mb-4">Informations</h2>
-
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-5xl flex-col gap-8 px-8 py-8">
+        {/* Header */}
+        <button
+          onClick={() => openTab({ type: 'companies', path: '/companies?tab=suppliers', title: 'Entreprises' }, true)}
+          className="w-fit text-sm text-muted-foreground hover:text-foreground"
+        >
+          ← Fournisseurs
+        </button>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-4">
+            <InitialsAvatar name={supplier.nom} size="lg" />
+            <div className="flex min-w-0 flex-col gap-1">
+              <h1 className="truncate text-2xl font-bold text-foreground">{supplier.nom}</h1>
+              <p className="truncate text-sm text-muted-foreground">
+                {supplier.type === 'entreprise' ? 'Entreprise' : 'Particulier'}
+                {!supplier.vat_enabled && ' • Non assujetti TVA'}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
             {editing ? (
-              <div className="space-y-4">
+              <>
+                <Button variant="secondary" onClick={() => { setEditing(false); setForm(supplier); }}>
+                  Annuler
+                </Button>
+                <Button onClick={handleSave} disabled={saving}>
+                  {saving ? 'Sauvegarde...' : 'Sauvegarder'}
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button variant="secondary" onClick={handleDelete}>
+                  Supprimer
+                </Button>
+                <Button onClick={() => setEditing(true)}>
+                  Modifier
+                </Button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {error && (
+          <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            {error}
+          </div>
+        )}
+
+        {/* Informations */}
+        <section className="flex flex-col gap-3">
+          {sectionTitle('Informations')}
+          {editing ? (
+            <ListCard className="flex flex-col gap-4 p-5">
+              <div>
+                <label className={labelClass}>Nom</label>
+                <input
+                  type="text"
+                  value={form.nom || ''}
+                  onChange={(e) => setForm({ ...form, nom: e.target.value })}
+                  className={fieldClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>Type</label>
+                <select
+                  value={form.type || 'entreprise'}
+                  onChange={(e) => setForm({ ...form, type: e.target.value as 'entreprise' | 'particulier' })}
+                  className={fieldClass}
+                >
+                  <option value="entreprise">Entreprise</option>
+                  <option value="particulier">Particulier</option>
+                </select>
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Nom</label>
+                  <label className={labelClass}>Email</label>
                   <input
-                    type="text"
-                    value={form.nom || ''}
-                    onChange={(e) => setForm({ ...form, nom: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                    type="email"
+                    value={form.email || ''}
+                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    className={fieldClass}
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
-                  <select
-                    value={form.type || 'entreprise'}
-                    onChange={(e) => setForm({ ...form, type: e.target.value as 'entreprise' | 'particulier' })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="entreprise">Entreprise</option>
-                    <option value="particulier">Particulier</option>
-                  </select>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                    <input
-                      type="email"
-                      value={form.email || ''}
-                      onChange={(e) => setForm({ ...form, email: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Téléphone</label>
-                    <input
-                      type="tel"
-                      value={form.telephone || ''}
-                      onChange={(e) => setForm({ ...form, telephone: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Adresse</label>
-                  <textarea
-                    value={form.adresse || ''}
-                    onChange={(e) => setForm({ ...form, adresse: e.target.value })}
-                    rows={2}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-                {form.type === 'entreprise' && (
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">SIRET</label>
-                      <input
-                        type="text"
-                        value={form.siret || ''}
-                        onChange={(e) => setForm({ ...form, siret: e.target.value })}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">TVA Intracommunautaire</label>
-                      <input
-                        type="text"
-                        value={form.tva_intracom || ''}
-                        onChange={(e) => setForm({ ...form, tva_intracom: e.target.value })}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                  </div>
-                )}
-                <div className="flex items-center gap-2">
+                  <label className={labelClass}>Téléphone</label>
                   <input
-                    type="checkbox"
-                    id="vat_enabled"
-                    checked={form.vat_enabled ?? true}
-                    onChange={(e) => setForm({ ...form, vat_enabled: e.target.checked })}
-                    className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                  />
-                  <label htmlFor="vat_enabled" className="text-sm text-gray-700">
-                    Entité soumise à la TVA
-                  </label>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
-                  <textarea
-                    value={form.notes || ''}
-                    onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                    rows={3}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                    type="tel"
+                    value={form.telephone || ''}
+                    onChange={(e) => setForm({ ...form, telephone: e.target.value })}
+                    className={fieldClass}
                   />
                 </div>
               </div>
-            ) : (
-              <dl className="grid grid-cols-2 gap-4">
-                <div>
-                  <dt className="text-sm text-gray-500">Email</dt>
-                  <dd className="text-gray-900">{supplier.email || '-'}</dd>
+              <div>
+                <label className={labelClass}>Adresse</label>
+                <textarea
+                  value={form.adresse || ''}
+                  onChange={(e) => setForm({ ...form, adresse: e.target.value })}
+                  rows={2}
+                  className={fieldClass}
+                />
+              </div>
+              {form.type === 'entreprise' && (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className={labelClass}>SIRET</label>
+                    <input
+                      type="text"
+                      value={form.siret || ''}
+                      onChange={(e) => setForm({ ...form, siret: e.target.value })}
+                      className={fieldClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>TVA Intracommunautaire</label>
+                    <input
+                      type="text"
+                      value={form.tva_intracom || ''}
+                      onChange={(e) => setForm({ ...form, tva_intracom: e.target.value })}
+                      className={fieldClass}
+                    />
+                  </div>
                 </div>
-                <div>
-                  <dt className="text-sm text-gray-500">Téléphone</dt>
-                  <dd className="text-gray-900">{supplier.telephone || '-'}</dd>
+              )}
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  id="vat_enabled"
+                  checked={form.vat_enabled ?? true}
+                  onChange={(e) => setForm({ ...form, vat_enabled: e.target.checked })}
+                  className="h-4 w-4 rounded border-border accent-primary"
+                />
+                <label htmlFor="vat_enabled" className="text-sm text-foreground">
+                  Entité soumise à la TVA
+                </label>
+              </div>
+              <div>
+                <label className={labelClass}>Notes</label>
+                <textarea
+                  value={form.notes || ''}
+                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                  rows={3}
+                  className={fieldClass}
+                />
+              </div>
+            </ListCard>
+          ) : (
+            <ListCard className="p-5">
+              <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <dt className="text-xs text-muted-foreground">Email</dt>
+                  <dd className="truncate text-sm font-medium text-foreground">{supplier.email || '—'}</dd>
                 </div>
-                <div className="col-span-2">
-                  <dt className="text-sm text-gray-500">Adresse</dt>
-                  <dd className="text-gray-900 whitespace-pre-line">{supplier.adresse || '-'}</dd>
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <dt className="text-xs text-muted-foreground">Téléphone</dt>
+                  <dd className="truncate text-sm font-medium text-foreground">{supplier.telephone || '—'}</dd>
+                </div>
+                <div className="flex min-w-0 flex-col gap-0.5 sm:col-span-2">
+                  <dt className="text-xs text-muted-foreground">Adresse</dt>
+                  <dd className="whitespace-pre-line text-sm font-medium text-foreground">{supplier.adresse || '—'}</dd>
                 </div>
                 {supplier.type === 'entreprise' && (
                   <>
-                    <div>
-                      <dt className="text-sm text-gray-500">SIRET</dt>
-                      <dd className="text-gray-900">{supplier.siret || '-'}</dd>
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <dt className="text-xs text-muted-foreground">SIRET</dt>
+                      <dd className="truncate text-sm font-medium text-foreground">{supplier.siret || '—'}</dd>
                     </div>
-                    <div>
-                      <dt className="text-sm text-gray-500">TVA Intracommunautaire</dt>
-                      <dd className="text-gray-900">{supplier.tva_intracom || '-'}</dd>
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <dt className="text-xs text-muted-foreground">TVA Intracommunautaire</dt>
+                      <dd className="truncate text-sm font-medium text-foreground">{supplier.tva_intracom || '—'}</dd>
                     </div>
                   </>
                 )}
-                <div className="col-span-2">
-                  <dt className="text-sm text-gray-500">Notes</dt>
-                  <dd className="text-gray-900 whitespace-pre-line">{supplier.notes || '-'}</dd>
+                <div className="flex min-w-0 flex-col gap-0.5 sm:col-span-2">
+                  <dt className="text-xs text-muted-foreground">Notes</dt>
+                  <dd className="whitespace-pre-line text-sm font-medium text-foreground">{supplier.notes || '—'}</dd>
                 </div>
               </dl>
-            )}
-          </div>
-        </Card>
+            </ListCard>
+          )}
+        </section>
 
         {/* Documents */}
-        <Tabs value={activeDocTab} onValueChange={setActiveDocTab}>
-          <TabsList>
-            <TabsTrigger value="quotes">Devis ({quotes.length})</TabsTrigger>
-            <TabsTrigger value="invoices">Factures ({invoices.length})</TabsTrigger>
-          </TabsList>
+        <div className="flex flex-col gap-4">
+          <div role="tablist" aria-label="Documents" className="inline-flex w-fit rounded-lg border border-border bg-muted p-0.5">
+            {docTabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={activeDocTab === tab.id}
+                onClick={() => setActiveDocTab(tab.id)}
+                className={`h-8 rounded-md px-3 text-[13px] font-medium transition-colors ${
+                  activeDocTab === tab.id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {tab.label}
+                <span className="ml-1.5 text-muted-foreground">{tab.count}</span>
+              </button>
+            ))}
+          </div>
 
-          <TabsContent value="quotes">
-            <Card>
-              <div className="p-4 border-b border-gray-200 flex justify-between items-center">
-                <h3 className="font-medium">Devis fournisseur</h3>
+          {activeDocTab === 'quotes' && (
+            <section className="flex flex-col gap-3">
+              {sectionTitle(
+                'Devis fournisseur',
+                'bg-[#0067d6]',
+                undefined,
                 <Button
                   size="sm"
                   onClick={() => openTab({
@@ -377,53 +419,56 @@ export function SupplierDetailView({ supplierId }: { supplierId: string }) {
                 >
                   Ajouter un devis
                 </Button>
-              </div>
-              {quotes.length === 0 ? (
-                <div className="p-8 text-center text-gray-500">
-                  Aucun devis
-                </div>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Référence</TableHead>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Montant TTC</TableHead>
-                      <TableHead>Statut</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {quotes.map((quote) => (
-                      <TableRow
-                        key={quote.id}
-                        className="cursor-pointer hover:bg-gray-50"
-                        onClick={() => openTab({
-                          type: 'supplier-quote',
-                          path: `/suppliers/quotes/${quote.id}`,
-                          title: quote.reference || 'Devis',
-                          entityId: quote.id,
-                        }, false)}
-                      >
-                        <TableCell className="font-medium">{quote.reference || '-'}</TableCell>
-                        <TableCell>{formatDate(quote.date_devis)}</TableCell>
-                        <TableCell>{formatAmount(quote.total_ttc)}</TableCell>
-                        <TableCell>
-                          <Badge variant={statusVariants[quote.status] || 'gray'}>
-                            {statusLabels[quote.status] || quote.status}
-                          </Badge>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
               )}
-            </Card>
-          </TabsContent>
+              {quotes.length === 0 ? (
+                <ListCard className="p-8 text-center text-muted-foreground">
+                  Aucun devis
+                </ListCard>
+              ) : (
+                <ListCard>
+                  <Table className="table-fixed">
+                    <TableHeader>
+                      <TableRow className="hover:bg-transparent">
+                        <TableHead>Référence</TableHead>
+                        <TableHead className="w-32">Date</TableHead>
+                        <TableHead className="w-36 text-right">Montant TTC</TableHead>
+                        <TableHead className="w-32 text-center">Statut</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {quotes.map((quote) => (
+                        <TableRow
+                          key={quote.id}
+                          className="cursor-pointer"
+                          onClick={() => openTab({
+                            type: 'supplier-quote',
+                            path: `/suppliers/quotes/${quote.id}`,
+                            title: quote.reference || 'Devis',
+                            entityId: quote.id,
+                          }, false)}
+                        >
+                          <TableCell><TitleCell title={quote.reference || '—'} /></TableCell>
+                          <TableCell className="tabular-nums text-muted-foreground">{formatDate(quote.date_devis)}</TableCell>
+                          <TableCell className="text-right tabular-nums">{formatAmount(quote.total_ttc)}</TableCell>
+                          <StatusCell
+                            tone={statusVariants[quote.status] ?? 'draft'}
+                            label={statusLabels[quote.status] || quote.status}
+                          />
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </ListCard>
+              )}
+            </section>
+          )}
 
-          <TabsContent value="invoices">
-            <Card>
-              <div className="p-4 border-b border-gray-200 flex justify-between items-center">
-                <h3 className="font-medium">Factures fournisseur</h3>
+          {activeDocTab === 'invoices' && (
+            <section className="flex flex-col gap-3">
+              {sectionTitle(
+                'Factures fournisseur',
+                'bg-[#d1304a]',
+                undefined,
                 <Button
                   size="sm"
                   onClick={() => openTab({
@@ -434,49 +479,50 @@ export function SupplierDetailView({ supplierId }: { supplierId: string }) {
                 >
                   Ajouter une facture
                 </Button>
-              </div>
-              {invoices.length === 0 ? (
-                <div className="p-8 text-center text-gray-500">
-                  Aucune facture
-                </div>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Numéro</TableHead>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Montant TTC</TableHead>
-                      <TableHead>Statut</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {invoices.map((invoice) => (
-                      <TableRow
-                        key={invoice.id}
-                        className="cursor-pointer hover:bg-gray-50"
-                        onClick={() => openTab({
-                          type: 'supplier-invoice',
-                          path: `/suppliers/invoices/${invoice.id}`,
-                          title: invoice.numero || 'Facture',
-                          entityId: invoice.id,
-                        }, false)}
-                      >
-                        <TableCell className="font-medium">{invoice.numero || '-'}</TableCell>
-                        <TableCell>{formatDate(invoice.date_facture)}</TableCell>
-                        <TableCell>{formatAmount(invoice.total_ttc)}</TableCell>
-                        <TableCell>
-                          <Badge variant={statusVariants[invoice.status] || 'gray'}>
-                            {statusLabels[invoice.status] || invoice.status}
-                          </Badge>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
               )}
-            </Card>
-          </TabsContent>
-        </Tabs>
+              {invoices.length === 0 ? (
+                <ListCard className="p-8 text-center text-muted-foreground">
+                  Aucune facture
+                </ListCard>
+              ) : (
+                <ListCard>
+                  <Table className="table-fixed">
+                    <TableHeader>
+                      <TableRow className="hover:bg-transparent">
+                        <TableHead>Numéro</TableHead>
+                        <TableHead className="w-32">Date</TableHead>
+                        <TableHead className="w-36 text-right">Montant TTC</TableHead>
+                        <TableHead className="w-32 text-center">Statut</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {invoices.map((invoice) => (
+                        <TableRow
+                          key={invoice.id}
+                          className="cursor-pointer"
+                          onClick={() => openTab({
+                            type: 'supplier-invoice',
+                            path: `/suppliers/invoices/${invoice.id}`,
+                            title: invoice.numero || 'Facture',
+                            entityId: invoice.id,
+                          }, false)}
+                        >
+                          <TableCell><TitleCell title={invoice.numero || '—'} /></TableCell>
+                          <TableCell className="tabular-nums text-muted-foreground">{formatDate(invoice.date_facture)}</TableCell>
+                          <TableCell className="text-right tabular-nums">{formatAmount(invoice.total_ttc)}</TableCell>
+                          <StatusCell
+                            tone={statusVariants[invoice.status] ?? 'draft'}
+                            label={statusLabels[invoice.status] || invoice.status}
+                          />
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </ListCard>
+              )}
+            </section>
+          )}
+        </div>
       </div>
     </div>
   );
