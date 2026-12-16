@@ -145,11 +145,12 @@ const TAB_TRIGGER =
 interface DocumentsListTabProps {
   initialTab?: string;
   initialFamily?: 'clients' | 'suppliers';
-  /** 'unpaid' opens the invoice list filtered on sent, partially paid and overdue invoices */
-  initialInvoiceFilter?: 'all' | 'unpaid';
+  /** 'unpaid': sent, partially paid and overdue invoices; 'overdue': overdue only */
+  initialInvoiceFilter?: InvoiceFilter;
 }
 
 const CLIENT_TABS = ['proposals', 'briefs', 'quotes', 'invoices', 'delivery-notes'] as const;
+type InvoiceFilter = 'all' | 'unpaid' | 'overdue';
 const UNPAID_INVOICE_STATUSES = ['envoyee', 'en_retard', 'partielle'];
 
 type DocumentFamily = 'clients' | 'suppliers';
@@ -171,7 +172,7 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients', initia
   const toClientTab = (t?: string): ClientDocumentTab =>
     (CLIENT_TABS as readonly string[]).includes(t || '') ? (t as ClientDocumentTab) : 'quotes';
   const [clientTab, setClientTab] = useState<ClientDocumentTab>(toClientTab(initialTab));
-  const [invoiceFilter, setInvoiceFilter] = useState<'all' | 'unpaid'>(initialInvoiceFilter);
+  const [invoiceFilter, setInvoiceFilter] = useState<InvoiceFilter>(initialInvoiceFilter);
 
   // The same component instance can be reused when another documents tab is activated
   useEffect(() => {
@@ -750,7 +751,8 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients', initia
   );
 
   const unpaidInvoices = invoices.filter((inv) => UNPAID_INVOICE_STATUSES.includes(getInvoiceDisplayStatus(inv, overdueDays)));
-  const visibleInvoices = invoiceFilter === 'unpaid' ? unpaidInvoices : invoices;
+  const overdueInvoices = invoices.filter((inv) => getInvoiceDisplayStatus(inv, overdueDays) === 'en_retard');
+  const visibleInvoices = invoiceFilter === 'unpaid' ? unpaidInvoices : invoiceFilter === 'overdue' ? overdueInvoices : invoices;
 
   const renderClientDocuments = () => (
     <Tabs value={clientTab} onValueChange={handleClientTabChange} className="gap-4">
@@ -794,7 +796,7 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients', initia
           <div className="flex flex-col gap-8">
             <div className="flex items-center justify-between gap-3">
               <div role="group" aria-label="Filtre" className="inline-flex rounded-lg border border-border bg-muted p-0.5">
-                {([['all', 'Toutes'], ['unpaid', 'Impayées']] as const).map(([value, label]) => (
+                {([['all', 'Toutes'], ['unpaid', 'Impayées'], ['overdue', 'En retard']] as const).map(([value, label]) => (
                   <button
                     key={value}
                     type="button"
@@ -803,14 +805,14 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients', initia
                     className={`h-8 rounded-md px-3 text-[13px] font-medium transition-colors ${invoiceFilter === value ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
                   >
                     {label}
-                    {value === 'unpaid' && <span className="ml-1.5 text-muted-foreground">{unpaidInvoices.length}</span>}
+                    {value !== 'all' && <span className="ml-1.5 text-muted-foreground">{(value === 'unpaid' ? unpaidInvoices : overdueInvoices).length}</span>}
                   </button>
                 ))}
               </div>
               <GroupToggle grouped={groupedInvoices} onChange={setGroupedInvoices} />
             </div>
             {visibleInvoices.length === 0 ? (
-              <ListCard className="p-8 text-center text-muted-foreground">Aucune facture impayée.</ListCard>
+              <ListCard className="p-8 text-center text-muted-foreground">{invoiceFilter === 'overdue' ? 'Aucune facture en retard.' : 'Aucune facture impayée.'}</ListCard>
             ) : groupedInvoices ? (
               groupByStatus(visibleInvoices, (inv) => getInvoiceDisplayStatus(inv, overdueDays), ['brouillon', 'envoyee', 'en_retard', 'partielle', 'payee', 'annulee']).map((g) => (
                 <TableGroup key={g.status || 'other'} label={statusLabels[g.status] || 'Autres'} tone={statusVariants[g.status] || 'draft'} count={g.rows.length}>

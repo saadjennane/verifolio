@@ -434,7 +434,8 @@ export function TabContent() {
     case 'documents': {
       const urlParams = new URLSearchParams(activeTab.path.split('?')[1] || '');
       const initialTab = urlParams.get('tab') as 'quotes' | 'invoices' | 'proposals' | 'briefs' | null;
-      const invoiceFilter = urlParams.get('filter') === 'unpaid' ? 'unpaid' : 'all';
+      const filterParam = urlParams.get('filter');
+      const invoiceFilter = filterParam === 'unpaid' || filterParam === 'overdue' ? filterParam : 'all';
       return <DocumentsListTab initialTab={initialTab || undefined} initialInvoiceFilter={invoiceFilter} />;
     }
 

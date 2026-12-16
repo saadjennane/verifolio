@@ -165,6 +165,7 @@ export function DailyReportCard() {
           label="Factures en retard"
           value={report.overdueCount.toString()}
           color={report.overdueCount > 0 ? 'red' : 'gray'}
+          onClick={() => openTab({ type: 'documents', path: '/documents?tab=invoices&filter=overdue', title: 'Factures en retard' })}
         />
       </div>
 
