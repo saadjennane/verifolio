@@ -8,6 +8,7 @@
  *  - Gagné sans mission → proposer de créer la mission.
  */
 import { DEAL_STATUSES } from '@/lib/constants/statuses';
+import { appConfirm, notify } from '@/lib/ui/dialogs';
 import type { StatusOption } from '@/components/ui/status-menu-cell';
 
 export interface StatusFlowUi {
@@ -16,8 +17,8 @@ export interface StatusFlowUi {
 }
 
 export const browserUi: StatusFlowUi = {
-  ask: async (message) => window.confirm(message),
-  notify: (message) => window.alert(message),
+  ask: (message) => appConfirm(message),
+  notify: (message) => notify(message),
 };
 
 /** Tous les statuts sauf l'actuel (changement libre). */

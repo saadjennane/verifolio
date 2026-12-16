@@ -51,20 +51,20 @@ export function ConfirmDialog({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
+    <div className="fixed inset-0 z-[100] overflow-y-auto">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/25 transition-opacity"
+        className="fixed inset-0 bg-black/40 transition-opacity"
         onClick={() => !loading && onOpenChange(false)}
       />
 
       {/* Dialog */}
       <div className="flex min-h-full items-center justify-center p-4">
-        <div className="relative w-full max-w-md transform overflow-hidden rounded-2xl bg-white p-6 text-left shadow-xl transition-all">
+        <div className="relative w-full max-w-md transform overflow-hidden rounded-2xl bg-card border border-border p-6 text-left shadow-xl transition-all">
           {/* Close button */}
           <button
             onClick={() => !loading && onOpenChange(false)}
-            className="absolute top-4 right-4 text-gray-400 hover:text-gray-500"
+            className="absolute top-4 right-4 text-muted-foreground hover:text-foreground"
             disabled={loading}
           >
             <X className="h-5 w-5" />
@@ -72,16 +72,16 @@ export function ConfirmDialog({
 
           <div className="flex items-start gap-4">
             {variant === 'destructive' && (
-              <div className="flex-shrink-0 w-10 h-10 rounded-full bg-red-100 flex items-center justify-center">
+              <div className="flex-shrink-0 w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
                 <AlertTriangle className="h-5 w-5 text-red-600" />
               </div>
             )}
             <div className="flex-1">
-              <h3 className="text-lg font-medium leading-6 text-gray-900">
+              <h3 className="text-lg font-medium leading-6 text-foreground pr-6">
                 {title}
               </h3>
               <div className="mt-2">
-                <p className="text-sm text-gray-500">
+                <p className="whitespace-pre-line text-sm text-muted-foreground">
                   {description}
                 </p>
               </div>

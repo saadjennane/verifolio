@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Figtree } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { QueryProvider } from "@/lib/providers/query-provider";
+import { AppDialogsHost } from "@/components/ui/AppDialogsHost";
 import "./globals.css";
 
 const figtree = Figtree({
@@ -33,6 +34,7 @@ export default function RootLayout({
         <QueryProvider>
           <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
             {children}
+            <AppDialogsHost />
           </ThemeProvider>
         </QueryProvider>
       </body>
