@@ -12,6 +12,7 @@ import { EntityAppointmentsSection } from '@/components/calendar/EntityAppointme
 import { getCurrencySymbol } from '@/lib/utils/currency';
 import { Mail, Phone } from 'lucide-react';
 import { AdvanceButton } from '@/components/payments/AdvanceButton';
+import { PaymentsManager } from '@/components/payments/PaymentsManager';
 import type { Client } from '@/lib/supabase/types';
 import type { CustomField } from '@/lib/types/settings';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
@@ -407,6 +408,20 @@ export function ClientDetailTab({ clientId }: ClientDetailTabProps) {
                 </ListCard>
               </section>
             )}
+
+            {/* Avances reçues : modification et suppression */}
+            <section className="flex flex-col gap-3">
+              {sectionTitle('Avances reçues', 'bg-[#00c875]')}
+              <PaymentsManager
+                filters={[{ client_id: clientId, payment_type: 'advance' }]}
+                currency={currency}
+                showInvoice
+                showMission
+                emptyMessage="Aucune avance enregistrée"
+                onChanged={fetchClient}
+                reloadKey={openAdvances}
+              />
+            </section>
 
             {/* Informations client */}
             <section className="flex flex-col gap-3">

@@ -22,6 +22,7 @@ import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 import { netToCollect, toVatWithholdingRate, vatWithholdingAmount, VAT_WITHHOLDING_LABEL } from '@/lib/invoices/vatWithholding';
 import { INVOICE_STATUSES, statusConfig as toConfig, getInvoiceDisplayStatus } from '@/lib/constants/statuses';
 import { normalizeDelayDays } from '@/lib/invoices/overdue';
+import { PaymentsManager } from '@/components/payments/PaymentsManager';
 
 interface InvoiceDetailTabProps {
   invoiceId: string;
@@ -307,6 +308,17 @@ export function InvoiceDetailTab({ invoiceId }: InvoiceDetailTabProps) {
               </p>
             </div>
           </div>
+        </div>
+
+        {/* Paiements enregistrés : modification et suppression */}
+        <div className="mb-6 flex flex-col gap-3">
+          <h3 className="text-sm font-medium text-foreground">Paiements</h3>
+          <PaymentsManager
+            filters={[{ invoice_id: invoiceId }]}
+            currency={currency}
+            onChanged={fetchPaymentSummary}
+            reloadKey={paymentSummary?.total_paid}
+          />
         </div>
 
         {/* Stamped Document Section */}

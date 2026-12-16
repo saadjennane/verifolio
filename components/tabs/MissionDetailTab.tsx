@@ -18,6 +18,8 @@ import { useTabsStore } from '@/lib/stores/tabs-store';
 import { getCurrencySymbol, formatAmount as formatNumber } from '@/lib/utils/currency';
 import { notify } from '@/lib/ui/dialogs';
 import { changeMissionStatus } from '@/lib/missions/status-flow';
+import { PaymentsManager } from '@/components/payments/PaymentsManager';
+import { MissionVerifolioSection } from '@/components/missions/MissionVerifolioSection';
 import { AdvanceButton } from '@/components/payments/AdvanceButton';
 import { getTagColorClass, type TagColor } from '@/lib/constants/badges-tags';
 import type { MissionWithRelations } from '@/lib/missions/types';
@@ -659,15 +661,16 @@ export function MissionDetailTab({ missionId }: MissionDetailTabProps) {
           </section>
         )}
 
-        {/* Contexte mission */}
-        {mission.mission_context && (
-          <section className="flex flex-col gap-3">
-            {sectionTitle('Contexte')}
-            <ListCard className="p-5">
-              <p className="whitespace-pre-wrap text-sm text-foreground">{mission.mission_context}</p>
-            </ListCard>
-          </section>
-        )}
+        {/* Verifolio : visibilité publique + contexte mission */}
+        <section className="flex flex-col gap-3">
+          {sectionTitle('Verifolio')}
+          <MissionVerifolioSection
+            missionId={missionId}
+            visible={!!mission.visible_on_verifolio}
+            context={mission.mission_context ?? null}
+            onSaved={loadMission}
+          />
+        </section>
 
         {/* Bloc 2: Factures */}
         <section className="flex flex-col gap-3">
@@ -783,6 +786,22 @@ export function MissionDetailTab({ missionId }: MissionDetailTabProps) {
           ) : (
             <ListCard className="p-6 text-center text-sm text-muted-foreground">Aucune facture</ListCard>
           )}
+        </section>
+
+        {/* Paiements reçus (factures + avances) : modification et suppression */}
+        <section className="flex flex-col gap-3">
+          {sectionTitle('Paiements reçus', 'bg-[#00c875]')}
+          <PaymentsManager
+            filters={[
+              { mission_id: missionId },
+              ...(mission.invoices ?? []).map((mi) => ({ invoice_id: mi.invoice_id })),
+            ]}
+            currency={currency}
+            showInvoice
+            emptyMessage="Aucun paiement reçu pour cette mission"
+            onChanged={loadMission}
+            reloadKey={financials?.collected}
+          />
         </section>
 
         {/* Bloc 1: Bon de livraison */}
