@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { AVAILABLE_TASK_BADGES, toggleTaskBadge } from '@/lib/tasks/badges';
 import { MoreHorizontal } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Badge } from '@/components/ui/Badge';
@@ -53,13 +54,6 @@ const TASK_GROUPS: { key: TaskGroupKey; label: string; tone: StatusTone }[] = [
   { key: 'done', label: 'Terminées', tone: 'done' },
 ];
 
-/** Badges proposés (mêmes valeurs que TaskBadgeManager) */
-const AVAILABLE_BADGES = [
-  { name: 'URGENT', variant: 'red' },
-  { name: 'IMPORTANT', variant: 'yellow' },
-  { name: 'BLOCKED', variant: 'red' },
-] as const;
-
 const ENTITY_LABEL: Record<string, string> = {
   client: 'Client',
   deal: 'Deal',
@@ -98,18 +92,6 @@ function linkedEntity(task: Task): { title: string; subtitle?: string } | null {
     return { title: task.owner.nom, subtitle: owner };
   }
   return null;
-}
-
-async function toggleTaskBadge(taskId: string, name: string, variant: string, exists: boolean) {
-  if (exists) {
-    await fetch(`/api/tasks/${taskId}/badges?badge=${encodeURIComponent(name)}`, { method: 'DELETE' });
-  } else {
-    await fetch(`/api/tasks/${taskId}/badges`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ badge: name, variant }),
-    });
-  }
 }
 
 export function TodosListTab() {
@@ -727,7 +709,7 @@ function TaskRowMenu({
         )}
         <DropdownMenuSeparator />
         <DropdownMenuLabel className="text-xs text-muted-foreground">Badges</DropdownMenuLabel>
-        {AVAILABLE_BADGES.map(({ name, variant }) => (
+        {AVAILABLE_TASK_BADGES.map(({ name, variant }) => (
           <DropdownMenuCheckboxItem
             key={name}
             checked={!!task.badges?.some((b) => b.badge === name)}

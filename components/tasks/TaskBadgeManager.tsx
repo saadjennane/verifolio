@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Badge } from '@/components/ui/Badge';
+import { AVAILABLE_TASK_BADGES, toggleTaskBadge } from '@/lib/tasks/badges';
 
 interface TaskBadgeManagerProps {
   taskId: string;
@@ -9,11 +10,6 @@ interface TaskBadgeManagerProps {
   onUpdate: () => void;
 }
 
-const AVAILABLE_BADGES = [
-  { name: 'URGENT', variant: 'red' },
-  { name: 'IMPORTANT', variant: 'yellow' },
-  { name: 'BLOCKED', variant: 'red' },
-] as const;
 
 export function TaskBadgeManager({ taskId, currentBadges, onUpdate }: TaskBadgeManagerProps) {
   const [showMenu, setShowMenu] = useState(false);
@@ -25,18 +21,7 @@ export function TaskBadgeManager({ taskId, currentBadges, onUpdate }: TaskBadgeM
     const exists = hasBadge(name);
 
     try {
-      if (exists) {
-        await fetch(`/api/tasks/${taskId}/badges?badge=${encodeURIComponent(name)}`, {
-          method: 'DELETE',
-        });
-      } else {
-        await fetch(`/api/tasks/${taskId}/badges`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ badge: name, variant }),
-        });
-      }
-
+      await toggleTaskBadge(taskId, name, variant, exists);
       onUpdate();
       setShowMenu(false);
     } catch (error) {
@@ -64,7 +49,7 @@ export function TaskBadgeManager({ taskId, currentBadges, onUpdate }: TaskBadgeM
 
           {/* Menu */}
           <div className="absolute right-0 mt-1 bg-white border rounded shadow-lg p-2 z-20 min-w-[150px]">
-            {AVAILABLE_BADGES.map(({ name, variant }) => (
+            {AVAILABLE_TASK_BADGES.map(({ name, variant }) => (
               <button
                 key={name}
                 onClick={() => toggleBadge(name, variant)}
