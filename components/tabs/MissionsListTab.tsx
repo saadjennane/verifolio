@@ -4,11 +4,12 @@ import { useEffect, useState, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/Button';
 import { Table, TableHeader, TableBody, TableFooter, TableRow, TableHead, TableCell } from '@/components/ui/table';
+import { StatusMenuCell } from '@/components/ui/status-menu-cell';
+import { changeMissionStatus, missionStatusOptions } from '@/lib/missions/status-flow';
 import {
   GroupToggle,
   ListCard,
   NameAvatar,
-  StatusCell,
   TableGroup,
   TitleCell,
   formatMoney,
@@ -181,7 +182,14 @@ export function MissionsListTab() {
                 <TableCell>
                   <NameAvatar name={mission.client?.nom} />
                 </TableCell>
-                <StatusCell tone={status?.tone ?? 'draft'} label={status?.label ?? mission.status} />
+                <StatusMenuCell
+                  tone={status?.tone ?? 'draft'}
+                  label={status?.label ?? mission.status}
+                  options={missionStatusOptions(mission.status)}
+                  onSelect={async (to) => {
+                    if (await changeMissionStatus({ id: mission.id, title: mission.title }, to)) await loadMissions();
+                  }}
+                />
                 <TableCell className="text-right tabular-nums">{formatMoney(amountOf(mission) || null, symbol)}</TableCell>
                 <TableCell className="text-right text-muted-foreground">
                   {mission.started_at ? formatDate(mission.started_at) : '—'}

@@ -4,11 +4,12 @@ import { useEffect, useState, useMemo, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/Button';
 import { Table, TableHeader, TableBody, TableFooter, TableRow, TableHead, TableCell } from '@/components/ui/table';
+import { StatusMenuCell } from '@/components/ui/status-menu-cell';
+import { changeDealStatus, dealStatusOptions } from '@/lib/deals/status-flow';
 import {
   GroupToggle,
   ListCard,
   NameAvatar,
-  StatusCell,
   TableGroup,
   TitleCell,
   formatMoney,
@@ -74,7 +75,8 @@ export function DealsListTab() {
           *,
           client:clients(id, nom),
           tags:deal_tags(*),
-          badges:deal_badges(*)
+          badges:deal_badges(*),
+          missions:missions!missions_deal_id_fkey(id)
         `)
         .is('deleted_at', null)
         .order('created_at', { ascending: false });
@@ -257,7 +259,16 @@ export function DealsListTab() {
                 <TableCell>
                   <NameAvatar name={deal.client?.nom} />
                 </TableCell>
-                <StatusCell tone={status?.tone ?? 'draft'} label={status?.label ?? deal.status} />
+                <StatusMenuCell
+                  tone={status?.tone ?? 'draft'}
+                  label={status?.label ?? deal.status}
+                  options={dealStatusOptions(deal.status)}
+                  onSelect={async (to) => {
+                    const linked = (deal as { missions?: unknown }).missions; // objet (1 mission par deal) ou tableau
+                    const hasMission = Array.isArray(linked) ? linked.length > 0 : !!linked;
+                    if (await changeDealStatus({ id: deal.id, status: deal.status, hasMission }, to)) await loadDeals();
+                  }}
+                />
                 <TableCell className="text-right tabular-nums">{formatMoney(amountOf(deal) || null, symbol)}</TableCell>
                 <TableCell className="text-right text-muted-foreground">{formatDate(deal.created_at)}</TableCell>
               </TableRow>
