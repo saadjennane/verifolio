@@ -92,34 +92,35 @@ export function DailyReportCard() {
 
   if (loading) {
     return (
-      <div className="bg-white rounded-lg border border-gray-200 p-6">
-        <div className="animate-pulse space-y-4">
-          <div className="h-6 bg-gray-200 rounded w-1/3" />
-          <div className="grid grid-cols-3 gap-4">
-            <div className="h-16 bg-gray-200 rounded" />
-            <div className="h-16 bg-gray-200 rounded" />
-            <div className="h-16 bg-gray-200 rounded" />
-          </div>
-          <div className="space-y-2">
-            <div className="h-4 bg-gray-200 rounded w-3/4" />
-            <div className="h-4 bg-gray-200 rounded w-2/3" />
-          </div>
+      <section className="flex flex-col gap-3">
+        <div className="h-5 w-40 animate-pulse rounded bg-muted" />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {[...Array(3)].map((_, i) => (
+            <div key={i} className="flex animate-pulse flex-col gap-2 rounded-xl border border-border bg-card p-5">
+              <div className="h-4 w-1/3 rounded bg-muted" />
+              <div className="h-8 w-1/2 rounded bg-muted" />
+            </div>
+          ))}
         </div>
-      </div>
+        <div className="flex animate-pulse flex-col gap-2 rounded-xl border border-border bg-card p-5">
+          <div className="h-4 w-3/4 rounded bg-muted" />
+          <div className="h-4 w-2/3 rounded bg-muted" />
+        </div>
+      </section>
     );
   }
 
   if (error) {
     return (
-      <div className="bg-white rounded-lg border border-gray-200 p-6">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-red-600">
-            <AlertCircle className="w-5 h-5" />
+      <div className="rounded-xl border border-border bg-card p-5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-sm text-destructive">
+            <AlertCircle className="h-4 w-4" />
             <span>{error}</span>
           </div>
           <button
             onClick={() => fetchReport()}
-            className="text-sm text-blue-600 hover:text-blue-700"
+            className="text-sm font-medium text-primary hover:underline"
           >
             Réessayer
           </button>
@@ -131,25 +132,24 @@ export function DailyReportCard() {
   if (!report) return null;
 
   return (
-    <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+    <section className="flex flex-col gap-3">
       {/* Header */}
-      <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-        <div className="flex items-center gap-2">
-          <TrendingUp className="w-5 h-5 text-blue-600" />
-          <h2 className="text-lg font-medium text-gray-900">Rapport du jour</h2>
-        </div>
+      <div className="flex items-center gap-3">
+        <span aria-hidden="true" className="h-5 w-1 rounded-full bg-[#0067d6]" />
+        <TrendingUp className="h-4 w-4 text-muted-foreground" />
+        <h2 className="text-[15px] font-semibold text-foreground">Rapport du jour</h2>
         <button
           onClick={() => fetchReport(true)}
           disabled={refreshing}
-          className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-full transition-colors disabled:opacity-50"
+          className="ml-auto rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
           title="Actualiser"
         >
-          <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
         </button>
       </div>
 
       {/* Metrics */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-6">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <MetricCard
           label="CA du mois"
           value={formatCurrency(report.revenue)}
@@ -169,23 +169,23 @@ export function DailyReportCard() {
 
       {/* Actions */}
       {report.actions.length > 0 && (
-        <div className="px-6 pb-6">
-          <div className="flex items-center gap-2 mb-3">
-            <Target className="w-4 h-4 text-blue-600" />
-            <h3 className="text-sm font-medium text-gray-700">Actions prioritaires</h3>
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
+          <div className="flex items-center gap-2 border-b border-border px-5 py-3">
+            <Target className="h-4 w-4 text-muted-foreground" />
+            <h3 className="text-[13px] font-semibold text-foreground">Actions prioritaires</h3>
           </div>
-          <div className="space-y-2">
+          <div className="divide-y divide-border">
             {report.actions.map((action, index) => (
               <button
                 key={action.id}
                 onClick={() => handleActionClick(action)}
-                className="w-full flex items-center gap-3 p-3 text-left bg-gray-50 hover:bg-gray-100 rounded-lg transition-colors group"
+                className="group flex w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-muted/50"
               >
-                <span className="flex items-center justify-center w-6 h-6 rounded-full bg-blue-100 text-blue-600 text-xs font-medium">
+                <span className="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-[#0067d6] text-[11px] font-semibold text-white">
                   {index + 1}
                 </span>
-                <span className="flex-1 text-sm text-gray-700">{action.label}</span>
-                <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-gray-600" />
+                <span className="flex-1 text-sm text-foreground">{action.label}</span>
+                <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground" />
               </button>
             ))}
           </div>
@@ -194,15 +194,14 @@ export function DailyReportCard() {
 
       {/* Empty state */}
       {report.actions.length === 0 && (
-        <div className="px-6 pb-6">
-          <div className="flex items-center gap-2 p-3 bg-green-50 rounded-lg">
-            <span className="text-green-600 text-sm">
-              Tout est en ordre ! Aucune action urgente.
-            </span>
-          </div>
+        <div className="flex items-center gap-3 rounded-xl border border-border bg-card px-5 py-3">
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[#00c875]" />
+          <span className="text-sm text-foreground">
+            Tout est en ordre ! Aucune action urgente.
+          </span>
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -214,16 +213,25 @@ interface MetricCardProps {
 
 function MetricCard({ label, value, color }: MetricCardProps) {
   const colorClasses = {
-    green: 'text-green-600',
-    orange: 'text-orange-600',
-    red: 'text-red-600',
-    gray: 'text-gray-600',
+    green: 'text-[#00a35c]',
+    orange: 'text-[#e2871a]',
+    red: 'text-[#d1304a]',
+    gray: 'text-foreground',
+  };
+  const accentClasses = {
+    green: 'bg-[#00a35c]',
+    orange: 'bg-[#fdab3d]',
+    red: 'bg-[#d1304a]',
+    gray: 'bg-[#c4c7d4]',
   };
 
   return (
-    <div className="text-center p-4 bg-gray-50 rounded-lg">
-      <p className={`text-2xl font-bold ${colorClasses[color]}`}>{value}</p>
-      <p className="text-sm text-gray-500 mt-1">{label}</p>
+    <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-5">
+      <div className="flex items-center gap-2">
+        <span aria-hidden="true" className={`h-2 w-2 rounded-full ${accentClasses[color]}`} />
+        <span className="text-[13px] text-muted-foreground">{label}</span>
+      </div>
+      <p className={`text-2xl font-semibold tabular-nums ${colorClasses[color]}`}>{value}</p>
     </div>
   );
 }

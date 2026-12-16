@@ -131,53 +131,53 @@ export function EntityEmailsSection({ entityType, entityId }: { entityType: Enti
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-4 gap-3">
-        <div className="flex items-center gap-2">
-          <Mail className="w-5 h-5 text-gray-500" />
-          <h3 className="text-lg font-medium text-gray-900">E-mails</h3>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Mail className="h-4 w-4 text-muted-foreground" />
+          <h3 className="text-[15px] font-semibold text-foreground">E-mails</h3>
           {sync?.last_synced_at && (
-            <span className="text-xs text-gray-500">
+            <span className="text-[13px] text-muted-foreground">
               Dernière relève : {dateFmt.format(new Date(sync.last_synced_at))}
             </span>
           )}
         </div>
         <Button variant="outline" size="sm" onClick={syncNow} loading={syncing}>
-          {!syncing && <RefreshCw className="w-4 h-4" />}
+          {!syncing && <RefreshCw className="h-4 w-4" />}
           Relever maintenant
         </Button>
       </div>
 
-      {notice && <p className="text-sm text-gray-700 bg-gray-50 rounded-md px-3 py-2 mb-3">{notice}</p>}
+      {notice && <p className="mb-3 rounded-lg bg-muted px-3 py-2 text-sm text-foreground">{notice}</p>}
       {sync?.last_error && !notice && (
-        <p className="text-sm text-red-600 mb-3">Dernière relève en erreur : {sync.last_error}</p>
+        <p className="mb-3 text-sm text-destructive">Dernière relève en erreur : {sync.last_error}</p>
       )}
 
       {loading ? (
-        <p className="text-sm text-gray-500">Chargement…</p>
+        <p className="text-sm text-muted-foreground">Chargement…</p>
       ) : messages.length === 0 ? (
-        <p className="text-sm text-gray-500">Aucun e-mail rattaché pour l’instant.</p>
+        <p className="text-sm text-muted-foreground">Aucun e-mail rattaché pour l’instant.</p>
       ) : (
-        <ul className="divide-y divide-gray-100">
+        <ul className="divide-y divide-border">
           {messages.map((m) => (
             <li key={m.id} className={`py-3 ${m.status !== 'new' ? 'opacity-60' : ''}`}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm font-medium text-gray-900">{m.from_name || m.from_email}</span>
-                    <span className="text-xs text-gray-500">{dateFmt.format(new Date(m.received_at))}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium text-foreground">{m.from_name || m.from_email}</span>
+                    <span className="text-xs text-muted-foreground">{dateFmt.format(new Date(m.received_at))}</span>
                     {m.priority === 'high' && m.status === 'new' && <Badge variant="red">Urgent</Badge>}
                     {m.needs_reply && m.status === 'new' && <Badge variant="yellow">À répondre</Badge>}
                     {m.status === 'handled' && <Badge variant="gray">Traité</Badge>}
                     {m.status === 'ignored' && <Badge variant="gray">Ignoré</Badge>}
                   </div>
-                  <p className="text-sm text-gray-800 truncate">{m.subject || '(sans objet)'}</p>
-                  <p className="text-sm text-gray-600 mt-1">{m.summary || m.snippet}</p>
+                  <p className="truncate text-sm text-foreground">{m.subject || '(sans objet)'}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{m.summary || m.snippet}</p>
                   {m.suggested_action && m.suggested_action !== 'Aucune' && (
-                    <p className="text-sm text-blue-700 mt-1">→ {m.suggested_action}</p>
+                    <p className="mt-1 text-sm font-medium text-primary">→ {m.suggested_action}</p>
                   )}
                 </div>
                 {m.status === 'new' ? (
-                  <div className="flex gap-1 shrink-0">
+                  <div className="flex shrink-0 gap-1">
                     {m.draft_reply && (
                       <Button variant="secondary" size="sm" onClick={() => setOpenDraft(openDraft === m.id ? null : m.id)}>
                         Brouillon
@@ -197,12 +197,12 @@ export function EntityEmailsSection({ entityType, entityId }: { entityType: Enti
               {openDraft === m.id && (
                 <div className="mt-3 space-y-2">
                   <textarea
-                    className="w-full min-h-32 rounded-md border border-gray-300 p-2 text-sm"
+                    className="min-h-32 w-full rounded-lg border border-border bg-card p-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                     value={drafts[m.id] ?? m.draft_reply ?? ''}
                     onChange={(e) => setDrafts((d) => ({ ...d, [m.id]: e.target.value }))}
                   />
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs text-gray-500">Proposé par l’IA. Relisez et complétez avant d’envoyer.</p>
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-xs text-muted-foreground">Proposé par l’IA. Relisez et complétez avant d’envoyer.</p>
                     <Button size="sm" onClick={() => sendReply(m)} loading={sending === m.id}>
                       Envoyer depuis Gmail
                     </Button>

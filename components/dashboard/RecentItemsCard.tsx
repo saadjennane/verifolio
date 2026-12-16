@@ -48,25 +48,29 @@ export function RecentItemsCard() {
     .sort((a, b) => (b.lastAccessedAt || 0) - (a.lastAccessedAt || 0))
     .slice(0, 6);
 
+  const header = (
+    <div className="flex items-center gap-3">
+      <span aria-hidden="true" className="h-5 w-1 rounded-full bg-[#676879]" />
+      <Clock className="h-4 w-4 text-muted-foreground" />
+      <h3 className="text-[15px] font-semibold text-foreground">Récent</h3>
+    </div>
+  );
+
   if (recentItems.length === 0) {
     return (
-      <div className="bg-white rounded-lg border border-gray-200 p-4">
-        <h3 className="text-sm font-medium text-gray-700 mb-3 flex items-center gap-2">
-          <Clock className="w-4 h-4" />
-          Récent
-        </h3>
-        <p className="text-sm text-gray-500">Aucun élément consulté récemment</p>
-      </div>
+      <section className="flex flex-col gap-3">
+        {header}
+        <div className="rounded-xl border border-border bg-card px-5 py-4">
+          <p className="text-sm text-muted-foreground">Aucun élément consulté récemment</p>
+        </div>
+      </section>
     );
   }
 
   return (
-    <div className="bg-white rounded-lg border border-gray-200 p-4">
-      <h3 className="text-sm font-medium text-gray-700 mb-3 flex items-center gap-2">
-        <Clock className="w-4 h-4" />
-        Récent
-      </h3>
-      <div className="space-y-1">
+    <section className="flex flex-col gap-3">
+      {header}
+      <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
         {recentItems.map((item) => {
           const config = TYPE_CONFIG[item.type] || {
             icon: <FileText className="w-4 h-4" />,
@@ -76,17 +80,19 @@ export function RecentItemsCard() {
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id)}
-              className="w-full flex items-center gap-3 px-3 py-2 text-sm text-left hover:bg-gray-50 rounded-lg transition-colors"
+              className="flex w-full items-center gap-3 px-5 py-3 text-left text-sm transition-colors hover:bg-muted/50"
             >
-              <span className="text-gray-400">{config.icon}</span>
-              <div className="flex-1 min-w-0">
-                <p className="font-medium text-gray-900 truncate">{item.title}</p>
-                <p className="text-xs text-gray-500">{config.label}</p>
+              <span className="flex h-7 w-7 flex-none items-center justify-center rounded-md bg-muted text-muted-foreground">
+                {config.icon}
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <p className="truncate font-medium text-foreground">{item.title}</p>
+                <p className="text-xs text-muted-foreground">{config.label}</p>
               </div>
             </button>
           );
         })}
       </div>
-    </div>
+    </section>
   );
 }

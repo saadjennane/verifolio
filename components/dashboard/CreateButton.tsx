@@ -11,9 +11,9 @@ export function CreateButton() {
     <>
       <button
         onClick={() => setIsOpen(true)}
-        className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors"
+        className="flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
       >
-        <Plus className="w-5 h-5" />
+        <Plus className="h-4 w-4" />
         <span>Nouveau</span>
       </button>
       <CreateModal isOpen={isOpen} onClose={() => setIsOpen(false)} />

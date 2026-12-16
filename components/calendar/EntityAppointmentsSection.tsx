@@ -27,21 +27,21 @@ function when(a: Appointment): string {
 
 function Row({ a, past }: { a: Appointment; past?: boolean }) {
   return (
-    <li className={`py-2.5 flex items-start justify-between gap-3 ${past ? 'opacity-60' : ''}`}>
+    <li className={`flex items-start justify-between gap-3 py-3 ${past ? 'opacity-60' : ''}`}>
       <div className="min-w-0">
-        <p className="text-sm font-medium text-gray-900 truncate">{a.title}</p>
-        <p className="text-xs text-gray-600">
+        <p className="truncate text-sm font-medium text-foreground">{a.title}</p>
+        <p className="text-xs text-muted-foreground">
           {when(a)}
           {a.location ? ` · ${a.location}` : ''}
         </p>
-        {a.attendees.length > 0 && <p className="text-xs text-gray-500 truncate">avec {a.attendees.join(', ')}</p>}
+        {a.attendees.length > 0 && <p className="truncate text-xs text-muted-foreground">avec {a.attendees.join(', ')}</p>}
       </div>
       {a.htmlLink && (
         <a
           href={a.htmlLink}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-gray-400 hover:text-blue-600 shrink-0"
+          className="shrink-0 text-muted-foreground transition-colors hover:text-primary"
           title="Ouvrir dans Google Agenda"
         >
           <ExternalLink className="w-4 h-4" />
@@ -89,32 +89,32 @@ export function EntityAppointmentsSection({ entityType, entityId }: { entityType
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-4 gap-3">
-        <div className="flex items-center gap-2">
-          <CalendarDays className="w-5 h-5 text-gray-500" />
-          <h3 className="text-lg font-medium text-gray-900">Rendez-vous</h3>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <CalendarDays className="h-4 w-4 text-muted-foreground" />
+          <h3 className="text-[15px] font-semibold text-foreground">Rendez-vous</h3>
           {upcoming.length > 0 && <Badge variant="blue">{upcoming.length} à venir</Badge>}
         </div>
         {connected && (
           <Button variant="outline" size="sm" onClick={() => setModalOpen(true)}>
-            <Plus className="w-4 h-4" />
+            <Plus className="h-4 w-4" />
             Nouveau rendez-vous
           </Button>
         )}
       </div>
 
       {loading ? (
-        <p className="text-sm text-gray-500">Chargement…</p>
+        <p className="text-sm text-muted-foreground">Chargement…</p>
       ) : !connected ? (
-        <p className="text-sm text-gray-500">Google Agenda n’est pas connecté (Paramètres → Intégrations).</p>
+        <p className="text-sm text-muted-foreground">Google Agenda n’est pas connecté (Paramètres → Intégrations).</p>
       ) : error ? (
-        <p className="text-sm text-red-600">Impossible de lire l’agenda : {error}</p>
+        <p className="text-sm text-destructive">Impossible de lire l’agenda : {error}</p>
       ) : items.length === 0 ? (
-        <p className="text-sm text-gray-500">Aucun rendez-vous avec ce client sur les 3 derniers et les 6 prochains mois.</p>
+        <p className="text-sm text-muted-foreground">Aucun rendez-vous avec ce client sur les 3 derniers et les 6 prochains mois.</p>
       ) : (
         <>
           {upcoming.length > 0 && (
-            <ul className="divide-y divide-gray-100">
+            <ul className="divide-y divide-border">
               {upcoming.map((a) => (
                 <Row key={a.id} a={a} />
               ))}
@@ -122,14 +122,14 @@ export function EntityAppointmentsSection({ entityType, entityId }: { entityType
           )}
           {past.length > 0 && (
             <div className={upcoming.length ? 'mt-4' : ''}>
-              <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Passés</p>
-              <ul className="divide-y divide-gray-100">
+              <p className="mb-1 text-[13px] font-medium text-muted-foreground">Passés</p>
+              <ul className="divide-y divide-border">
                 {pastShown.map((a) => (
                   <Row key={a.id} a={a} past />
                 ))}
               </ul>
               {past.length > PAST_SHOWN && (
-                <button type="button" className="text-xs text-blue-600 hover:underline mt-1" onClick={() => setShowAllPast(!showAllPast)}>
+                <button type="button" className="mt-1 text-[13px] font-medium text-primary hover:underline" onClick={() => setShowAllPast(!showAllPast)}>
                   {showAllPast ? 'Réduire' : `Voir les ${past.length} rendez-vous passés`}
                 </button>
               )}

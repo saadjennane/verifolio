@@ -228,12 +228,14 @@ export function CalendarView() {
   // Not connected view
   if (connected === false) {
     return (
-      <div className="h-full flex flex-col items-center justify-center p-8 text-center">
-        <CalendarIcon className="w-16 h-16 text-gray-300 mb-4" />
-        <h2 className="text-xl font-semibold text-gray-900 mb-2">
+      <div className="flex h-full flex-col items-center justify-center p-8 text-center">
+        <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-muted">
+          <CalendarIcon className="h-7 w-7 text-muted-foreground" />
+        </span>
+        <h2 className="mb-2 text-[15px] font-semibold text-foreground">
           Connectez Google Calendar
         </h2>
-        <p className="text-gray-500 mb-6 max-w-md">
+        <p className="mb-6 max-w-md text-sm text-muted-foreground">
           Pour voir vos événements et en créer de nouveaux, connectez votre compte Google Calendar
           dans les paramètres.
         </p>
@@ -244,7 +246,7 @@ export function CalendarView() {
             title: 'Paramètres',
           })}
         >
-          <Settings className="w-4 h-4 mr-2" />
+          <Settings className="h-4 w-4" />
           Aller aux paramètres
         </Button>
       </div>
@@ -252,49 +254,50 @@ export function CalendarView() {
   }
 
   return (
-    <div className="h-full flex flex-col bg-white dark:bg-gray-900">
+    <div className="flex h-full flex-col gap-6 px-8 py-8">
       {/* Header */}
-      <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
-        <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           {/* Navigation */}
           <div className="flex items-center gap-1">
             <button
               onClick={() => navigate('prev')}
-              className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
-              <ChevronLeft className="w-5 h-5" />
+              <ChevronLeft className="h-4 w-4" />
             </button>
             <button
               onClick={() => navigate('today')}
-              className="px-3 py-1.5 text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg"
+              className="h-8 rounded-md border border-border bg-card px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
             >
               Aujourd&apos;hui
             </button>
             <button
               onClick={() => navigate('next')}
-              className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
-              <ChevronRight className="w-5 h-5" />
+              <ChevronRight className="h-4 w-4" />
             </button>
           </div>
 
           {/* Current period */}
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 capitalize">
+          <h1 className="text-2xl font-bold capitalize text-foreground">
             {formatHeader()}
-          </h2>
+          </h1>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {/* View mode toggle */}
-          <div className="flex bg-gray-100 dark:bg-gray-800 rounded-lg p-1">
+          <div role="group" aria-label="Affichage" className="inline-flex rounded-lg border border-border bg-muted p-0.5">
             {(['day', 'week', 'month'] as ViewMode[]).map((mode) => (
               <button
                 key={mode}
                 onClick={() => setViewMode(mode)}
-                className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
+                aria-pressed={viewMode === mode}
+                className={`h-8 rounded-md px-3 text-[13px] font-medium transition-colors ${
                   viewMode === mode
-                    ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 shadow-sm'
-                    : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
+                    ? 'bg-background text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 {mode === 'day' ? 'Jour' : mode === 'week' ? 'Semaine' : 'Mois'}
@@ -304,25 +307,25 @@ export function CalendarView() {
 
           {/* New event button */}
           <Button onClick={() => setModalOpen(true)}>
-            <Plus className="w-4 h-4 mr-1" />
+            <Plus className="h-4 w-4" />
             Nouvel événement
           </Button>
         </div>
       </div>
 
       {/* Calendar content */}
-      <div className="flex-1 overflow-auto">
+      <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-border bg-card">
         {loading && events.length === 0 ? (
-          <div className="flex items-center justify-center h-full">
-            <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+          <div className="flex h-full items-center justify-center">
+            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           </div>
         ) : error ? (
-          <div className="flex flex-col items-center justify-center h-full text-center p-4">
-            <AlertCircle className="w-12 h-12 text-red-500 mb-3" />
-            <p className="text-red-600 font-medium">{error}</p>
+          <div className="flex h-full flex-col items-center justify-center p-4 text-center">
+            <AlertCircle className="mb-3 h-8 w-8 text-destructive" />
+            <p className="text-sm font-medium text-destructive">{error}</p>
             <button
               onClick={() => window.location.reload()}
-              className="mt-3 text-sm text-blue-600 hover:underline"
+              className="mt-3 text-sm font-medium text-primary hover:underline"
             >
               Réessayer
             </button>
@@ -372,10 +375,9 @@ function MonthView({
 
   // Calculate days to display
   const monthStart = startOfMonth(currentDate);
-  const monthEnd = endOfMonth(currentDate);
 
   // Get first Monday before or on month start
-  let calendarStart = startOfWeek(monthStart);
+  const calendarStart = startOfWeek(monthStart);
 
   // Generate 6 weeks of days
   const weeks: Date[][] = [];
@@ -393,11 +395,11 @@ function MonthView({
   return (
     <div className="h-full flex flex-col">
       {/* Weekday headers */}
-      <div className="grid grid-cols-7 border-b border-gray-200 dark:border-gray-700">
+      <div className="grid grid-cols-7 border-b border-border bg-muted/40">
         {WEEKDAYS.map((day) => (
           <div
             key={day}
-            className="py-2 text-center text-xs font-medium text-gray-500 dark:text-gray-400 uppercase"
+            className="py-2 text-center text-[13px] font-medium text-muted-foreground"
           >
             {day}
           </div>
@@ -415,17 +417,17 @@ function MonthView({
             return (
               <div
                 key={`${weekIndex}-${dayIndex}`}
-                className={`min-h-[100px] border-b border-r border-gray-200 dark:border-gray-700 p-1 ${
-                  !isCurrentMonth ? 'bg-gray-50 dark:bg-gray-800/50' : ''
+                className={`min-h-[100px] border-b border-r border-border p-1 [&:nth-child(7n)]:border-r-0 ${
+                  !isCurrentMonth ? 'bg-muted/40' : ''
                 }`}
               >
                 <div
-                  className={`text-sm font-medium mb-1 w-7 h-7 flex items-center justify-center rounded-full ${
+                  className={`mb-1 flex h-7 w-7 items-center justify-center rounded-full text-[13px] font-medium ${
                     isToday
-                      ? 'bg-blue-600 text-white'
+                      ? 'bg-primary text-primary-foreground'
                       : isCurrentMonth
-                      ? 'text-gray-900 dark:text-gray-100'
-                      : 'text-gray-400 dark:text-gray-500'
+                      ? 'text-foreground'
+                      : 'text-muted-foreground/60'
                   }`}
                 >
                   {day.getDate()}
@@ -439,7 +441,7 @@ function MonthView({
                       href={event.htmlLink}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="block px-1.5 py-0.5 text-xs bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded truncate hover:bg-blue-200 dark:hover:bg-blue-900/50"
+                      className="block truncate rounded px-1.5 py-0.5 text-xs border-l-[3px] border-[#0067d6] bg-[#0067d6]/10 text-foreground transition-colors hover:bg-[#0067d6]/20"
                     >
                       {event.start.dateTime && (
                         <span className="font-medium">
@@ -450,7 +452,7 @@ function MonthView({
                     </a>
                   ))}
                   {dayEvents.length > 3 && (
-                    <div className="text-xs text-gray-500 px-1">
+                    <div className="px-1 text-xs text-muted-foreground">
                       +{dayEvents.length - 3} autres
                     </div>
                   )}
@@ -482,22 +484,22 @@ function WeekView({
   return (
     <div className="h-full flex flex-col">
       {/* Day headers */}
-      <div className="grid grid-cols-7 border-b border-gray-200 dark:border-gray-700">
+      <div className="grid grid-cols-7 border-b border-border bg-muted/40">
         {days.map((day, i) => {
           const isToday = isSameDay(day, today);
           return (
             <div
               key={i}
-              className={`py-3 text-center border-r border-gray-200 dark:border-gray-700 ${
-                isToday ? 'bg-blue-50 dark:bg-blue-900/20' : ''
+              className={`border-r border-border py-3 text-center last:border-r-0 ${
+                isToday ? 'bg-primary/10' : ''
               }`}
             >
-              <div className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
+              <div className="text-[13px] font-medium text-muted-foreground">
                 {WEEKDAYS[i]}
               </div>
               <div
-                className={`text-lg font-semibold mt-1 ${
-                  isToday ? 'text-blue-600' : 'text-gray-900 dark:text-gray-100'
+                className={`mt-1 text-lg font-semibold ${
+                  isToday ? 'text-primary' : 'text-foreground'
                 }`}
               >
                 {day.getDate()}
@@ -516,8 +518,8 @@ function WeekView({
           return (
             <div
               key={i}
-              className={`border-r border-gray-200 dark:border-gray-700 p-2 space-y-2 ${
-                isToday ? 'bg-blue-50/50 dark:bg-blue-900/10' : ''
+              className={`space-y-2 border-r border-border p-2 last:border-r-0 ${
+                isToday ? 'bg-primary/5' : ''
               }`}
             >
               {dayEvents.map((event) => (
@@ -526,23 +528,23 @@ function WeekView({
                   href={event.htmlLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="block p-2 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-lg hover:bg-blue-200 dark:hover:bg-blue-900/50"
+                  className="block rounded-md p-2 border-l-[3px] border-[#0067d6] bg-[#0067d6]/10 text-foreground transition-colors hover:bg-[#0067d6]/20"
                 >
                   <div className="text-xs font-medium">
                     {event.start.dateTime
                       ? `${formatTime(event.start.dateTime)} - ${formatTime(event.end.dateTime || '')}`
                       : 'Journée entière'}
                   </div>
-                  <div className="text-sm font-semibold truncate">{event.summary}</div>
+                  <div className="truncate text-sm font-semibold">{event.summary}</div>
                   {event.location && (
-                    <div className="text-xs text-blue-600 dark:text-blue-400 truncate mt-1">
+                    <div className="mt-1 truncate text-xs text-muted-foreground">
                       {event.location}
                     </div>
                   )}
                 </a>
               ))}
               {dayEvents.length === 0 && (
-                <div className="text-xs text-gray-400 text-center py-4">
+                <div className="py-4 text-center text-xs text-muted-foreground">
                   Aucun événement
                 </div>
               )}
@@ -583,24 +585,24 @@ function DayView({
           return (
             <div
               key={hour}
-              className={`flex border-b border-gray-200 dark:border-gray-700 min-h-[60px] ${
-                isPast ? 'bg-gray-50 dark:bg-gray-800/30' : ''
-              } ${isCurrent ? 'bg-blue-50 dark:bg-blue-900/10' : ''}`}
+              className={`flex min-h-[60px] border-b border-border last:border-b-0 ${
+                isPast ? 'bg-muted/40' : ''
+              } ${isCurrent ? 'bg-primary/5' : ''}`}
             >
               {/* Hour label */}
-              <div className="w-16 flex-shrink-0 pr-2 py-2 text-right text-sm text-gray-500 dark:text-gray-400">
+              <div className="w-16 flex-shrink-0 py-2 pr-2 text-right text-[13px] tabular-nums text-muted-foreground">
                 {hour.toString().padStart(2, '0')}:00
               </div>
 
               {/* Events */}
-              <div className="flex-1 py-1 px-2 space-y-1 border-l border-gray-200 dark:border-gray-700">
+              <div className="flex-1 space-y-1 border-l border-border px-2 py-1">
                 {hourEvents.map((event) => (
                   <a
                     key={event.id}
                     href={event.htmlLink}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="block p-2 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-lg hover:bg-blue-200 dark:hover:bg-blue-900/50"
+                    className="block rounded-md p-2 border-l-[3px] border-[#0067d6] bg-[#0067d6]/10 text-foreground transition-colors hover:bg-[#0067d6]/20"
                   >
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-medium">
@@ -611,7 +613,7 @@ function DayView({
                     </div>
                     <div className="font-semibold">{event.summary}</div>
                     {event.location && (
-                      <div className="text-xs text-blue-600 dark:text-blue-400 mt-1">
+                      <div className="mt-1 text-xs text-muted-foreground">
                         {event.location}
                       </div>
                     )}

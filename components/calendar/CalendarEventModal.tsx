@@ -267,26 +267,26 @@ export function CalendarEventModal({
   const hasAnyLink = missionId || dealId || clientId || supplierId || contactId;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-lg w-full max-h-[90vh] overflow-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <div className="max-h-[90vh] w-full max-w-lg overflow-auto rounded-xl border border-border bg-card shadow-xl">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
-          <div className="flex items-center gap-2">
-            <Calendar className="w-5 h-5 text-blue-600" />
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-              Nouvel evenement
+        <div className="flex items-center justify-between border-b border-border px-5 py-4">
+          <div className="flex items-center gap-2.5">
+            <Calendar className="h-4 w-4 text-muted-foreground" />
+            <h2 className="text-[15px] font-semibold text-foreground">
+              Nouvel événement
             </h2>
           </div>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+            className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
-            <X className="w-5 h-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="p-4 space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4 p-5">
           {/* Title */}
           <Input
             label="Titre *"
@@ -300,8 +300,8 @@ export function CalendarEventModal({
           {/* Date/Time */}
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Debut *
+              <label className="mb-1 block text-sm font-medium text-foreground">
+                Début *
               </label>
               <input
                 type="datetime-local"
@@ -314,12 +314,12 @@ export function CalendarEventModal({
                     setEndDateTime(toDateTimeLocal(newEnd));
                   }
                 }}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 required
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label className="mb-1 block text-sm font-medium text-foreground">
                 Fin *
               </label>
               <input
@@ -327,7 +327,7 @@ export function CalendarEventModal({
                 value={endDateTime}
                 onChange={(e) => setEndDateTime(e.target.value)}
                 min={startDateTime}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 required
               />
             </div>
@@ -335,8 +335,8 @@ export function CalendarEventModal({
 
           {/* Location */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              <MapPin className="w-4 h-4 inline mr-1" />
+            <label className="mb-1 block text-sm font-medium text-foreground">
+              <MapPin className="mr-1 inline h-4 w-4 text-muted-foreground" />
               Lieu
             </label>
             <Input
@@ -348,8 +348,8 @@ export function CalendarEventModal({
 
           {/* Attendees */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              <Users className="w-4 h-4 inline mr-1" />
+            <label className="mb-1 block text-sm font-medium text-foreground">
+              <Users className="mr-1 inline h-4 w-4 text-muted-foreground" />
               Participants
             </label>
             <Input
@@ -357,7 +357,7 @@ export function CalendarEventModal({
               onChange={(e) => setAttendeesInput(e.target.value)}
               placeholder="email1@example.com, email2@example.com"
             />
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+            <p className="mt-1 text-xs text-muted-foreground">
               Emails separes par des virgules
             </p>
           </div>
@@ -372,32 +372,32 @@ export function CalendarEventModal({
           />
 
           {/* Entity Links (collapsible) */}
-          <div className="border border-gray-200 dark:border-gray-700 rounded-lg">
+          <div className="rounded-lg border border-border">
             <button
               type="button"
               onClick={() => setShowLinks(!showLinks)}
-              className="w-full flex items-center justify-between p-3 text-left hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg"
+              className="flex w-full items-center justify-between rounded-lg p-3 text-left transition-colors hover:bg-muted/50"
             >
               <div className="flex items-center gap-2">
-                <Link2 className="w-4 h-4 text-gray-500" />
-                <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                  Lier a des entites Verifolio
+                <Link2 className="h-4 w-4 text-muted-foreground" />
+                <span className="text-sm font-medium text-foreground">
+                  Lier à des entités Verifolio
                 </span>
                 {hasAnyLink && (
-                  <span className="text-xs bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300 px-2 py-0.5 rounded-full">
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-[#0067d6] px-1.5 text-[11px] font-semibold text-white">
                     {[missionId, dealId, clientId, supplierId, contactId].filter(Boolean).length}
                   </span>
                 )}
               </div>
               {showLinks ? (
-                <ChevronUp className="w-4 h-4 text-gray-400" />
+                <ChevronUp className="h-4 w-4 text-muted-foreground" />
               ) : (
-                <ChevronDown className="w-4 h-4 text-gray-400" />
+                <ChevronDown className="h-4 w-4 text-muted-foreground" />
               )}
             </button>
 
             {showLinks && (
-              <div className="p-3 pt-0 space-y-3 border-t border-gray-200 dark:border-gray-700">
+              <div className="space-y-3 border-t border-border p-3">
                 <EntityAutocomplete
                   label="Mission"
                   value={missionId}
@@ -448,18 +448,18 @@ export function CalendarEventModal({
 
           {/* Error message */}
           {error && (
-            <div className="text-sm text-red-600 bg-red-50 dark:bg-red-900/20 p-3 rounded">
+            <div className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
               {error}
             </div>
           )}
 
           {/* Actions */}
-          <div className="flex justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+          <div className="flex justify-end gap-3 border-t border-border pt-4">
             <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
               Annuler
             </Button>
             <Button type="submit" loading={saving || loadingPrefill}>
-              Creer
+              Créer
             </Button>
           </div>
         </form>
