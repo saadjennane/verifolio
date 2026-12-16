@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Button, Input, Select, Checkbox } from '@/components/ui';
-import { Card } from '@/components/ui/Card';
+import { InitialsAvatar, ListCard } from '@/components/ui/list-kit';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import type { ProposalTemplate } from '@/lib/types/proposals';
 
@@ -441,43 +441,63 @@ export function NewProposalTab({ dealId: initialDealId }: NewProposalTabProps = 
 
   if (isLoading) {
     return (
-      <div className="h-full flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
-      </div>
+      <div className="flex h-full items-center justify-center text-muted-foreground">Chargement…</div>
     );
   }
 
+  const sectionTitle = (label: string, bar?: string) => (
+    <div className="flex items-center gap-3">
+      {bar && <span aria-hidden="true" className={`h-5 w-1 rounded-full ${bar}`} />}
+      <h2 className="text-[15px] font-semibold text-foreground">{label}</h2>
+    </div>
+  );
+  const subPanel = 'space-y-3 rounded-lg border border-border bg-muted/50 p-4';
+  const selectedNote = 'mt-3 flex items-center gap-3 rounded-lg border border-[#00c875]/40 bg-[#00c875]/10 p-3';
+  const choiceRow = (active: boolean) =>
+    `flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors ${
+      active ? 'border-primary bg-primary/10' : 'border-border hover:bg-muted/50'
+    }`;
+  const modeCard = (active: boolean) =>
+    `cursor-pointer rounded-xl border-2 p-4 transition-colors ${
+      active ? 'border-primary bg-primary/10' : 'border-border hover:border-muted-foreground/40'
+    }`;
+  const radioDot = (active: boolean) => (
+    <div className={`flex h-5 w-5 items-center justify-center rounded-full border-2 ${
+      active ? 'border-primary' : 'border-border'
+    }`}>
+      {active && <div className="h-3 w-3 rounded-full bg-primary" />}
+    </div>
+  );
+  const stepCircle = (state: 'active' | 'done' | 'todo') =>
+    `flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold ${
+      state === 'active' ? 'bg-[#0067d6] text-white' : state === 'done' ? 'bg-[#00c875] text-[#1f2024]' : 'bg-muted text-muted-foreground'
+    }`;
+
   return (
-    <div className="h-full overflow-auto p-6">
-      <div className="max-w-2xl mx-auto">
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-2xl flex-col gap-8 px-8 py-8">
         {/* Header */}
-        <div className="flex items-center gap-4 mb-6">
+        <div className="flex flex-col gap-4">
           <button
             onClick={handleBack}
-            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+            className="w-fit text-sm text-muted-foreground hover:text-foreground"
           >
-            <svg className="h-5 w-5 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-            </svg>
+            ← Retour
           </button>
-          <h1 className="text-2xl font-bold text-gray-900">Nouvelle proposition</h1>
+          <h1 className="text-2xl font-bold text-foreground">Nouvelle proposition</h1>
         </div>
 
         {/* Progress indicator */}
-        <div className="flex items-center gap-4 mb-8">
-          <div className={`flex items-center gap-2 ${currentPage === 1 ? 'text-blue-600' : 'text-green-600'}`}>
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
-              currentPage === 1 ? 'bg-blue-600 text-white' : 'bg-green-500 text-white'
-            }`}>
+        <div className="flex items-center gap-4">
+          <div className={`flex items-center gap-2 ${currentPage === 1 ? 'text-foreground' : 'text-muted-foreground'}`}>
+            <div className={stepCircle(currentPage === 1 ? 'active' : 'done')}>
               {currentPage === 1 ? '1' : '✓'}
             </div>
             <span className="text-sm font-medium">Deal & Contacts</span>
           </div>
-          <div className="flex-1 h-0.5 bg-gray-200" />
-          <div className={`flex items-center gap-2 ${currentPage === 2 ? 'text-blue-600' : 'text-gray-400'}`}>
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
-              currentPage === 2 ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-600'
-            }`}>
+          <div className="h-0.5 flex-1 bg-border" />
+          <div className={`flex items-center gap-2 ${currentPage === 2 ? 'text-foreground' : 'text-muted-foreground'}`}>
+            <div className={stepCircle(currentPage === 2 ? 'active' : 'todo')}>
               2
             </div>
             <span className="text-sm font-medium">Démarrage</span>
@@ -485,7 +505,7 @@ export function NewProposalTab({ dealId: initialDealId }: NewProposalTabProps = 
         </div>
 
         {error && (
-          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+          <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
             {error}
           </div>
         )}
@@ -494,15 +514,14 @@ export function NewProposalTab({ dealId: initialDealId }: NewProposalTabProps = 
         {/* PAGE 1: Deal / Client / Contacts */}
         {/* ================================================================== */}
         {currentPage === 1 && (
-          <div className="space-y-6">
+          <div className="flex flex-col gap-8">
             {/* Section Deal */}
-            <Card>
-              <div className="p-6">
-                <h2 className="text-lg font-semibold text-gray-900 mb-4">1. Deal</h2>
-
+            <section className="flex flex-col gap-3">
+              {sectionTitle('1. Deal', 'bg-[#0067d6]')}
+              <ListCard className="p-5">
                 {!showQuickDeal ? (
                   <>
-                    <div className="flex gap-2 items-end">
+                    <div className="flex items-end gap-2">
                       <div className="flex-1">
                         <Select
                           label="Sélectionner un deal"
@@ -522,14 +541,15 @@ export function NewProposalTab({ dealId: initialDealId }: NewProposalTabProps = 
                       </Button>
                     </div>
                     {selectedDeal && (
-                      <div className="mt-3 p-3 bg-green-50 rounded-lg border border-green-100">
-                        <p className="text-sm text-green-800 font-medium">{selectedDeal.title}</p>
+                      <div className={selectedNote}>
+                        <span aria-hidden="true" className="h-4 w-1 flex-none rounded-full bg-[#00c875]" />
+                        <p className="text-sm font-medium text-foreground">{selectedDeal.title}</p>
                       </div>
                     )}
                   </>
                 ) : (
-                  <div className="space-y-3 p-4 bg-gray-50 rounded-lg">
-                    <p className="text-sm font-medium text-gray-700">Créer un deal rapide</p>
+                  <div className={subPanel}>
+                    <p className="text-sm font-medium text-foreground">Créer un deal rapide</p>
                     <Input
                       label="Titre du deal"
                       value={quickDealTitle}
@@ -546,26 +566,26 @@ export function NewProposalTab({ dealId: initialDealId }: NewProposalTabProps = 
                     </div>
                   </div>
                 )}
-              </div>
-            </Card>
+              </ListCard>
+            </section>
 
             {/* Section Client */}
-            <Card>
-              <div className="p-6">
-                <h2 className="text-lg font-semibold text-gray-900 mb-4">2. Client</h2>
-
+            <section className="flex flex-col gap-3">
+              {sectionTitle('2. Client', 'bg-[#8e4bd0]')}
+              <ListCard className="p-5">
                 {selectedDeal?.client ? (
-                  <div className="p-3 bg-blue-50 rounded-lg border border-blue-100">
-                    <p className="text-sm text-blue-800">
+                  <div className="flex items-center gap-3">
+                    <InitialsAvatar name={selectedDeal.client.nom} />
+                    <p className="text-sm text-foreground">
                       <span className="font-medium">Client du deal :</span> {selectedDeal.client.nom}
-                      <span className="text-blue-600 ml-2">({selectedDeal.client.type})</span>
+                      <span className="ml-2 text-muted-foreground">({selectedDeal.client.type})</span>
                     </p>
                   </div>
                 ) : (
                   <>
                     {!showQuickClient ? (
                       <>
-                        <div className="flex gap-2 items-end">
+                        <div className="flex items-end gap-2">
                           <div className="flex-1">
                             <Select
                               label="Sélectionner un client"
@@ -585,14 +605,15 @@ export function NewProposalTab({ dealId: initialDealId }: NewProposalTabProps = 
                           </Button>
                         </div>
                         {selectedClient && (
-                          <div className="mt-3 p-3 bg-green-50 rounded-lg border border-green-100">
-                            <p className="text-sm text-green-800 font-medium">{selectedClient.nom}</p>
+                          <div className={selectedNote}>
+                            <span aria-hidden="true" className="h-4 w-1 flex-none rounded-full bg-[#00c875]" />
+                            <p className="text-sm font-medium text-foreground">{selectedClient.nom}</p>
                           </div>
                         )}
                       </>
                     ) : (
-                      <div className="space-y-3 p-4 bg-gray-50 rounded-lg">
-                        <p className="text-sm font-medium text-gray-700">Créer un client rapide</p>
+                      <div className={subPanel}>
+                        <p className="text-sm font-medium text-foreground">Créer un client rapide</p>
                         <Input
                           label="Nom"
                           value={quickClientData.nom}
@@ -633,19 +654,18 @@ export function NewProposalTab({ dealId: initialDealId }: NewProposalTabProps = 
                     )}
                   </>
                 )}
-              </div>
-            </Card>
+              </ListCard>
+            </section>
 
             {/* Section Contacts */}
-            <Card>
-              <div className="p-6">
-                <h2 className="text-lg font-semibold text-gray-900 mb-4">3. Contacts</h2>
-
+            <section className="flex flex-col gap-3">
+              {sectionTitle('3. Contacts', 'bg-[#00a9a5]')}
+              <ListCard className="p-5">
                 {!selectedClientId ? (
-                  <p className="text-sm text-gray-500">Sélectionnez d'abord un client.</p>
+                  <p className="text-sm text-muted-foreground">Sélectionnez d&apos;abord un client.</p>
                 ) : clientContacts.length === 0 ? (
-                  <div className="text-center py-4">
-                    <p className="text-gray-500 mb-4">Aucun contact pour ce client.</p>
+                  <div className="py-4 text-center">
+                    <p className="mb-4 text-sm text-muted-foreground">Aucun contact pour ce client.</p>
                     {!showQuickContact && (
                       <Button variant="secondary" onClick={() => setShowQuickContact(true)}>
                         + Créer un contact
@@ -654,34 +674,30 @@ export function NewProposalTab({ dealId: initialDealId }: NewProposalTabProps = 
                   </div>
                 ) : (
                   <>
-                    <div className="space-y-2 mb-4 max-h-48 overflow-auto">
+                    <div className="mb-4 max-h-48 space-y-2 overflow-auto">
                       {clientContacts.map((cc) => (
                         <label
                           key={cc.contact_id}
-                          className={`flex items-center gap-3 p-3 border rounded-lg cursor-pointer transition-colors ${
-                            selectedContactIds.includes(cc.contact_id)
-                              ? 'border-blue-500 bg-blue-50'
-                              : 'border-gray-200 hover:bg-gray-50'
-                          }`}
+                          className={choiceRow(selectedContactIds.includes(cc.contact_id))}
                         >
                           <Checkbox
                             label=""
                             checked={selectedContactIds.includes(cc.contact_id)}
                             onChange={() => toggleContact(cc.contact_id)}
                           />
-                          <div className="flex-1">
+                          <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2">
-                              <span className="font-medium text-gray-900">
+                              <span className="truncate font-medium text-foreground">
                                 {cc.contact.prenom ? `${cc.contact.prenom} ${cc.contact.nom}` : cc.contact.nom}
                               </span>
                               {cc.is_primary && (
-                                <span className="text-xs bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-full">
+                                <span className="inline-flex h-5 items-center rounded-md bg-[#00c875] px-2 text-[11px] font-medium text-white">
                                   Principal
                                 </span>
                               )}
                             </div>
                             {cc.contact.email && (
-                              <p className="text-sm text-gray-500">{cc.contact.email}</p>
+                              <p className="truncate text-xs text-muted-foreground">{cc.contact.email}</p>
                             )}
                           </div>
                         </label>
@@ -697,17 +713,18 @@ export function NewProposalTab({ dealId: initialDealId }: NewProposalTabProps = 
 
                 {/* Warning si aucun contact sélectionné */}
                 {selectedClientId && selectedContactIds.length === 0 && (
-                  <div className="mt-4 p-3 bg-orange-50 border border-orange-200 rounded-lg">
-                    <p className="text-sm text-orange-700">
-                      Aucun contact sélectionné pour l'instant.
+                  <div className="mt-4 flex items-center gap-3 rounded-lg border border-[#fdab3d]/50 bg-[#fdab3d]/15 p-3">
+                    <span aria-hidden="true" className="h-4 w-1 flex-none rounded-full bg-[#fdab3d]" />
+                    <p className="text-sm text-foreground">
+                      Aucun contact sélectionné pour l&apos;instant.
                     </p>
                   </div>
                 )}
 
                 {/* Quick contact form */}
                 {showQuickContact && (
-                  <div className="mt-4 space-y-3 p-4 bg-gray-50 rounded-lg">
-                    <p className="text-sm font-medium text-gray-700">Ajouter un contact</p>
+                  <div className={`mt-4 ${subPanel}`}>
+                    <p className="text-sm font-medium text-foreground">Ajouter un contact</p>
                     <div className="grid grid-cols-2 gap-3">
                       <Input
                         label="Prénom"
@@ -743,8 +760,8 @@ export function NewProposalTab({ dealId: initialDealId }: NewProposalTabProps = 
                     </div>
                   </div>
                 )}
-              </div>
-            </Card>
+              </ListCard>
+            </section>
 
             {/* Navigation Page 1 */}
             <div className="flex justify-end">
@@ -759,35 +776,25 @@ export function NewProposalTab({ dealId: initialDealId }: NewProposalTabProps = 
         {/* PAGE 2: Mode de création */}
         {/* ================================================================== */}
         {currentPage === 2 && (
-          <div className="space-y-6">
-            <Card>
-              <div className="p-6">
-                <h2 className="text-lg font-semibold text-gray-900 mb-4">Mode de création</h2>
-                <p className="text-sm text-gray-600 mb-6">
+          <div className="flex flex-col gap-8">
+            <section className="flex flex-col gap-3">
+              {sectionTitle('Mode de création', 'bg-[#0067d6]')}
+              <ListCard className="p-5">
+                <p className="mb-5 text-sm text-muted-foreground">
                   Choisissez comment démarrer votre proposition.
                 </p>
 
                 <div className="space-y-4">
                   {/* Option: Template */}
                   <div
-                    className={`p-4 border-2 rounded-lg cursor-pointer transition-colors ${
-                      creationMode === 'template'
-                        ? 'border-blue-500 bg-blue-50'
-                        : 'border-gray-200 hover:border-gray-300'
-                    }`}
+                    className={modeCard(creationMode === 'template')}
                     onClick={() => setCreationMode('template')}
                   >
-                    <div className="flex items-center gap-3 mb-2">
-                      <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                        creationMode === 'template' ? 'border-blue-500' : 'border-gray-300'
-                      }`}>
-                        {creationMode === 'template' && (
-                          <div className="w-3 h-3 rounded-full bg-blue-500" />
-                        )}
-                      </div>
-                      <span className="font-medium text-gray-900">Démarrer depuis une template</span>
+                    <div className="mb-2 flex items-center gap-3">
+                      {radioDot(creationMode === 'template')}
+                      <span className="font-medium text-foreground">Démarrer depuis une template</span>
                     </div>
-                    <p className="text-sm text-gray-600 ml-8">
+                    <p className="ml-8 text-sm text-muted-foreground">
                       Utilisez une structure prédéfinie avec des sections existantes.
                     </p>
                   </div>
@@ -796,18 +803,14 @@ export function NewProposalTab({ dealId: initialDealId }: NewProposalTabProps = 
                   {creationMode === 'template' && (
                     <div className="ml-8 space-y-2">
                       {templates.length === 0 ? (
-                        <p className="text-sm text-gray-500 p-3 bg-gray-50 rounded-lg">
+                        <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">
                           Aucune template disponible.
                         </p>
                       ) : (
                         templates.map((template) => (
                           <label
                             key={template.id}
-                            className={`flex items-center gap-3 p-3 border rounded-lg cursor-pointer transition-colors ${
-                              selectedTemplateId === template.id
-                                ? 'border-blue-500 bg-blue-50'
-                                : 'border-gray-200 hover:bg-gray-50'
-                            }`}
+                            className={choiceRow(selectedTemplateId === template.id)}
                           >
                             <input
                               type="radio"
@@ -818,16 +821,14 @@ export function NewProposalTab({ dealId: initialDealId }: NewProposalTabProps = 
                               className="sr-only"
                             />
                             <div
-                              className="w-4 h-4 rounded-full border-2"
-                              style={{
-                                borderColor: selectedTemplateId === template.id ? '#3B82F6' : '#D1D5DB',
-                                backgroundColor: selectedTemplateId === template.id ? '#3B82F6' : 'transparent',
-                              }}
+                              className={`h-4 w-4 flex-none rounded-full border-2 ${
+                                selectedTemplateId === template.id ? 'border-primary bg-primary' : 'border-border bg-transparent'
+                              }`}
                             />
-                            <div>
-                              <span className="font-medium text-gray-900">{template.name}</span>
+                            <div className="min-w-0">
+                              <span className="font-medium text-foreground">{template.name}</span>
                               {template.description && (
-                                <p className="text-sm text-gray-500">{template.description}</p>
+                                <p className="text-xs text-muted-foreground">{template.description}</p>
                               )}
                             </div>
                           </label>
@@ -838,54 +839,42 @@ export function NewProposalTab({ dealId: initialDealId }: NewProposalTabProps = 
 
                   {/* Option: Blank */}
                   <div
-                    className={`p-4 border-2 rounded-lg cursor-pointer transition-colors ${
-                      creationMode === 'blank'
-                        ? 'border-blue-500 bg-blue-50'
-                        : 'border-gray-200 hover:border-gray-300'
-                    }`}
+                    className={modeCard(creationMode === 'blank')}
                     onClick={() => {
                       setCreationMode('blank');
                       setSelectedTemplateId('');
                     }}
                   >
-                    <div className="flex items-center gap-3 mb-2">
-                      <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                        creationMode === 'blank' ? 'border-blue-500' : 'border-gray-300'
-                      }`}>
-                        {creationMode === 'blank' && (
-                          <div className="w-3 h-3 rounded-full bg-blue-500" />
-                        )}
-                      </div>
-                      <span className="font-medium text-gray-900">Démarrer depuis une page blanche</span>
+                    <div className="mb-2 flex items-center gap-3">
+                      {radioDot(creationMode === 'blank')}
+                      <span className="font-medium text-foreground">Démarrer depuis une page blanche</span>
                     </div>
-                    <p className="text-sm text-gray-600 ml-8">
+                    <p className="ml-8 text-sm text-muted-foreground">
                       Structure minimale : 1 page, 1 section, 1 bloc texte vide.
                     </p>
                   </div>
                 </div>
-              </div>
-            </Card>
+              </ListCard>
+            </section>
 
             {/* Résumé */}
-            <Card>
-              <div className="p-6">
-                <h3 className="text-sm font-medium text-gray-700 mb-3">Résumé</h3>
-                <div className="space-y-2 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-gray-500">Deal :</span>
-                    <span className="text-gray-900 font-medium">{selectedDeal?.title}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-500">Client :</span>
-                    <span className="text-gray-900 font-medium">{selectedClient?.nom || selectedDeal?.client?.nom}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-500">Contacts :</span>
-                    <span className="text-gray-900 font-medium">{selectedContactIds.length} sélectionné(s)</span>
-                  </div>
+            <section className="flex flex-col gap-3">
+              {sectionTitle('Résumé')}
+              <ListCard className="grid grid-cols-1 gap-x-8 gap-y-4 p-5 sm:grid-cols-3">
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-xs text-muted-foreground">Deal :</span>
+                  <span className="truncate text-sm font-medium text-foreground">{selectedDeal?.title}</span>
                 </div>
-              </div>
-            </Card>
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-xs text-muted-foreground">Client :</span>
+                  <span className="truncate text-sm font-medium text-foreground">{selectedClient?.nom || selectedDeal?.client?.nom}</span>
+                </div>
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-xs text-muted-foreground">Contacts :</span>
+                  <span className="truncate text-sm font-medium text-foreground">{selectedContactIds.length} sélectionné(s)</span>
+                </div>
+              </ListCard>
+            </section>
 
             {/* Navigation Page 2 */}
             <div className="flex justify-between">

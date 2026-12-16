@@ -16,6 +16,7 @@ import { toast } from 'sonner';
 import { PROPOSAL_PRESETS } from '@/lib/proposals/presets';
 import type { ProposalPresetId, ProposalVisualOptions } from '@/lib/proposals/presets/types';
 import { PROPOSAL_STATUSES, STATUS_TONE_CLASSES } from '@/lib/constants/statuses';
+import { STATUS_TONE_BAR } from '@/components/ui/list-kit';
 
 // ============================================================================
 // Custom TipTap Extensions
@@ -419,18 +420,16 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full bg-gray-100">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
-      </div>
+      <div className="flex h-full items-center justify-center text-muted-foreground">Chargement…</div>
     );
   }
 
   if (error) {
     return (
-      <div className="flex items-center justify-center h-full bg-gray-100">
+      <div className="flex h-full items-center justify-center">
         <div className="text-center">
-          <p className="text-red-600 mb-2">{error}</p>
-          <button onClick={() => window.location.reload()} className="text-blue-600 hover:underline">
+          <p className="mb-2 text-destructive">{error}</p>
+          <button onClick={() => window.location.reload()} className="text-sm font-medium text-foreground underline-offset-4 hover:text-primary hover:underline">
             Réessayer
           </button>
         </div>
@@ -439,19 +438,22 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
   }
 
   return (
-    <div className="h-full flex flex-col bg-gray-100">
+    <div className="flex h-full flex-col bg-background">
       {/* ================================================================== */}
       {/* HEADER GLOBAL */}
       {/* ================================================================== */}
-      <header className="flex items-center justify-between px-6 py-3 bg-white border-b shadow-sm">
-        <div className="flex items-center gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-6 py-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span aria-hidden="true" className={`h-5 w-1 flex-none rounded-full ${
+            STATUS_TONE_BAR[(PROPOSAL_STATUSES[proposal?.status ?? 'DRAFT'] ?? PROPOSAL_STATUSES.DRAFT).tone]
+          }`} />
           {/* Editable Title */}
           {editingTitle ? (
             <input
               type="text"
               defaultValue={proposal?.title}
               autoFocus
-              className="text-xl font-bold px-2 py-1 border rounded-lg focus:ring-2 focus:ring-blue-500"
+              className="h-9 rounded-lg border border-border bg-card px-2 text-xl font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
               onBlur={(e) => {
                 updateProposalTitle(e.target.value);
                 setEditingTitle(false);
@@ -466,7 +468,7 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
             />
           ) : (
             <h1
-              className="text-xl font-bold text-gray-900 cursor-pointer hover:text-blue-600"
+              className="cursor-pointer truncate text-xl font-bold text-foreground hover:text-primary"
               onClick={() => setEditingTitle(true)}
               title="Cliquer pour modifier"
             >
@@ -475,7 +477,7 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
           )}
 
           {/* Status Badge */}
-          <span className={`px-3 py-1 text-xs font-semibold rounded-md ${
+          <span className={`inline-flex h-6 items-center rounded-md px-2.5 text-[12px] font-semibold ${
             STATUS_TONE_CLASSES[(PROPOSAL_STATUSES[proposal?.status ?? 'DRAFT'] ?? PROPOSAL_STATUSES.DRAFT).tone]
           }`}>
             {(PROPOSAL_STATUSES[proposal?.status ?? 'DRAFT'] ?? PROPOSAL_STATUSES.DRAFT).label}
@@ -483,9 +485,9 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
 
           {/* Save Status */}
           <span className={`text-sm ${
-            saveStatus === 'saving' ? 'text-orange-500' :
-            saveStatus === 'saved' ? 'text-green-500' :
-            saveStatus === 'error' ? 'text-red-500' :
+            saveStatus === 'saving' ? 'text-muted-foreground' :
+            saveStatus === 'saved' ? 'text-[#00a35f] dark:text-[#00c875]' :
+            saveStatus === 'error' ? 'text-destructive' :
             'text-transparent'
           }`}>
             {saveStatus === 'saving' ? 'Sauvegarde...' :
@@ -499,10 +501,10 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
           {/* Design button */}
           <button
             onClick={() => setShowDesignPanel(!showDesignPanel)}
-            className={`px-4 py-2 text-sm font-medium rounded-lg flex items-center gap-2 ${
+            className={`inline-flex h-8 items-center gap-2 rounded-md border px-3 text-sm font-medium transition-colors ${
               showDesignPanel
-                ? 'bg-blue-100 text-blue-700 border border-blue-200'
-                : 'text-gray-700 bg-white border hover:bg-gray-50'
+                ? 'border-primary/40 bg-primary/10 text-foreground'
+                : 'border-border bg-card text-foreground hover:bg-muted'
             }`}
             title="Options de mise en page"
           >
@@ -514,7 +516,7 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
           {visiblePageCount > 0 && (
             <button
               onClick={() => setShowSaveAsTemplateModal(true)}
-              className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border rounded-lg hover:bg-gray-50 flex items-center gap-2"
+              className="inline-flex h-8 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted"
               title="Enregistrer comme template"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -526,10 +528,10 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
           {/* Only show Send button if proposal is linked to a deal */}
           {proposal?.deal && (
             <button
-              className={`px-4 py-2 text-sm font-medium rounded-lg ${
+              className={`inline-flex h-8 items-center rounded-md px-3 text-sm font-medium ${
                 proposal?.status === 'DRAFT'
-                  ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
-                  : 'bg-blue-600 text-white hover:bg-blue-700'
+                  ? 'cursor-not-allowed bg-muted text-muted-foreground'
+                  : 'bg-primary text-primary-foreground hover:bg-primary/90'
               }`}
               disabled={proposal?.status === 'DRAFT'}
             >
@@ -546,18 +548,22 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
         {/* ============================================================== */}
         {/* LEFT SIDEBAR - PAGES */}
         {/* ============================================================== */}
-        <aside className="w-56 bg-white border-r flex flex-col">
-          <div className="px-4 py-3 border-b">
+        <aside className="flex w-56 flex-col border-r border-border bg-card">
+          <div className="border-b border-border px-4 py-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Pages</span>
+              <div className="flex items-center gap-3">
+                <span aria-hidden="true" className="h-5 w-1 rounded-full bg-[#0067d6]" />
+                <span className="text-[15px] font-semibold text-foreground">Pages</span>
+                <span className="text-[13px] text-muted-foreground">{pages.length}</span>
+              </div>
               <div className="flex items-center gap-1">
                 {/* Reorder toggle button */}
                 <button
                   onClick={() => setReorderMode(!reorderMode)}
-                  className={`p-1 rounded transition-colors ${
+                  className={`rounded p-1 transition-colors ${
                     reorderMode
-                      ? 'text-green-600 bg-green-50 hover:bg-green-100'
-                      : 'text-gray-400 hover:text-blue-600 hover:bg-blue-50'
+                      ? 'bg-[#00c875]/15 text-[#00a35f] hover:bg-[#00c875]/25 dark:text-[#00c875]'
+                      : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                   }`}
                   title={reorderMode ? 'Valider l\'ordre' : 'Réorganiser les pages'}
                 >
@@ -574,7 +580,7 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
                 {/* Add page button */}
                 <button
                   onClick={addPage}
-                  className="p-1 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
+                  className="rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                   title="Ajouter une page"
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -636,33 +642,33 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
                     className={`
                       group mx-2 px-3 py-2 rounded-md transition-all duration-150 ease-out relative
                       ${isSelected && !isDragging
-                        ? 'bg-blue-50 border border-blue-200'
-                        : 'hover:bg-gray-50'
+                        ? 'border border-primary/30 bg-primary/10'
+                        : 'hover:bg-muted/60'
                       }
                       ${!page.is_visible && !isDragging ? 'opacity-50' : ''}
                       ${canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}
-                      ${reorderMode && !page.is_cover ? 'border-l-2 border-l-blue-400' : ''}
-                      ${isDragging ? 'opacity-40 scale-[0.98] shadow-lg z-10 bg-blue-100' : ''}
+                      ${reorderMode && !page.is_cover ? 'border-l-2 border-l-primary/60' : ''}
+                      ${isDragging ? 'opacity-40 scale-[0.98] shadow-lg z-10 bg-primary/15' : ''}
                     `}
                     onClick={() => !reorderMode && setSelectedPageId(page.id)}
                   >
                     {/* Drop indicator line */}
                     {isDropTarget && (
-                      <div className="absolute -top-1 left-2 right-2 h-1 bg-blue-500 rounded-full shadow-sm" />
+                      <div className="absolute -top-1 left-2 right-2 h-1 rounded-full bg-primary shadow-sm" />
                     )}
                     <div className="flex items-center gap-2">
                       {/* Drag handle in reorder mode, or cover icon/page number */}
                       {reorderMode && !page.is_cover ? (
-                        <svg className="w-4 h-4 text-gray-400 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                        <svg className="h-4 w-4 flex-shrink-0 text-muted-foreground" fill="currentColor" viewBox="0 0 20 20">
                           <path d="M7 2a2 2 0 1 0 .001 4.001A2 2 0 0 0 7 2zm0 6a2 2 0 1 0 .001 4.001A2 2 0 0 0 7 8zm0 6a2 2 0 1 0 .001 4.001A2 2 0 0 0 7 14zm6-8a2 2 0 1 0-.001-4.001A2 2 0 0 0 13 6zm0 2a2 2 0 1 0 .001 4.001A2 2 0 0 0 13 8zm0 6a2 2 0 1 0 .001 4.001A2 2 0 0 0 13 14z"/>
                         </svg>
                       ) : page.is_cover ? (
-                        <span className="w-5 h-5 flex items-center justify-center text-xs font-medium text-purple-600 bg-purple-100 rounded">
+                        <span className="flex h-5 w-5 items-center justify-center rounded-md bg-[#8e4bd0] text-[11px] font-bold text-white">
                           C
                         </span>
                       ) : (
-                        <span className={`w-5 h-5 flex items-center justify-center text-xs font-medium rounded ${
-                          isSelected ? 'text-blue-700 bg-blue-100' : 'text-gray-500 bg-gray-100'
+                        <span className={`flex h-5 w-5 items-center justify-center rounded-md text-[11px] font-semibold ${
+                          isSelected ? 'bg-[#0067d6] text-white' : 'bg-muted text-muted-foreground'
                         }`}>
                           {pages.filter(p => !p.is_cover).findIndex(p => p.id === page.id) + 1}
                         </span>
@@ -674,7 +680,7 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
                           type="text"
                           defaultValue={page.title}
                           autoFocus
-                          className="flex-1 text-sm px-2 py-0.5 border rounded bg-white text-gray-900 focus:ring-1 focus:ring-blue-500"
+                          className="min-w-0 flex-1 rounded border border-border bg-card px-2 py-0.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                           onClick={(e) => e.stopPropagation()}
                           onBlur={(e) => {
                             updatePageTitle(page.id, e.target.value);
@@ -690,13 +696,13 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
                         />
                       ) : (
                         <span className={`flex-1 text-sm truncate ${
-                          isSelected ? 'text-blue-900 font-medium' : 'text-gray-700'
+                          isSelected ? 'font-medium text-foreground' : 'text-foreground/80'
                         }`}>{page.title}</span>
                       )}
 
                       {/* Visibility indicator (always show if hidden) */}
                       {!page.is_visible && (
-                        <svg className="w-3.5 h-3.5 flex-shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
                         </svg>
                       )}
@@ -709,7 +715,7 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
                         {/* Visibility toggle */}
                         <button
                           onClick={(e) => { e.stopPropagation(); togglePageVisibility(page.id); }}
-                          className="p-1 hover:bg-gray-200 rounded text-gray-500 hover:text-gray-700"
+                          className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
                           title={page.is_visible ? 'Masquer' : 'Afficher'}
                         >
                           {page.is_visible ? (
@@ -727,7 +733,7 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
                         {/* Rename */}
                         <button
                           onClick={(e) => { e.stopPropagation(); setEditingPageId(page.id); }}
-                          className="p-1 hover:bg-gray-200 rounded text-gray-500 hover:text-gray-700"
+                          className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
                           title="Renommer"
                         >
                           <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -739,7 +745,7 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
                         {!page.is_cover && (
                           <button
                             onClick={(e) => { e.stopPropagation(); deletePage(page.id); }}
-                            className="p-1 hover:bg-red-100 rounded text-gray-500 hover:text-red-600"
+                            className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                             title="Supprimer"
                           >
                             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -759,8 +765,8 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
                 <div
                   className={`mx-2 h-10 rounded-md transition-all duration-150 flex items-center justify-center ${
                     dragOverIndex === pages.length
-                      ? 'bg-blue-100 border-2 border-dashed border-blue-400'
-                      : 'border-2 border-dashed border-transparent hover:border-gray-300'
+                      ? 'border-2 border-dashed border-primary/60 bg-primary/10'
+                      : 'border-2 border-dashed border-transparent hover:border-border'
                   }`}
                   onDragOver={(e) => {
                     e.preventDefault();
@@ -777,7 +783,7 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
                   }}
                 >
                   {dragOverIndex === pages.length && (
-                    <span className="text-xs text-blue-600 font-medium">Déposer ici</span>
+                    <span className="text-xs font-medium text-primary">Déposer ici</span>
                   )}
                 </div>
               )}
@@ -788,7 +794,7 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
         {/* ============================================================== */}
         {/* CENTER - DOCUMENT (TipTap Editor) - A4 Format */}
         {/* ============================================================== */}
-        <main className="flex-1 flex flex-col overflow-hidden bg-[#f6f7f9]">
+        <main className="flex flex-1 flex-col overflow-hidden bg-muted">
           {selectedPage ? (
             <PageEditor
               key={selectedPage.id}
@@ -801,8 +807,8 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
           ) : (
             <div className="flex-1 overflow-auto py-8">
               <div className="flex justify-center">
-                <div className="w-[794px] min-h-[1123px] bg-white border border-gray-200 shadow-sm rounded-lg flex items-center justify-center">
-                  <p className="text-gray-400">Sélectionnez une page pour commencer</p>
+                <div className="flex min-h-[1123px] w-[794px] items-center justify-center rounded-lg border border-border bg-card shadow-sm">
+                  <p className="text-muted-foreground">Sélectionnez une page pour commencer</p>
                 </div>
               </div>
             </div>
@@ -813,12 +819,15 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
         {/* RIGHT SIDEBAR - DESIGN SETTINGS */}
         {/* ============================================================== */}
         {showDesignPanel && (
-          <aside className="w-72 bg-white border-l flex flex-col overflow-hidden">
-            <div className="px-4 py-3 border-b flex items-center justify-between">
-              <span className="text-sm font-semibold text-gray-900">Design</span>
+          <aside className="flex w-72 flex-col overflow-hidden border-l border-border bg-card">
+            <div className="flex items-center justify-between border-b border-border px-4 py-3">
+              <div className="flex items-center gap-3">
+                <span aria-hidden="true" className="h-5 w-1 rounded-full bg-[#8e4bd0]" />
+                <span className="text-[15px] font-semibold text-foreground">Design</span>
+              </div>
               <button
                 onClick={() => setShowDesignPanel(false)}
-                className="p-1 text-gray-400 hover:text-gray-600 rounded"
+                className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -829,7 +838,7 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
             <div className="flex-1 overflow-auto p-4 space-y-6">
               {/* Preset Selector */}
               <div>
-                <label className="block text-xs font-medium text-gray-500 uppercase tracking-wider mb-2">
+                <label className="mb-2 block text-xs font-medium text-muted-foreground">
                   Modèle de mise en page
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -842,16 +851,16 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
                         className={`
                           flex flex-col items-center p-2 rounded-lg border transition-all text-left
                           ${isSelected
-                            ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500'
-                            : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
+                            ? 'border-primary bg-primary/10 ring-1 ring-primary'
+                            : 'border-border hover:bg-muted/60'
                           }
                         `}
                         title={preset.description}
                       >
-                        <div className={`w-full aspect-[5/7] rounded mb-1.5 flex items-center justify-center ${isSelected ? 'text-blue-600' : 'text-gray-400'}`}>
+                        <div className={`w-full aspect-[5/7] rounded mb-1.5 flex items-center justify-center ${isSelected ? 'text-primary' : 'text-muted-foreground'}`}>
                           <PresetThumbnail presetId={preset.id} />
                         </div>
-                        <span className={`text-[10px] font-medium ${isSelected ? 'text-blue-700' : 'text-gray-600'}`}>
+                        <span className={`text-[11px] font-medium ${isSelected ? 'text-foreground' : 'text-muted-foreground'}`}>
                           {preset.name}
                         </span>
                       </button>
@@ -862,49 +871,49 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
 
               {/* Color & Font */}
               <div>
-                <label className="block text-xs font-medium text-gray-500 uppercase tracking-wider mb-2">
+                <label className="mb-2 block text-xs font-medium text-muted-foreground">
                   Couleurs et police
                 </label>
                 <div className="space-y-3">
                   {/* Primary Color */}
                   <div className="flex items-center gap-3">
-                    <label className="text-sm text-gray-600 w-20">Primaire</label>
+                    <label className="w-20 text-sm text-foreground">Primaire</label>
                     <input
                       type="color"
                       value={designSettings.primaryColor}
                       onChange={(e) => setDesignSettings(s => ({ ...s, primaryColor: e.target.value }))}
-                      className="w-8 h-8 rounded cursor-pointer border border-gray-200"
+                      className="h-8 w-8 cursor-pointer rounded border border-border bg-card"
                     />
                     <input
                       type="text"
                       value={designSettings.primaryColor}
                       onChange={(e) => setDesignSettings(s => ({ ...s, primaryColor: e.target.value }))}
-                      className="flex-1 px-2 py-1 text-xs border border-gray-200 rounded"
+                      className="h-8 min-w-0 flex-1 rounded-lg border border-border bg-card px-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                     />
                   </div>
                   {/* Accent Color */}
                   <div className="flex items-center gap-3">
-                    <label className="text-sm text-gray-600 w-20">Accent</label>
+                    <label className="w-20 text-sm text-foreground">Accent</label>
                     <input
                       type="color"
                       value={designSettings.accentColor}
                       onChange={(e) => setDesignSettings(s => ({ ...s, accentColor: e.target.value }))}
-                      className="w-8 h-8 rounded cursor-pointer border border-gray-200"
+                      className="h-8 w-8 cursor-pointer rounded border border-border bg-card"
                     />
                     <input
                       type="text"
                       value={designSettings.accentColor}
                       onChange={(e) => setDesignSettings(s => ({ ...s, accentColor: e.target.value }))}
-                      className="flex-1 px-2 py-1 text-xs border border-gray-200 rounded"
+                      className="h-8 min-w-0 flex-1 rounded-lg border border-border bg-card px-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                     />
                   </div>
                   {/* Font */}
                   <div className="flex items-center gap-3">
-                    <label className="text-sm text-gray-600 w-20">Police</label>
+                    <label className="w-20 text-sm text-foreground">Police</label>
                     <select
                       value={designSettings.fontFamily}
                       onChange={(e) => setDesignSettings(s => ({ ...s, fontFamily: e.target.value as 'sans' | 'serif' | 'mono' }))}
-                      className="flex-1 px-2 py-1.5 text-sm border border-gray-200 rounded"
+                      className="h-8 flex-1 rounded-lg border border-border bg-card px-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                     >
                       <option value="sans">Sans-serif</option>
                       <option value="serif">Serif</option>
@@ -916,7 +925,7 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
 
               {/* Visual Options */}
               <div>
-                <label className="block text-xs font-medium text-gray-500 uppercase tracking-wider mb-2">
+                <label className="mb-2 block text-xs font-medium text-muted-foreground">
                   Options visuelles
                 </label>
                 <div className="space-y-2">
@@ -957,7 +966,7 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
 
               {/* Footer Text */}
               <div>
-                <label className="block text-xs font-medium text-gray-500 uppercase tracking-wider mb-2">
+                <label className="mb-2 block text-xs font-medium text-muted-foreground">
                   Pied de page
                 </label>
                 <input
@@ -968,7 +977,7 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
                     visualOptions: { ...s.visualOptions, footerText: e.target.value }
                   }))}
                   placeholder="Texte personnalisé..."
-                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded"
+                  className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
             </div>
@@ -1059,20 +1068,21 @@ function SaveAsTemplateModal({
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+      <div className="mx-4 w-full max-w-md rounded-xl border border-border bg-card shadow-xl">
         {/* Header */}
-        <div className="p-4 border-b border-gray-200">
-          <h2 className="text-lg font-medium text-gray-900">
+        <div className="flex items-center gap-3 border-b border-border px-5 py-4">
+          <span aria-hidden="true" className="h-5 w-1 rounded-full bg-[#8e4bd0]" />
+          <h2 className="text-[15px] font-semibold text-foreground">
             Enregistrer comme template
           </h2>
         </div>
 
         {/* Content */}
         <form onSubmit={handleSubmit}>
-          <div className="p-4 space-y-4">
+          <div className="space-y-4 p-5">
             {error && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+              <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
                 {error}
               </div>
             )}
@@ -1080,7 +1090,7 @@ function SaveAsTemplateModal({
             <div>
               <label
                 htmlFor="template-name"
-                className="block text-sm font-medium text-gray-700 mb-1"
+                className="mb-1.5 block text-sm font-medium text-foreground"
               >
                 Nom du template *
               </label>
@@ -1091,14 +1101,14 @@ function SaveAsTemplateModal({
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Mon template"
                 disabled={saving}
-                className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-50 disabled:text-gray-500"
+                className="h-9 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary disabled:bg-muted disabled:text-muted-foreground"
               />
             </div>
 
             <div>
               <label
                 htmlFor="template-description"
-                className="block text-sm font-medium text-gray-700 mb-1"
+                className="mb-1.5 block text-sm font-medium text-foreground"
               >
                 Description (optionnel)
               </label>
@@ -1109,43 +1119,43 @@ function SaveAsTemplateModal({
                 placeholder="Description du template..."
                 disabled={saving}
                 rows={3}
-                className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-50 disabled:text-gray-500"
+                className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary disabled:bg-muted disabled:text-muted-foreground"
               />
             </div>
 
-            <label className="flex items-center gap-2 cursor-pointer">
+            <label className="flex cursor-pointer items-center gap-2">
               <input
                 type="checkbox"
                 checked={isDefault}
                 onChange={(e) => setIsDefault(e.target.checked)}
                 disabled={saving}
-                className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                className="h-4 w-4 rounded border-border accent-primary"
               />
-              <span className="text-sm text-gray-700">Definir comme template par defaut</span>
+              <span className="text-sm text-foreground">Definir comme template par defaut</span>
             </label>
 
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-muted-foreground">
               Ce template contiendra {pageCount} page{pageCount > 1 ? 's' : ''}.
             </p>
           </div>
 
           {/* Footer */}
-          <div className="p-4 border-t border-gray-200 flex gap-3 justify-end">
+          <div className="flex justify-end gap-2 border-t border-border px-5 py-4">
             <button
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50"
+              className="inline-flex h-9 items-center rounded-md border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50"
             >
               Annuler
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center gap-2"
+              className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
             >
               {saving && (
-                <span className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
+                <span className="h-4 w-4 animate-spin rounded-full border-b-2 border-current" />
               )}
               {saving ? 'Enregistrement...' : 'Enregistrer'}
             </button>
@@ -1467,8 +1477,8 @@ function TipTapPageEditor({ content, onChange, placeholder = 'Commencez a ecrire
   if (!editor) {
     return (
       <div className="flex flex-col flex-1 h-full overflow-hidden">
-        <div className="flex-shrink-0 flex items-center gap-1 px-4 py-2 bg-white border-b">
-          <div className="h-8 w-24 bg-gray-100 rounded animate-pulse" />
+        <div className="flex flex-shrink-0 items-center gap-1 border-b border-border bg-card px-4 py-2">
+          <div className="h-8 w-24 animate-pulse rounded bg-muted" />
         </div>
         <div className="flex-1 overflow-auto py-8">
           <div className="flex justify-center">
@@ -1488,12 +1498,12 @@ function TipTapPageEditor({ content, onChange, placeholder = 'Commencez a ecrire
   return (
     <div className="flex flex-col flex-1 h-full overflow-hidden">
       {/* Toolbar - fixed at top */}
-      <div className="flex-shrink-0 flex items-center gap-1 px-4 py-2 bg-white border-b">
+      <div className="flex flex-shrink-0 flex-wrap items-center gap-1 border-b border-border bg-card px-4 py-2">
         {/* Style Dropdown */}
         <div className="relative">
           <button
             onClick={() => setStyleDropdownOpen(!styleDropdownOpen)}
-            className="flex items-center gap-1 px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-md hover:bg-gray-50 min-w-[100px]"
+            className="flex h-8 min-w-[100px] items-center gap-1 rounded-md border border-border bg-card px-3 text-sm font-medium text-foreground hover:bg-muted"
           >
             <span>{getCurrentStyleLabel()}</span>
             <svg className="w-4 h-4 ml-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1501,28 +1511,28 @@ function TipTapPageEditor({ content, onChange, placeholder = 'Commencez a ecrire
             </svg>
           </button>
           {styleDropdownOpen && (
-            <div className="absolute left-0 top-full mt-1 w-40 bg-white border border-gray-200 rounded-md shadow-lg py-1 z-20">
+            <div className="absolute left-0 top-full z-20 mt-1 w-40 rounded-lg border border-border bg-card py-1 shadow-lg">
               <button
                 onClick={() => { editor.chain().focus().setParagraph().run(); setStyleDropdownOpen(false); }}
-                className={`w-full text-left px-3 py-1.5 text-sm hover:bg-gray-50 ${!editor.isActive('heading') ? 'bg-blue-50 text-blue-700' : 'text-gray-700'}`}
+                className={`w-full text-left px-3 py-1.5 text-sm hover:bg-muted ${!editor.isActive('heading') ? 'bg-primary/10 text-foreground' : 'text-foreground/80'}`}
               >
                 Paragraphe
               </button>
               <button
                 onClick={() => { editor.chain().focus().toggleHeading({ level: 1 }).run(); setStyleDropdownOpen(false); }}
-                className={`w-full text-left px-3 py-1.5 text-lg font-bold hover:bg-gray-50 ${editor.isActive('heading', { level: 1 }) ? 'bg-blue-50 text-blue-700' : 'text-gray-700'}`}
+                className={`w-full text-left px-3 py-1.5 text-lg font-bold hover:bg-muted ${editor.isActive('heading', { level: 1 }) ? 'bg-primary/10 text-foreground' : 'text-foreground/80'}`}
               >
                 Titre 1
               </button>
               <button
                 onClick={() => { editor.chain().focus().toggleHeading({ level: 2 }).run(); setStyleDropdownOpen(false); }}
-                className={`w-full text-left px-3 py-1.5 text-base font-semibold hover:bg-gray-50 ${editor.isActive('heading', { level: 2 }) ? 'bg-blue-50 text-blue-700' : 'text-gray-700'}`}
+                className={`w-full text-left px-3 py-1.5 text-base font-semibold hover:bg-muted ${editor.isActive('heading', { level: 2 }) ? 'bg-primary/10 text-foreground' : 'text-foreground/80'}`}
               >
                 Titre 2
               </button>
               <button
                 onClick={() => { editor.chain().focus().toggleHeading({ level: 3 }).run(); setStyleDropdownOpen(false); }}
-                className={`w-full text-left px-3 py-1.5 text-sm font-semibold hover:bg-gray-50 ${editor.isActive('heading', { level: 3 }) ? 'bg-blue-50 text-blue-700' : 'text-gray-700'}`}
+                className={`w-full text-left px-3 py-1.5 text-sm font-semibold hover:bg-muted ${editor.isActive('heading', { level: 3 }) ? 'bg-primary/10 text-foreground' : 'text-foreground/80'}`}
               >
                 Titre 3
               </button>
@@ -1530,7 +1540,7 @@ function TipTapPageEditor({ content, onChange, placeholder = 'Commencez a ecrire
           )}
         </div>
 
-        <div className="w-px h-5 bg-gray-200 mx-1" />
+        <div className="mx-1 h-5 w-px bg-border" />
 
         {/* Text formatting */}
         <ToolbarButton
@@ -1554,7 +1564,7 @@ function TipTapPageEditor({ content, onChange, placeholder = 'Commencez a ecrire
           </svg>
         </ToolbarButton>
 
-        <div className="w-px h-5 bg-gray-200 mx-1" />
+        <div className="mx-1 h-5 w-px bg-border" />
 
         {/* Lists */}
         <ToolbarButton
@@ -1586,7 +1596,7 @@ function TipTapPageEditor({ content, onChange, placeholder = 'Commencez a ecrire
           </svg>
         </ToolbarButton>
 
-        <div className="w-px h-5 bg-gray-200 mx-1" />
+        <div className="mx-1 h-5 w-px bg-border" />
 
         {/* Alignment */}
         <ToolbarButton
@@ -1623,7 +1633,7 @@ function TipTapPageEditor({ content, onChange, placeholder = 'Commencez a ecrire
           </svg>
         </ToolbarButton>
 
-        <div className="w-px h-5 bg-gray-200 mx-1" />
+        <div className="mx-1 h-5 w-px bg-border" />
 
         {/* Other tools */}
         <ToolbarButton
@@ -1685,13 +1695,13 @@ function TipTapPageEditor({ content, onChange, placeholder = 'Commencez a ecrire
           </svg>
         </ToolbarButton>
 
-        <div className="w-px h-5 bg-gray-200 mx-1" />
+        <div className="mx-1 h-5 w-px bg-border" />
 
         {/* Insert dropdown for columns */}
         <div className="relative">
           <button
             onClick={() => setInsertDropdownOpen(!insertDropdownOpen)}
-            className="flex items-center gap-1 px-2.5 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100 rounded"
+            className="flex h-8 items-center gap-1 rounded px-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
             title="Inserer un bloc"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1703,7 +1713,7 @@ function TipTapPageEditor({ content, onChange, placeholder = 'Commencez a ecrire
             </svg>
           </button>
           {insertDropdownOpen && (
-            <div className="absolute left-0 top-full mt-1 w-56 bg-white border border-gray-200 rounded-lg shadow-lg py-1 z-20">
+            <div className="absolute left-0 top-full z-20 mt-1 w-56 rounded-lg border border-border bg-card py-1 shadow-lg">
               <button
                 onClick={() => {
                   editor.chain().focus().insertContent({
@@ -1715,14 +1725,14 @@ function TipTapPageEditor({ content, onChange, placeholder = 'Commencez a ecrire
                   }).run();
                   setInsertDropdownOpen(false);
                 }}
-                className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 flex items-center gap-3"
+                className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted"
               >
-                <svg className="w-5 h-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="h-5 w-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" />
                 </svg>
                 <div>
-                  <div className="font-medium text-gray-700">2 colonnes texte</div>
-                  <div className="text-xs text-gray-500">Texte | Texte</div>
+                  <div className="font-medium text-foreground">2 colonnes texte</div>
+                  <div className="text-xs text-muted-foreground">Texte | Texte</div>
                 </div>
               </button>
               <button
@@ -1736,14 +1746,14 @@ function TipTapPageEditor({ content, onChange, placeholder = 'Commencez a ecrire
                   }).run();
                   setInsertDropdownOpen(false);
                 }}
-                className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 flex items-center gap-3"
+                className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted"
               >
-                <svg className="w-5 h-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="h-5 w-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                 </svg>
                 <div>
-                  <div className="font-medium text-gray-700">Texte + Image</div>
-                  <div className="text-xs text-gray-500">Texte | Image</div>
+                  <div className="font-medium text-foreground">Texte + Image</div>
+                  <div className="text-xs text-muted-foreground">Texte | Image</div>
                 </div>
               </button>
               <button
@@ -1757,14 +1767,14 @@ function TipTapPageEditor({ content, onChange, placeholder = 'Commencez a ecrire
                   }).run();
                   setInsertDropdownOpen(false);
                 }}
-                className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 flex items-center gap-3"
+                className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted"
               >
-                <svg className="w-5 h-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="h-5 w-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                 </svg>
                 <div>
-                  <div className="font-medium text-gray-700">Image + Texte</div>
-                  <div className="text-xs text-gray-500">Image | Texte</div>
+                  <div className="font-medium text-foreground">Image + Texte</div>
+                  <div className="text-xs text-muted-foreground">Image | Texte</div>
                 </div>
               </button>
               <button
@@ -1778,19 +1788,19 @@ function TipTapPageEditor({ content, onChange, placeholder = 'Commencez a ecrire
                   }).run();
                   setInsertDropdownOpen(false);
                 }}
-                className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 flex items-center gap-3"
+                className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted"
               >
-                <svg className="w-5 h-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="h-5 w-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                 </svg>
                 <div>
-                  <div className="font-medium text-gray-700">2 Images</div>
-                  <div className="text-xs text-gray-500">Image | Image</div>
+                  <div className="font-medium text-foreground">2 Images</div>
+                  <div className="text-xs text-muted-foreground">Image | Image</div>
                 </div>
               </button>
 
               {/* Separator */}
-              <div className="border-t border-gray-100 my-1" />
+              <div className="my-1 border-t border-border" />
 
               {/* Callout */}
               <button
@@ -1801,14 +1811,14 @@ function TipTapPageEditor({ content, onChange, placeholder = 'Commencez a ecrire
                   }).run();
                   setInsertDropdownOpen(false);
                 }}
-                className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 flex items-center gap-3"
+                className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted"
               >
-                <svg className="w-5 h-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="h-5 w-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
                 <div>
-                  <div className="font-medium text-gray-700">Callout</div>
-                  <div className="text-xs text-gray-500">Note ou conseil mis en avant</div>
+                  <div className="font-medium text-foreground">Callout</div>
+                  <div className="text-xs text-muted-foreground">Note ou conseil mis en avant</div>
                 </div>
               </button>
 
@@ -1818,14 +1828,14 @@ function TipTapPageEditor({ content, onChange, placeholder = 'Commencez a ecrire
                   editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
                   setInsertDropdownOpen(false);
                 }}
-                className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 flex items-center gap-3"
+                className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted"
               >
-                <svg className="w-5 h-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="h-5 w-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
                 </svg>
                 <div>
-                  <div className="font-medium text-gray-700">Tableau</div>
-                  <div className="text-xs text-gray-500">3x3 avec en-tete</div>
+                  <div className="font-medium text-foreground">Tableau</div>
+                  <div className="text-xs text-muted-foreground">3x3 avec en-tete</div>
                 </div>
               </button>
             </div>
@@ -1842,12 +1852,12 @@ function TipTapPageEditor({ content, onChange, placeholder = 'Commencez a ecrire
           offset: { mainAxis: 8, crossAxis: 0 },
         }}
       >
-        <div className="flex items-center gap-1 p-1 bg-white rounded-lg shadow-lg border border-gray-200">
+        <div className="flex items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-lg">
           {/* Column controls */}
           <div className="flex items-center">
             <button
               onClick={() => editor.chain().focus().addColumnBefore().run()}
-              className="p-1.5 text-gray-600 hover:bg-gray-100 rounded"
+              className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
               title="Ajouter colonne avant"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1856,7 +1866,7 @@ function TipTapPageEditor({ content, onChange, placeholder = 'Commencez a ecrire
             </button>
             <button
               onClick={() => editor.chain().focus().addColumnAfter().run()}
-              className="p-1.5 text-gray-600 hover:bg-gray-100 rounded"
+              className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
               title="Ajouter colonne apres"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1865,7 +1875,7 @@ function TipTapPageEditor({ content, onChange, placeholder = 'Commencez a ecrire
             </button>
             <button
               onClick={() => editor.chain().focus().deleteColumn().run()}
-              className="p-1.5 text-gray-600 hover:bg-red-50 hover:text-red-600 rounded"
+              className="rounded p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
               title="Supprimer colonne"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1873,12 +1883,12 @@ function TipTapPageEditor({ content, onChange, placeholder = 'Commencez a ecrire
               </svg>
             </button>
           </div>
-          <div className="w-px h-5 bg-gray-200" />
+          <div className="h-5 w-px bg-border" />
           {/* Row controls */}
           <div className="flex items-center">
             <button
               onClick={() => editor.chain().focus().addRowBefore().run()}
-              className="p-1.5 text-gray-600 hover:bg-gray-100 rounded"
+              className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
               title="Ajouter ligne avant"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1887,7 +1897,7 @@ function TipTapPageEditor({ content, onChange, placeholder = 'Commencez a ecrire
             </button>
             <button
               onClick={() => editor.chain().focus().addRowAfter().run()}
-              className="p-1.5 text-gray-600 hover:bg-gray-100 rounded"
+              className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
               title="Ajouter ligne apres"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1896,7 +1906,7 @@ function TipTapPageEditor({ content, onChange, placeholder = 'Commencez a ecrire
             </button>
             <button
               onClick={() => editor.chain().focus().deleteRow().run()}
-              className="p-1.5 text-gray-600 hover:bg-red-50 hover:text-red-600 rounded"
+              className="rounded p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
               title="Supprimer ligne"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1904,11 +1914,11 @@ function TipTapPageEditor({ content, onChange, placeholder = 'Commencez a ecrire
               </svg>
             </button>
           </div>
-          <div className="w-px h-5 bg-gray-200" />
+          <div className="h-5 w-px bg-border" />
           {/* Delete table */}
           <button
             onClick={() => editor.chain().focus().deleteTable().run()}
-            className="p-1.5 text-red-500 hover:bg-red-50 rounded"
+            className="rounded p-1.5 text-destructive hover:bg-destructive/10"
             title="Supprimer le tableau"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -2195,7 +2205,7 @@ function ToolbarButton({ onClick, active = false, title, children }: ToolbarButt
       onClick={onClick}
       title={title}
       className={`px-2.5 py-1.5 rounded text-sm font-medium transition-colors ${
-        active ? 'bg-blue-100 text-blue-700' : 'text-gray-600 hover:bg-gray-100'
+        active ? 'bg-primary/15 text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
       }`}
     >
       {children}
@@ -2218,13 +2228,13 @@ function ToggleOption({
 }) {
   return (
     <label className="flex items-center justify-between cursor-pointer group py-1">
-      <span className="text-sm text-gray-600 group-hover:text-gray-900">
+      <span className="text-sm text-foreground/80 group-hover:text-foreground">
         {label}
       </span>
       <div
         className={`
           relative w-9 h-5 rounded-full transition-colors cursor-pointer
-          ${checked ? 'bg-blue-500' : 'bg-gray-300'}
+          ${checked ? 'bg-primary' : 'bg-muted-foreground/30'}
         `}
         onClick={onChange}
       >

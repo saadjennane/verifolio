@@ -12,16 +12,17 @@ import {
 } from '@/lib/proposals/variables';
 import type {
   ProposalWithDetails,
-  ProposalSection,
   ProposalStatus,
   ProposalTheme,
 } from '@/lib/types/proposals';
+import { PROPOSAL_STATUSES, type StatusTone } from '@/lib/constants/statuses';
+import { STATUS_TONE_BAR } from '@/components/ui/list-kit';
 
-const STATUS_LABELS: Record<ProposalStatus, { label: string; variant: 'gray' | 'blue' | 'green' | 'red' }> = {
-  DRAFT: { label: 'Brouillon', variant: 'gray' },
-  SENT: { label: 'Envoyée', variant: 'blue' },
-  ACCEPTED: { label: 'Acceptée', variant: 'green' },
-  REFUSED: { label: 'Refusée', variant: 'red' },
+const STATUS_LABELS: Record<ProposalStatus, { label: string; variant: StatusTone }> = {
+  DRAFT: { label: PROPOSAL_STATUSES.DRAFT.label, variant: PROPOSAL_STATUSES.DRAFT.tone },
+  SENT: { label: PROPOSAL_STATUSES.SENT.label, variant: PROPOSAL_STATUSES.SENT.tone },
+  ACCEPTED: { label: PROPOSAL_STATUSES.ACCEPTED.label, variant: PROPOSAL_STATUSES.ACCEPTED.tone },
+  REFUSED: { label: PROPOSAL_STATUSES.REFUSED.label, variant: PROPOSAL_STATUSES.REFUSED.tone },
 };
 
 interface ProposalDetailTabProps {
@@ -396,16 +397,14 @@ export function ProposalDetailTab({ proposalId }: ProposalDetailTabProps) {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
-      </div>
+      <div className="flex h-full items-center justify-center text-muted-foreground">Chargement…</div>
     );
   }
 
   if (!proposal) {
     return (
-      <div className="p-6">
-        <p className="text-gray-500">{error || 'Proposition introuvable'}</p>
+      <div className="p-8">
+        <p className="text-muted-foreground">{error || 'Proposition introuvable'}</p>
         <Button variant="secondary" className="mt-4" onClick={handleBack}>
           Retour
         </Button>
@@ -425,18 +424,17 @@ export function ProposalDetailTab({ proposalId }: ProposalDetailTabProps) {
   const hasUnsavedChanges = selectedSectionId && sectionEdits[selectedSectionId];
 
   return (
-    <div className="h-full flex flex-col bg-gray-50">
+    <div className="flex h-full flex-col bg-background">
       {/* Top Bar */}
-      <div className="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-4">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-6 py-3">
+        <div className="flex min-w-0 items-center gap-3">
           <button
             onClick={handleBack}
-            className="text-gray-500 hover:text-gray-700"
+            className="text-sm text-muted-foreground hover:text-foreground"
           >
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-            </svg>
+            ← Retour
           </button>
+          <span aria-hidden="true" className={`h-5 w-1 flex-none rounded-full ${STATUS_TONE_BAR[statusInfo.variant]}`} />
 
           {isEditable ? (
             <input
@@ -444,20 +442,20 @@ export function ProposalDetailTab({ proposalId }: ProposalDetailTabProps) {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               onBlur={saveTitle}
-              className="text-lg font-semibold text-gray-900 bg-transparent border-b border-transparent hover:border-gray-300 focus:border-blue-500 focus:outline-none"
+              className="min-w-0 border-b border-transparent bg-transparent text-lg font-semibold text-foreground hover:border-border focus:border-primary focus:outline-none"
             />
           ) : (
-            <h1 className="text-lg font-semibold text-gray-900">{proposal.title}</h1>
+            <h1 className="truncate text-lg font-semibold text-foreground">{proposal.title}</h1>
           )}
 
-          <Badge variant={statusInfo.variant}>{statusInfo.label}</Badge>
+          <Badge variant={statusInfo.variant} className="h-6 px-2.5 text-[12px]">{statusInfo.label}</Badge>
 
-          <span className="text-sm text-gray-500">
+          <span className="truncate text-sm text-muted-foreground">
             {proposal.client?.nom} - {proposal.deal?.title}
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant={showPreview ? 'primary' : 'secondary'}
             size="sm"
@@ -491,13 +489,13 @@ export function ProposalDetailTab({ proposalId }: ProposalDetailTabProps) {
 
       {/* Notifications */}
       {error && (
-        <div className="mx-4 mt-2 p-2 bg-red-50 border border-red-200 rounded text-red-700 text-sm flex items-center justify-between">
+        <div className="mx-6 mt-3 flex items-center justify-between rounded-lg border border-destructive/30 bg-destructive/10 p-2.5 text-sm text-destructive">
           {error}
-          <button onClick={() => setError('')} className="text-red-500 hover:text-red-700">×</button>
+          <button onClick={() => setError('')} className="text-destructive/70 hover:text-destructive">×</button>
         </div>
       )}
       {success && (
-        <div className="mx-4 mt-2 p-2 bg-green-50 border border-green-200 rounded text-green-700 text-sm">
+        <div className="mx-6 mt-3 rounded-lg border border-[#00c875]/40 bg-[#00c875]/10 p-2.5 text-sm text-foreground">
           {success}
         </div>
       )}
@@ -512,9 +510,10 @@ export function ProposalDetailTab({ proposalId }: ProposalDetailTabProps) {
       ) : (
         <div className="flex-1 flex overflow-hidden">
           {/* Left Column - Sections List */}
-          <div className="w-64 bg-white border-r border-gray-200 flex flex-col shrink-0">
-            <div className="p-3 border-b border-gray-200">
-              <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">
+          <div className="flex w-64 shrink-0 flex-col border-r border-border bg-card">
+            <div className="flex items-center gap-3 border-b border-border px-4 py-3">
+              <span aria-hidden="true" className="h-5 w-1 rounded-full bg-[#0067d6]" />
+              <h2 className="text-[15px] font-semibold text-foreground">
                 Sections
               </h2>
             </div>
@@ -522,30 +521,30 @@ export function ProposalDetailTab({ proposalId }: ProposalDetailTabProps) {
               {proposal.sections?.map((section, idx) => (
                 <div
                   key={section.id}
-                  className={`border-b border-gray-100 ${
-                    selectedSectionId === section.id ? 'bg-blue-50' : 'hover:bg-gray-50'
+                  className={`border-b border-border ${
+                    selectedSectionId === section.id ? 'bg-primary/10' : 'hover:bg-muted/50'
                   }`}
                 >
                   <div
-                    className={`p-3 cursor-pointer ${!section.is_enabled ? 'opacity-50' : ''}`}
+                    className={`cursor-pointer px-4 py-3 ${!section.is_enabled ? 'opacity-50' : ''}`}
                     onClick={() => setSelectedSectionId(section.id)}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-sm font-medium text-gray-900 truncate flex-1">
+                      <span className="flex-1 truncate text-sm font-medium text-foreground">
                         {section.title || 'Sans titre'}
                       </span>
                       {!section.is_enabled && (
-                        <span className="text-xs text-gray-400 ml-1">(off)</span>
+                        <span className="ml-1 text-xs text-muted-foreground">(off)</span>
                       )}
                     </div>
                   </div>
 
                   {isEditable && selectedSectionId === section.id && (
-                    <div className="px-3 pb-2 flex items-center gap-1">
+                    <div className="flex items-center gap-1 px-4 pb-2">
                       <button
                         onClick={() => moveSectionUp(section.id)}
                         disabled={idx === 0}
-                        className="p-1 text-gray-400 hover:text-gray-600 disabled:opacity-30"
+                        className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30"
                         title="Monter"
                       >
                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -555,7 +554,7 @@ export function ProposalDetailTab({ proposalId }: ProposalDetailTabProps) {
                       <button
                         onClick={() => moveSectionDown(section.id)}
                         disabled={idx === proposal.sections!.length - 1}
-                        className="p-1 text-gray-400 hover:text-gray-600 disabled:opacity-30"
+                        className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30"
                         title="Descendre"
                       >
                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -564,7 +563,7 @@ export function ProposalDetailTab({ proposalId }: ProposalDetailTabProps) {
                       </button>
                       <button
                         onClick={() => toggleSectionEnabled(section.id, !section.is_enabled)}
-                        className={`p-1 ${section.is_enabled ? 'text-green-500' : 'text-gray-400'} hover:text-gray-600`}
+                        className={`rounded p-1 ${section.is_enabled ? 'text-[#00c875]' : 'text-muted-foreground'} hover:bg-muted hover:text-foreground`}
                         title={section.is_enabled ? 'Masquer' : 'Afficher'}
                       >
                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -585,8 +584,8 @@ export function ProposalDetailTab({ proposalId }: ProposalDetailTabProps) {
           {/* Center - Editor */}
           <div className="flex-1 flex flex-col overflow-hidden">
             {selectedSection ? (
-              <div className="flex-1 p-6 overflow-y-auto">
-                <div className="max-w-3xl mx-auto space-y-4">
+              <div className="flex-1 overflow-y-auto px-8 py-8">
+                <div className="mx-auto max-w-3xl space-y-4">
                   <Input
                     label="Titre de la section"
                     value={currentEdits?.title ?? selectedSection.title}
@@ -620,7 +619,7 @@ export function ProposalDetailTab({ proposalId }: ProposalDetailTabProps) {
                   />
 
                   {/* Variable hints */}
-                  <div className="text-xs text-gray-500">
+                  <div className="text-xs text-muted-foreground">
                     Variables disponibles : {Object.keys(variableMap).slice(0, 5).map((k) => `{{${k}}}`).join(', ')}
                     {Object.keys(variableMap).length > 5 && '...'}
                   </div>
@@ -649,8 +648,8 @@ export function ProposalDetailTab({ proposalId }: ProposalDetailTabProps) {
                   )}
 
                   {/* Preview of this section */}
-                  <div className="mt-8 border-t pt-6">
-                    <h3 className="text-sm font-medium text-gray-500 mb-3">Aperçu</h3>
+                  <div className="mt-8 border-t border-border pt-6">
+                    <h3 className="mb-3 text-[15px] font-semibold text-foreground">Aperçu</h3>
                     <div
                       className="prose prose-sm max-w-none p-4 bg-white rounded-lg border"
                       style={{ fontFamily: theme.font }}
@@ -666,28 +665,29 @@ export function ProposalDetailTab({ proposalId }: ProposalDetailTabProps) {
                 </div>
               </div>
             ) : (
-              <div className="flex-1 flex items-center justify-center text-gray-500">
+              <div className="flex flex-1 items-center justify-center text-muted-foreground">
                 Sélectionnez une section à éditer
               </div>
             )}
           </div>
 
           {/* Right Column - Variables */}
-          <div className="w-72 bg-white border-l border-gray-200 flex flex-col shrink-0">
-            <div className="p-3 border-b border-gray-200">
-              <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">
+          <div className="flex w-72 shrink-0 flex-col border-l border-border bg-card">
+            <div className="flex items-center gap-3 border-b border-border px-4 py-3">
+              <span aria-hidden="true" className="h-5 w-1 rounded-full bg-[#8e4bd0]" />
+              <h2 className="text-[15px] font-semibold text-foreground">
                 Variables
               </h2>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-3 space-y-4">
+            <div className="flex-1 space-y-4 overflow-y-auto p-4">
               {/* Detected variables warning */}
               {missingVariables.length > 0 && (
-                <div className="p-2 bg-amber-50 border border-amber-200 rounded text-xs text-amber-700">
+                <div className="rounded-lg border border-[#fdab3d]/50 bg-[#fdab3d]/15 p-2.5 text-xs text-foreground">
                   <strong>Variables non définies :</strong>
                   <div className="mt-1 flex flex-wrap gap-1">
                     {missingVariables.map((k) => (
-                      <span key={k} className="bg-amber-100 px-1.5 py-0.5 rounded">
+                      <span key={k} className="rounded bg-[#fdab3d]/30 px-1.5 py-0.5">
                         {`{{${k}}}`}
                       </span>
                     ))}
@@ -697,15 +697,15 @@ export function ProposalDetailTab({ proposalId }: ProposalDetailTabProps) {
 
               {/* Context variables (from deal, client, etc.) */}
               <div>
-                <h3 className="text-xs font-medium text-gray-500 mb-2">Contexte (auto)</h3>
+                <h3 className="mb-2 text-xs font-medium text-muted-foreground">Contexte (auto)</h3>
                 <div className="space-y-1 text-xs">
                   {Object.entries(variableMap)
                     .filter(([k]) => !variables.some((v) => v.key === k))
                     .slice(0, 10)
                     .map(([k, v]) => (
                       <div key={k} className="flex justify-between gap-2 py-1">
-                        <span className="text-gray-500 truncate">{`{{${k}}}`}</span>
-                        <span className="text-gray-900 truncate max-w-[120px]" title={v}>
+                        <span className="truncate text-muted-foreground">{`{{${k}}}`}</span>
+                        <span className="max-w-[120px] truncate text-foreground" title={v}>
                           {v || '-'}
                         </span>
                       </div>
@@ -715,12 +715,12 @@ export function ProposalDetailTab({ proposalId }: ProposalDetailTabProps) {
 
               {/* Custom variables */}
               <div>
-                <h3 className="text-xs font-medium text-gray-500 mb-2">Variables personnalisées</h3>
+                <h3 className="mb-2 text-xs font-medium text-muted-foreground">Variables personnalisées</h3>
                 <div className="space-y-2">
                   {variables.map((v) => (
                     <div key={v.key} className="flex items-start gap-1">
                       <div className="flex-1">
-                        <label className="block text-xs text-gray-500 mb-0.5">
+                        <label className="mb-0.5 block text-xs text-muted-foreground">
                           {`{{${v.key}}}`}
                         </label>
                         <input
@@ -734,13 +734,13 @@ export function ProposalDetailTab({ proposalId }: ProposalDetailTabProps) {
                             );
                           }}
                           disabled={!isEditable}
-                          className="w-full px-2 py-1 text-sm border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:bg-gray-50"
+                          className="h-8 w-full rounded-lg border border-border bg-card px-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary disabled:bg-muted"
                         />
                       </div>
                       {isEditable && (
                         <button
                           onClick={() => removeVariable(v.key)}
-                          className="mt-5 p-1 text-gray-400 hover:text-red-500"
+                          className="mt-5 rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                         >
                           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -754,22 +754,22 @@ export function ProposalDetailTab({ proposalId }: ProposalDetailTabProps) {
 
               {/* Add new variable */}
               {isEditable && (
-                <div className="border-t pt-3">
-                  <h3 className="text-xs font-medium text-gray-500 mb-2">Ajouter une variable</h3>
+                <div className="border-t border-border pt-3">
+                  <h3 className="mb-2 text-xs font-medium text-muted-foreground">Ajouter une variable</h3>
                   <div className="space-y-2">
                     <input
                       type="text"
                       value={newVarKey}
                       onChange={(e) => setNewVarKey(e.target.value)}
                       placeholder="nom_variable"
-                      className="w-full px-2 py-1 text-sm border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      className="h-8 w-full rounded-lg border border-border bg-card px-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                     />
                     <input
                       type="text"
                       value={newVarValue}
                       onChange={(e) => setNewVarValue(e.target.value)}
                       placeholder="Valeur"
-                      className="w-full px-2 py-1 text-sm border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      className="h-8 w-full rounded-lg border border-border bg-card px-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                     />
                     <Button size="sm" variant="secondary" className="w-full" onClick={addVariable}>
                       + Ajouter
@@ -806,7 +806,7 @@ function PreviewPane({ proposal, theme, interpolate }: PreviewPaneProps) {
   const enabledSections = proposal.sections?.filter((s) => s.is_enabled) || [];
 
   return (
-    <div className="flex-1 overflow-y-auto bg-gray-100 p-8">
+    <div className="flex-1 overflow-y-auto bg-muted p-8">
       <div
         className="max-w-3xl mx-auto bg-white shadow-lg rounded-lg overflow-hidden"
         style={{ fontFamily: theme.font }}
