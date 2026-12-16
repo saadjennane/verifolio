@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { appConfirm } from '@/lib/ui/dialogs';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -89,7 +90,7 @@ export function SupplierQuoteDetailView({ quoteId }: { quoteId: string }) {
   }
 
   async function handleDelete() {
-    if (!confirm('Supprimer ce devis ?')) return;
+    if (!(await appConfirm('Supprimer ce devis ?'))) return;
 
     try {
       const res = await fetch(`/api/suppliers/quotes/${quoteId}`, {

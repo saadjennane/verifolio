@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { appConfirm } from '@/lib/ui/dialogs';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -156,7 +157,7 @@ export function ConsultationDetailView({ consultationId }: { consultationId: str
   }
 
   async function handleDelete() {
-    if (!confirm('Supprimer cette consultation ?')) return;
+    if (!(await appConfirm('Supprimer cette consultation ?'))) return;
 
     try {
       const res = await fetch(`/api/suppliers/consultations/${consultationId}`, {

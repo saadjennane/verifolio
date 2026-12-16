@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { appConfirm } from '@/lib/ui/dialogs';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -126,7 +127,7 @@ export function SupplierDetailView({ supplierId }: { supplierId: string }) {
   }
 
   async function handleDelete() {
-    if (!confirm('Supprimer ce fournisseur ?')) return;
+    if (!(await appConfirm('Supprimer ce fournisseur ?'))) return;
 
     try {
       const res = await fetch(`/api/suppliers/${supplierId}`, {

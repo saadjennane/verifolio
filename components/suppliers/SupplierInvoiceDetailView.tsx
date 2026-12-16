@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { appConfirm } from '@/lib/ui/dialogs';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -98,7 +99,7 @@ export function SupplierInvoiceDetailView({ invoiceId }: { invoiceId: string }) 
   }
 
   async function handleDelete() {
-    if (!confirm('Supprimer cette facture ?')) return;
+    if (!(await appConfirm('Supprimer cette facture ?'))) return;
 
     try {
       const res = await fetch(`/api/suppliers/invoices/${invoiceId}`, {
