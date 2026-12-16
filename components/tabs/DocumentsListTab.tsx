@@ -145,7 +145,12 @@ const TAB_TRIGGER =
 interface DocumentsListTabProps {
   initialTab?: string;
   initialFamily?: 'clients' | 'suppliers';
+  /** 'unpaid' opens the invoice list filtered on sent, partially paid and overdue invoices */
+  initialInvoiceFilter?: 'all' | 'unpaid';
 }
+
+const CLIENT_TABS = ['proposals', 'briefs', 'quotes', 'invoices', 'delivery-notes'] as const;
+const UNPAID_INVOICE_STATUSES = ['envoyee', 'en_retard', 'partielle'];
 
 type DocumentFamily = 'clients' | 'suppliers';
 type ClientDocumentTab = 'proposals' | 'briefs' | 'quotes' | 'invoices' | 'delivery-notes';
@@ -153,7 +158,7 @@ type SupplierDocumentTab = 'supplier-quotes' | 'supplier-invoices' | 'supplier-d
 
 // ================== COMPONENT ==================
 
-export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: DocumentsListTabProps) {
+export function DocumentsListTab({ initialTab, initialFamily = 'clients', initialInvoiceFilter = 'all' }: DocumentsListTabProps) {
   const overdueDays = useOverdueDelayDays();
   const [groupedQuotes, setGroupedQuotes] = useGroupedView('quotes-grouped');
   const [groupedInvoices, setGroupedInvoices] = useGroupedView('invoices-grouped');
@@ -163,7 +168,16 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
   const [family, setFamily] = useState<DocumentFamily>(initialFamily);
 
   // Client documents
-  const [clientTab, setClientTab] = useState<ClientDocumentTab>('quotes');
+  const toClientTab = (t?: string): ClientDocumentTab =>
+    (CLIENT_TABS as readonly string[]).includes(t || '') ? (t as ClientDocumentTab) : 'quotes';
+  const [clientTab, setClientTab] = useState<ClientDocumentTab>(toClientTab(initialTab));
+  const [invoiceFilter, setInvoiceFilter] = useState<'all' | 'unpaid'>(initialInvoiceFilter);
+
+  // The same component instance can be reused when another documents tab is activated
+  useEffect(() => {
+    setClientTab(toClientTab(initialTab));
+    setInvoiceFilter(initialInvoiceFilter);
+  }, [initialTab, initialInvoiceFilter]);
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [proposals, setProposals] = useState<Proposal[]>([]);
@@ -735,6 +749,9 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
     </Table>
   );
 
+  const unpaidInvoices = invoices.filter((inv) => UNPAID_INVOICE_STATUSES.includes(getInvoiceDisplayStatus(inv, overdueDays)));
+  const visibleInvoices = invoiceFilter === 'unpaid' ? unpaidInvoices : invoices;
+
   const renderClientDocuments = () => (
     <Tabs value={clientTab} onValueChange={handleClientTabChange} className="gap-4">
       <TabsList className={TAB_LIST}>
@@ -775,15 +792,33 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
           <ListCard>{renderEmptyState('Aucune facture', handleNewInvoice, 'Créer une facture')}</ListCard>
         ) : (
           <div className="flex flex-col gap-8">
-            <div className="flex justify-end"><GroupToggle grouped={groupedInvoices} onChange={setGroupedInvoices} /></div>
-            {groupedInvoices ? (
-              groupByStatus(invoices, (inv) => getInvoiceDisplayStatus(inv, overdueDays), ['brouillon', 'envoyee', 'en_retard', 'partielle', 'payee', 'annulee']).map((g) => (
+            <div className="flex items-center justify-between gap-3">
+              <div role="group" aria-label="Filtre" className="inline-flex rounded-lg border border-border bg-muted p-0.5">
+                {([['all', 'Toutes'], ['unpaid', 'Impayées']] as const).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={invoiceFilter === value}
+                    onClick={() => setInvoiceFilter(value)}
+                    className={`h-8 rounded-md px-3 text-[13px] font-medium transition-colors ${invoiceFilter === value ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+                  >
+                    {label}
+                    {value === 'unpaid' && <span className="ml-1.5 text-muted-foreground">{unpaidInvoices.length}</span>}
+                  </button>
+                ))}
+              </div>
+              <GroupToggle grouped={groupedInvoices} onChange={setGroupedInvoices} />
+            </div>
+            {visibleInvoices.length === 0 ? (
+              <ListCard className="p-8 text-center text-muted-foreground">Aucune facture impayée.</ListCard>
+            ) : groupedInvoices ? (
+              groupByStatus(visibleInvoices, (inv) => getInvoiceDisplayStatus(inv, overdueDays), ['brouillon', 'envoyee', 'en_retard', 'partielle', 'payee', 'annulee']).map((g) => (
                 <TableGroup key={g.status || 'other'} label={statusLabels[g.status] || 'Autres'} tone={statusVariants[g.status] || 'draft'} count={g.rows.length}>
                   {renderInvoicesTable(g.rows)}
                 </TableGroup>
               ))
             ) : (
-              <ListCard>{renderInvoicesTable(invoices)}</ListCard>
+              <ListCard>{renderInvoicesTable(visibleInvoices)}</ListCard>
             )}
           </div>
         )}

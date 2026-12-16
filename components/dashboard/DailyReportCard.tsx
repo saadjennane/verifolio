@@ -159,6 +159,7 @@ export function DailyReportCard() {
           label="Impayés"
           value={formatCurrency(report.unpaid)}
           color={report.unpaid > 0 ? 'orange' : 'gray'}
+          onClick={() => openTab({ type: 'documents', path: '/documents?tab=invoices&filter=unpaid', title: 'Factures impayées' })}
         />
         <MetricCard
           label="Factures en retard"
@@ -209,9 +210,10 @@ interface MetricCardProps {
   label: string;
   value: string;
   color: 'green' | 'orange' | 'red' | 'gray';
+  onClick?: () => void;
 }
 
-function MetricCard({ label, value, color }: MetricCardProps) {
+function MetricCard({ label, value, color, onClick }: MetricCardProps) {
   const colorClasses = {
     green: 'text-[#00a35c]',
     orange: 'text-[#e2871a]',
@@ -225,13 +227,26 @@ function MetricCard({ label, value, color }: MetricCardProps) {
     gray: 'bg-[#c4c7d4]',
   };
 
-  return (
-    <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-5">
+  const content = (
+    <>
       <div className="flex items-center gap-2">
         <span aria-hidden="true" className={`h-2 w-2 rounded-full ${accentClasses[color]}`} />
         <span className="text-[13px] text-muted-foreground">{label}</span>
+        {onClick && <ChevronRight className="ml-auto h-4 w-4 text-muted-foreground group-hover:text-foreground" />}
       </div>
       <p className={`text-2xl font-semibold tabular-nums ${colorClasses[color]}`}>{value}</p>
-    </div>
+    </>
   );
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className="group flex flex-col gap-2 rounded-xl border border-border bg-card p-5 text-left transition-colors hover:bg-muted/50"
+      >
+        {content}
+      </button>
+    );
+  }
+  return <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-5">{content}</div>;
 }
