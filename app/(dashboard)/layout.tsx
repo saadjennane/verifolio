@@ -8,8 +8,9 @@ export default function DashboardLayout({
   return (
     <>
       <DashboardLayoutClient />
-      {/* children kept for URL fallback routing */}
-      <div className="hidden">{children}</div>
+      {/* Les pages de route ne sont plus montées (elles tournaient cachées en arrière-plan) :
+          une adresse directe ouvre l'onglet correspondant (DashboardLayoutClient). */}
+      {process.env.NEXT_PUBLIC_LEGACY_ROUTE_PAGES === '1' && <div className="hidden">{children}</div>}
     </>
   );
 }

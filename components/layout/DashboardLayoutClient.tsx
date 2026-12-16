@@ -1,5 +1,9 @@
 'use client';
 
+import { useEffect } from 'react';
+import { pathToTabConfig } from '@/lib/types/tabs';
+import { useTabsStore } from '@/lib/stores/tabs-store';
+
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { TabsContainer } from '@/components/layout/TabsContainer';
@@ -13,6 +17,27 @@ import { CommandPalette } from '@/components/search/CommandPalette';
 
 export function DashboardLayoutClient() {
   const isMobile = useIsMobile();
+
+  // Une adresse directe (ex. /missions/123, lien partagé ou favori) ouvre l'onglet correspondant,
+  // puis l'adresse revient à « / » : l'app fonctionne par onglets, pas par pages.
+  useEffect(() => {
+    const { pathname, search } = window.location;
+    if (pathname === '/' || pathname === '/dashboard') return;
+    const { openTab } = useTabsStore.getState();
+    // Retours OAuth (Google Agenda / Gmail) : l'écran Intégrations lit ces paramètres dans l'adresse
+    if (pathname.startsWith('/settings')) {
+      const params = new URLSearchParams(search);
+      if (!params.get('section') && [...params.keys()].some((k) => k.startsWith('calendar_') || k.startsWith('gmail_'))) {
+        params.set('section', 'integrations');
+      }
+      const query = params.toString();
+      openTab({ type: 'settings', path: `${pathname}${query ? `?${query}` : ''}`, title: 'Paramètres' }, true);
+      return;
+    }
+    const config = pathToTabConfig(pathname + search) ?? pathToTabConfig(pathname);
+    if (config) openTab(config, true);
+    window.history.replaceState(null, '', '/');
+  }, []);
 
   if (isMobile) {
     return (
