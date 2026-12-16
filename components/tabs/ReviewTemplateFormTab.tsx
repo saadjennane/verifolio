@@ -220,17 +220,17 @@ export function ReviewTemplateFormTab({ templateId }: ReviewTemplateFormTabProps
 
   if (loading) {
     return (
-      <div className="h-full flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+      <div className="flex h-full items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
       </div>
     );
   }
 
   if (error && !name && isEditing) {
     return (
-      <div className="h-full flex items-center justify-center">
+      <div className="flex h-full items-center justify-center">
         <div className="text-center">
-          <p className="text-red-600 mb-4">{error}</p>
+          <p className="mb-4 text-destructive">{error}</p>
           <Button onClick={handleCancel}>Fermer</Button>
         </div>
       </div>
@@ -238,15 +238,15 @@ export function ReviewTemplateFormTab({ templateId }: ReviewTemplateFormTabProps
   }
 
   return (
-    <div className="h-full overflow-auto p-6">
-      <div className="max-w-6xl mx-auto">
+    <div className="h-full overflow-auto">
+      <div className={`mx-auto flex flex-col gap-8 px-8 py-8 ${showPreview ? 'max-w-6xl' : 'max-w-3xl'}`}>
         {/* Header */}
-        <div className="mb-6 flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 flex-col gap-1">
+            <h1 className="text-2xl font-bold text-foreground">
               {isEditing ? 'Modifier le template' : 'Nouveau template de review'}
             </h1>
-            <p className="text-gray-500 mt-1">
+            <p className="text-sm text-muted-foreground">
               Configurez les critères d&apos;évaluation et les textes
             </p>
           </div>
@@ -261,14 +261,14 @@ export function ReviewTemplateFormTab({ templateId }: ReviewTemplateFormTabProps
 
         {/* Error */}
         {error && (
-          <div className="mb-6 p-3 rounded-lg text-sm bg-red-50 text-red-700 border border-red-200">
+          <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
             {error}
           </div>
         )}
 
         <div className={`grid gap-6 ${showPreview ? 'grid-cols-2' : 'grid-cols-1'}`}>
           {/* Form */}
-          <form onSubmit={handleSubmit} className="bg-white border border-gray-200 rounded-lg p-6 space-y-6">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-6 self-start rounded-xl border border-border bg-card p-5">
             {/* Name */}
             <Input
               label="Nom du template"
@@ -289,15 +289,15 @@ export function ReviewTemplateFormTab({ templateId }: ReviewTemplateFormTabProps
 
             {/* Rating Criteria */}
             <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="block text-sm font-medium text-gray-700">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="block text-sm font-medium text-foreground">
                   Critères d&apos;évaluation par étoiles
-                </label>
-                <span className="text-xs text-gray-500">
+                </span>
+                <span className="text-xs text-muted-foreground">
                   {ratingCriteria.length}/4 critères
                 </span>
               </div>
-              <div className="space-y-2">
+              <div className="flex flex-col gap-2">
                 {ratingCriteria.map((criterion, idx) => (
                   <div key={criterion.id} className="flex items-center gap-2">
                     <div className="flex flex-col gap-1">
@@ -305,7 +305,7 @@ export function ReviewTemplateFormTab({ templateId }: ReviewTemplateFormTabProps
                         type="button"
                         onClick={() => moveCriterion(criterion.id, 'up')}
                         disabled={idx === 0}
-                        className="p-1 text-gray-400 hover:text-gray-600 disabled:opacity-30"
+                        className="rounded-md p-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
                       >
                         <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
@@ -315,7 +315,7 @@ export function ReviewTemplateFormTab({ templateId }: ReviewTemplateFormTabProps
                         type="button"
                         onClick={() => moveCriterion(criterion.id, 'down')}
                         disabled={idx === ratingCriteria.length - 1}
-                        className="p-1 text-gray-400 hover:text-gray-600 disabled:opacity-30"
+                        className="rounded-md p-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
                       >
                         <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -327,14 +327,14 @@ export function ReviewTemplateFormTab({ templateId }: ReviewTemplateFormTabProps
                       value={criterion.label}
                       onChange={(e) => updateCriterionLabel(criterion.id, e.target.value)}
                       placeholder={`Critère ${idx + 1}`}
-                      className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 caret-gray-900 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      className="flex-1 rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                       required
                     />
                     <button
                       type="button"
                       onClick={() => removeCriterion(criterion.id)}
                       disabled={ratingCriteria.length <= 1}
-                      className="p-2 text-gray-400 hover:text-red-600 disabled:opacity-30"
+                      className="rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-30"
                     >
                       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -347,7 +347,7 @@ export function ReviewTemplateFormTab({ templateId }: ReviewTemplateFormTabProps
                 <button
                   type="button"
                   onClick={addCriterion}
-                  className="mt-2 text-sm text-blue-600 hover:text-blue-700"
+                  className="mt-2 text-sm font-medium text-primary hover:underline"
                 >
                   + Ajouter un critère
                 </button>
@@ -362,15 +362,15 @@ export function ReviewTemplateFormTab({ templateId }: ReviewTemplateFormTabProps
                 onChange={(e) => setTextPlaceholder(e.target.value)}
                 placeholder={DEFAULT_TEXT_PLACEHOLDER}
               />
-              <div className="flex items-center gap-2 mt-2">
+              <div className="mt-2 flex items-center gap-2">
                 <input
                   type="checkbox"
                   id="show_text_field"
                   checked={showTextField}
                   onChange={(e) => setShowTextField(e.target.checked)}
-                  className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  className="h-4 w-4 rounded border-border accent-primary"
                 />
-                <label htmlFor="show_text_field" className="text-sm text-gray-700">
+                <label htmlFor="show_text_field" className="text-sm text-foreground">
                   Afficher le champ de texte libre
                 </label>
               </div>
@@ -384,15 +384,15 @@ export function ReviewTemplateFormTab({ templateId }: ReviewTemplateFormTabProps
                 onChange={(e) => setLowRatingPlaceholder(e.target.value)}
                 placeholder={DEFAULT_LOW_RATING_PLACEHOLDER}
               />
-              <div className="flex items-center gap-2 mt-2">
+              <div className="mt-2 flex items-center gap-2">
                 <input
                   type="checkbox"
                   id="show_low_rating_field"
                   checked={showLowRatingField}
                   onChange={(e) => setShowLowRatingField(e.target.checked)}
-                  className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  className="h-4 w-4 rounded border-border accent-primary"
                 />
-                <label htmlFor="show_low_rating_field" className="text-sm text-gray-700">
+                <label htmlFor="show_low_rating_field" className="text-sm text-foreground">
                   Afficher le champ conditionnel pour notes basses
                 </label>
               </div>
@@ -400,16 +400,16 @@ export function ReviewTemplateFormTab({ templateId }: ReviewTemplateFormTabProps
 
             {/* Checkboxes */}
             <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="block text-sm font-medium text-gray-700">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="block text-sm font-medium text-foreground">
                   Cases à cocher
-                </label>
-                <span className="text-xs text-gray-500">
+                </span>
+                <span className="text-xs text-muted-foreground">
                   {checkboxes.length}/4 cases
                 </span>
               </div>
 
-              <div className="space-y-2">
+              <div className="flex flex-col gap-2">
                 {checkboxes.map((checkbox, idx) => (
                   <div key={checkbox.id} className="flex items-center gap-2">
                     <div className="flex flex-col gap-1">
@@ -417,7 +417,7 @@ export function ReviewTemplateFormTab({ templateId }: ReviewTemplateFormTabProps
                         type="button"
                         onClick={() => moveCheckbox(checkbox.id, 'up')}
                         disabled={idx === 0}
-                        className="p-1 text-gray-400 hover:text-gray-600 disabled:opacity-30"
+                        className="rounded-md p-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
                       >
                         <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
@@ -427,7 +427,7 @@ export function ReviewTemplateFormTab({ templateId }: ReviewTemplateFormTabProps
                         type="button"
                         onClick={() => moveCheckbox(checkbox.id, 'down')}
                         disabled={idx === checkboxes.length - 1}
-                        className="p-1 text-gray-400 hover:text-gray-600 disabled:opacity-30"
+                        className="rounded-md p-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
                       >
                         <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -437,7 +437,7 @@ export function ReviewTemplateFormTab({ templateId }: ReviewTemplateFormTabProps
                     <button
                       type="button"
                       onClick={() => toggleCheckboxVisibility(checkbox.id)}
-                      className={`p-1.5 rounded ${checkbox.is_visible ? 'text-green-600 bg-green-50' : 'text-gray-400 bg-gray-50'}`}
+                      className={`rounded-md p-1.5 ${checkbox.is_visible ? 'bg-[#00c875]/15 text-[#00854d] dark:text-[#00c875]' : 'bg-muted text-muted-foreground'}`}
                       title={checkbox.is_visible ? 'Visible' : 'Masqué'}
                     >
                       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -453,14 +453,14 @@ export function ReviewTemplateFormTab({ templateId }: ReviewTemplateFormTabProps
                       value={checkbox.label}
                       onChange={(e) => updateCheckboxLabel(checkbox.id, e.target.value)}
                       placeholder={`Case ${idx + 1}`}
-                      className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 caret-gray-900 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      className="flex-1 rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                       required
                     />
                     <button
                       type="button"
                       onClick={() => removeCheckbox(checkbox.id)}
                       disabled={checkboxes.length <= 1}
-                      className="p-2 text-gray-400 hover:text-red-600 disabled:opacity-30"
+                      className="rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-30"
                     >
                       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -473,7 +473,7 @@ export function ReviewTemplateFormTab({ templateId }: ReviewTemplateFormTabProps
                 <button
                   type="button"
                   onClick={addCheckbox}
-                  className="mt-2 text-sm text-blue-600 hover:text-blue-700"
+                  className="mt-2 text-sm font-medium text-primary hover:underline"
                 >
                   + Ajouter une case
                 </button>
@@ -487,15 +487,15 @@ export function ReviewTemplateFormTab({ templateId }: ReviewTemplateFormTabProps
                 id="is_default"
                 checked={isDefault}
                 onChange={(e) => setIsDefault(e.target.checked)}
-                className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                className="h-4 w-4 rounded border-border accent-primary"
               />
-              <label htmlFor="is_default" className="text-sm text-gray-700">
+              <label htmlFor="is_default" className="text-sm text-foreground">
                 Définir comme template par défaut
               </label>
             </div>
 
             {/* Actions */}
-            <div className="flex justify-end gap-3 pt-4 border-t">
+            <div className="flex justify-end gap-3 border-t border-border pt-4">
               <Button type="button" variant="secondary" onClick={handleCancel}>
                 Annuler
               </Button>
@@ -507,9 +507,13 @@ export function ReviewTemplateFormTab({ templateId }: ReviewTemplateFormTabProps
 
           {/* Preview */}
           {showPreview && (
-            <div className="bg-gray-100 rounded-lg p-6">
-              <h3 className="text-sm font-medium text-gray-700 mb-4">Prévisualisation du formulaire</h3>
-              <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+            <section className="flex flex-col gap-3 self-start">
+              <div className="flex items-center gap-3">
+                <span aria-hidden="true" className="h-5 w-1 rounded-full bg-[#8e4bd0]" />
+                <h3 className="text-[15px] font-semibold text-foreground">Prévisualisation du formulaire</h3>
+              </div>
+              {/* Aperçu de la page client : fond clair conservé, comme le voit le client */}
+              <div className="rounded-xl border border-border bg-white p-6 shadow-sm">
                 <ReviewFormPreview
                   ratingCriteria={ratingCriteria}
                   textPlaceholder={textPlaceholder}
@@ -519,7 +523,7 @@ export function ReviewTemplateFormTab({ templateId }: ReviewTemplateFormTabProps
                   checkboxes={checkboxes}
                 />
               </div>
-            </div>
+            </section>
           )}
         </div>
       </div>

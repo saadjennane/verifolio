@@ -1,6 +1,7 @@
 'use client';
 
 import { ReviewRequestForm } from '@/components/forms/ReviewRequestForm';
+import { ListCard } from '@/components/ui/list-kit';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 
 interface ReviewRequestFormTabProps {
@@ -31,22 +32,24 @@ export function ReviewRequestFormTab({ requestId }: ReviewRequestFormTabProps) {
   };
 
   return (
-    <div className="h-full overflow-auto p-6">
-      <div className="max-w-xl mx-auto">
-        <h1 className="text-2xl font-bold text-gray-900 mb-2">
-          Nouvelle demande d'avis
-        </h1>
-        <p className="text-sm text-gray-500 mb-6">
-          Demandez un avis ou témoignage à un client après une mission réussie
-        </p>
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-3xl flex-col gap-8 px-8 py-8">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-bold text-foreground">
+            Nouvelle demande d&apos;avis
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Demandez un avis ou témoignage à un client après une mission réussie
+          </p>
+        </div>
 
-        <div className="bg-white rounded-lg border border-gray-200 p-6">
+        <ListCard className="p-5">
           <ReviewRequestForm
             onSuccess={handleSuccess}
             onCancel={handleCancel}
             embedded
           />
-        </div>
+        </ListCard>
       </div>
     </div>
   );

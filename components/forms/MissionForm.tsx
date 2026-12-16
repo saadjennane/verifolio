@@ -249,8 +249,8 @@ export function MissionForm({ mission, onSuccess, onCancel, embedded }: MissionF
       />
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-2">
-          Client <span className="text-red-500">*</span>
+        <label className="mb-1.5 block text-sm font-medium text-foreground">
+          Client <span className="text-destructive">*</span>
         </label>
         <div className="flex gap-2">
           <Select
@@ -322,19 +322,19 @@ export function MissionForm({ mission, onSuccess, onCancel, embedded }: MissionF
       />
 
       {error && (
-        <p className="text-sm text-red-600">{error}</p>
+        <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div>
       )}
 
-      <div className="flex gap-3 pt-4">
-        <Button type="submit" loading={loading}>
-          {isEditing ? 'Enregistrer' : 'Créer la mission'}
-        </Button>
+      <div className="flex justify-end gap-3 border-t border-border pt-4">
         <Button
           type="button"
           variant="secondary"
           onClick={handleCancel}
         >
           Annuler
+        </Button>
+        <Button type="submit" loading={loading}>
+          {isEditing ? 'Enregistrer' : 'Créer la mission'}
         </Button>
       </div>
 

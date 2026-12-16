@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { MissionForm } from '@/components/forms/MissionForm';
+import { ListCard } from '@/components/ui/list-kit';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 
 interface Mission {
@@ -80,27 +81,27 @@ export function MissionFormTab({ missionId }: MissionFormTabProps) {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+      <div className="flex h-full items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
       </div>
     );
   }
 
   return (
-    <div className="h-full overflow-auto p-6">
-      <div className="max-w-xl mx-auto">
-        <h1 className="text-2xl font-bold text-gray-900 mb-6">
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-3xl flex-col gap-8 px-8 py-8">
+        <h1 className="text-2xl font-bold text-foreground">
           {missionId ? 'Modifier la mission' : 'Nouvelle mission'}
         </h1>
 
-        <div className="bg-white rounded-lg border border-gray-200 p-6">
+        <ListCard className="p-5">
           <MissionForm
             mission={mission}
             onSuccess={handleSuccess}
             onCancel={handleCancel}
             embedded
           />
-        </div>
+        </ListCard>
       </div>
     </div>
   );

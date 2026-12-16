@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { applySoleContactRule, SECOND_CONTACT_NOTICE } from '@/lib/contacts/sole-contact';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { Button, Input, PhoneInput, Textarea, Select } from '@/components/ui';
+import { ListCard } from '@/components/ui/list-kit';
 import { ClientLinkCard, type ClientLinkData } from '@/components/contacts/ClientLinkCard';
 import type { Contact, Civilite } from '@/lib/types/contacts';
 
@@ -330,32 +331,33 @@ export function ContactFormTab({ contactId }: ContactFormTabProps) {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+      <div className="flex h-full items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
       </div>
     );
   }
 
   return (
-    <div className="h-full overflow-auto p-6">
-      <div className="max-w-xl mx-auto">
-        <div className="mb-6">
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-3xl flex-col gap-8 px-8 py-8">
+        <div className="flex flex-col gap-4">
           <button
+            type="button"
             onClick={handleCancel}
-            className="text-sm text-gray-500 hover:text-gray-700"
+            className="w-fit text-sm text-muted-foreground hover:text-foreground"
           >
             ← Retour aux contacts
           </button>
-          <h1 className="text-2xl font-bold text-gray-900 mt-2">
+          <h1 className="text-2xl font-bold text-foreground">
             {isEditing ? 'Modifier le contact' : 'Nouveau contact'}
           </h1>
         </div>
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-8">
           {/* Basic info section */}
-          <div className="bg-white rounded-lg border border-gray-200 p-6 mb-6">
-            <h2 className="text-lg font-medium text-gray-900 mb-4">Informations</h2>
-            <div className="space-y-4">
+          <section className="flex flex-col gap-3">
+            <h2 className="text-[15px] font-semibold text-foreground">Informations</h2>
+            <ListCard className="flex flex-col gap-4 p-5">
               <Select
                 label="Civilité"
                 value={civilite}
@@ -393,7 +395,7 @@ export function ContactFormTab({ contactId }: ContactFormTabProps) {
               />
 
               <PhoneInput
-                label="Telephone"
+                label="Téléphone"
                 value={telephone}
                 onChange={setTelephone}
                 defaultCountry="FR"
@@ -413,18 +415,20 @@ export function ContactFormTab({ contactId }: ContactFormTabProps) {
                 placeholder="Notes internes sur ce contact"
                 rows={3}
               />
-            </div>
-          </div>
+            </ListCard>
+          </section>
 
           {/* Client links section */}
-          <div className="bg-white rounded-lg border border-gray-200 p-6 mb-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-medium text-gray-900">Clients lies</h2>
+          <section className="flex flex-col gap-3">
+            <div className="flex items-center gap-3">
+              <span aria-hidden="true" className="h-5 w-1 rounded-full bg-[#0067d6]" />
+              <h2 className="text-[15px] font-semibold text-foreground">Clients liés</h2>
+              <span className="text-[13px] text-muted-foreground">{clientLinks.length}</span>
               {!showClientSelector && !showNewClientForm && (
                 <button
                   type="button"
                   onClick={() => setShowClientSelector(true)}
-                  className="text-sm text-blue-600 hover:text-blue-800"
+                  className="ml-auto text-sm font-medium text-primary hover:underline"
                 >
                   + Lier a un client
                 </button>
@@ -433,14 +437,14 @@ export function ContactFormTab({ contactId }: ContactFormTabProps) {
 
             {/* Client selector */}
             {showClientSelector && !showNewClientForm && (
-              <div className="mb-4 p-3 bg-gray-50 rounded-lg space-y-3">
+              <ListCard className="flex flex-col gap-3 bg-muted p-4">
                 <div className="flex gap-2">
                   <div className="flex-1">
                     <Select
                       value={selectedClientId}
                       onChange={(e) => setSelectedClientId(e.target.value)}
                       options={[
-                        { value: '', label: 'Selectionner un client...' },
+                        { value: '', label: 'Sélectionner un client…' },
                         ...unlinkedClients.map((c) => ({
                           value: c.id,
                           label: `${c.nom} (${c.type === 'entreprise' ? 'Entreprise' : 'Particulier'})`,
@@ -469,17 +473,17 @@ export function ContactFormTab({ contactId }: ContactFormTabProps) {
                 <button
                   type="button"
                   onClick={() => setShowNewClientForm(true)}
-                  className="text-sm text-gray-500 hover:text-blue-600"
+                  className="w-fit text-sm text-muted-foreground hover:text-primary"
                 >
-                  Creer un nouveau client
+                  Créer un nouveau client
                 </button>
-              </div>
+              </ListCard>
             )}
 
             {/* Inline client creation form */}
             {showNewClientForm && (
-              <div className="mb-4 p-4 bg-blue-50 border border-blue-200 rounded-lg space-y-3">
-                <p className="text-sm font-medium text-blue-800">Nouveau client</p>
+              <ListCard className="flex flex-col gap-3 border-primary/30 bg-primary/5 p-4">
+                <p className="text-sm font-semibold text-foreground">Nouveau client</p>
                 <Input
                   label="Nom du client"
                   value={newClientNom}
@@ -503,7 +507,7 @@ export function ContactFormTab({ contactId }: ContactFormTabProps) {
                     disabled={!newClientNom.trim() || creatingClient}
                     loading={creatingClient}
                   >
-                    Creer et lier
+                    Créer et lier
                   </Button>
                   <Button
                     type="button"
@@ -517,12 +521,12 @@ export function ContactFormTab({ contactId }: ContactFormTabProps) {
                     Annuler
                   </Button>
                 </div>
-              </div>
+              </ListCard>
             )}
 
             {/* Links list */}
             {clientLinks.length > 0 ? (
-              <div className="space-y-3">
+              <div className="flex flex-col gap-3">
                 {clientLinks.map((link, index) => (
                   <ClientLinkCard
                     key={link.id || `new-${index}`}
@@ -534,21 +538,25 @@ export function ContactFormTab({ contactId }: ContactFormTabProps) {
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-gray-400">
+              <ListCard className="px-5 py-6 text-center text-sm text-muted-foreground">
                 Ce contact n&apos;est lie a aucun client
-              </p>
+              </ListCard>
             )}
-          </div>
+          </section>
 
           {/* Error and actions */}
-          {error && <p className="text-sm text-red-600 mb-4">{error}</p>}
+          {error && (
+            <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+              {error}
+            </div>
+          )}
 
-          <div className="flex gap-3">
-            <Button type="submit" loading={saving}>
-              {isEditing ? 'Enregistrer' : 'Creer le contact'}
-            </Button>
+          <div className="flex justify-end gap-3">
             <Button type="button" variant="secondary" onClick={handleCancel}>
               Annuler
+            </Button>
+            <Button type="submit" loading={saving}>
+              {isEditing ? 'Enregistrer' : 'Créer le contact'}
             </Button>
           </div>
         </form>

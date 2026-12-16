@@ -5,8 +5,11 @@ import { createClient } from '@/lib/supabase/client';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { Button, Input, Select, PhoneInput, Textarea } from '@/components/ui';
 import { ClientLogoPicker } from '@/components/clients';
+import { ListCard } from '@/components/ui/list-kit';
 import type { Client, ClientType, ClientLogoSource } from '@/lib/supabase/types';
 import type { CustomField } from '@/lib/types/settings';
+
+const labelClass = 'mb-1.5 block text-sm font-medium text-foreground';
 
 interface CompanyFormTabProps {
   companyId?: string;
@@ -270,35 +273,36 @@ export function CompanyFormTab({ companyId }: CompanyFormTabProps) {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+      <div className="flex h-full items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
       </div>
     );
   }
 
   return (
-    <div className="h-full overflow-auto p-6">
-      <div className="max-w-xl mx-auto">
-        <div className="mb-6">
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-3xl flex-col gap-8 px-8 py-8">
+        <div className="flex flex-col gap-4">
           <button
+            type="button"
             onClick={handleCancel}
-            className="text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
+            className="w-fit text-sm text-muted-foreground hover:text-foreground"
           >
             ← Retour aux entreprises
           </button>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mt-2">
+          <h1 className="text-2xl font-bold text-foreground">
             {isEditing ? 'Modifier' : 'Nouveau'}
           </h1>
         </div>
 
-        <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6">
-          <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+          <ListCard className="flex flex-col gap-4 p-5">
             {/* Logo (only for editing existing company) */}
             {isEditing && companyId && (
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <span className={labelClass}>
                   Logo
-                </label>
+                </span>
                 <ClientLogoPicker
                   clientId={companyId}
                   currentLogoUrl={logoUrl}
@@ -314,29 +318,29 @@ export function CompanyFormTab({ companyId }: CompanyFormTabProps) {
 
             {/* Role checkboxes */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                Rôle de l'entreprise
-              </label>
-              <div className="flex gap-6">
-                <label className="flex items-center gap-2 cursor-pointer">
+              <span className={labelClass}>
+                Rôle de l&apos;entreprise
+              </span>
+              <div className="flex flex-wrap gap-6">
+                <label className="flex cursor-pointer items-center gap-2">
                   <input
                     type="checkbox"
                     checked={isClient}
                     onChange={(e) => setIsClient(e.target.checked)}
-                    className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                    className="h-4 w-4 rounded border-border accent-primary"
                   />
-                  <span className="text-sm text-gray-700 dark:text-gray-300">Client</span>
-                  <span className="text-xs text-gray-500">(peut recevoir des devis/factures)</span>
+                  <span className="text-sm text-foreground">Client</span>
+                  <span className="text-xs text-muted-foreground">(peut recevoir des devis/factures)</span>
                 </label>
-                <label className="flex items-center gap-2 cursor-pointer">
+                <label className="flex cursor-pointer items-center gap-2">
                   <input
                     type="checkbox"
                     checked={isSupplier}
                     onChange={(e) => setIsSupplier(e.target.checked)}
-                    className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                    className="h-4 w-4 rounded border-border accent-primary"
                   />
-                  <span className="text-sm text-gray-700 dark:text-gray-300">Fournisseur</span>
-                  <span className="text-xs text-gray-500">(peut vous facturer)</span>
+                  <span className="text-sm text-foreground">Fournisseur</span>
+                  <span className="text-xs text-muted-foreground">(peut vous facturer)</span>
                 </label>
               </div>
             </div>
@@ -392,37 +396,41 @@ export function CompanyFormTab({ companyId }: CompanyFormTabProps) {
               placeholder="Notes internes"
               rows={3}
             />
+          </ListCard>
 
-            {/* Custom fields */}
-            {customFields.length > 0 && (
-              <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
-                <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-3">Champs personnalisés</p>
-                <div className="space-y-4">
-                  {customFields.map((field) => (
-                    <Input
-                      key={field.id}
-                      label={field.label}
-                      value={fieldValues[field.id] || ''}
-                      onChange={(e) => handleFieldValueChange(field.id, e.target.value)}
-                      placeholder={field.label}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
+          {/* Custom fields */}
+          {customFields.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <h2 className="text-[15px] font-semibold text-foreground">Champs personnalisés</h2>
+              <ListCard className="flex flex-col gap-4 p-5">
+                {customFields.map((field) => (
+                  <Input
+                    key={field.id}
+                    label={field.label}
+                    value={fieldValues[field.id] || ''}
+                    onChange={(e) => handleFieldValueChange(field.id, e.target.value)}
+                    placeholder={field.label}
+                  />
+                ))}
+              </ListCard>
+            </section>
+          )}
 
-            {error && <p className="text-sm text-red-600">{error}</p>}
-
-            <div className="flex gap-3 pt-4">
-              <Button type="submit" loading={saving}>
-                {isEditing ? 'Enregistrer' : 'Créer'}
-              </Button>
-              <Button type="button" variant="secondary" onClick={handleCancel}>
-                Annuler
-              </Button>
+          {error && (
+            <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+              {error}
             </div>
-          </form>
-        </div>
+          )}
+
+          <div className="flex justify-end gap-3">
+            <Button type="button" variant="secondary" onClick={handleCancel}>
+              Annuler
+            </Button>
+            <Button type="submit" loading={saving}>
+              {isEditing ? 'Enregistrer' : 'Créer'}
+            </Button>
+          </div>
+        </form>
       </div>
     </div>
   );

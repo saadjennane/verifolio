@@ -149,24 +149,24 @@ export function NewNoteTab() {
   const colorConfig = NOTE_COLORS[color as keyof typeof NOTE_COLORS] || NOTE_COLORS.gray;
 
   return (
-    <div className={`h-full flex flex-col ${colorConfig.bg}`}>
+    <div className={`flex h-full flex-col ${colorConfig.bg} dark:bg-background`}>
       {/* Header */}
-      <div className="px-6 py-4 bg-white border-b border-gray-200">
-        <div className="flex items-center justify-between mb-3">
+      <div className="border-b border-border bg-card px-8 py-5">
+        <div className="mb-3 flex items-center justify-between gap-4">
           {/* Title input */}
           <input
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Titre de la note..."
-            className="flex-1 text-xl font-semibold text-gray-900 bg-transparent border-none focus:outline-none focus:ring-0"
+            className="min-w-0 flex-1 border-none bg-transparent text-2xl font-bold text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-0"
             autoFocus
           />
 
           {/* Actions */}
           <div className="flex items-center gap-2">
             {/* Save status */}
-            <span className="text-xs text-gray-400">
+            <span className="text-xs text-muted-foreground">
               {saving ? 'Enregistrement...' : noteIdRef.current ? 'Enregistré' : 'Brouillon'}
             </span>
 
@@ -174,7 +174,7 @@ export function NewNoteTab() {
             <div className="relative">
               <button
                 onClick={() => setShowColorPicker(!showColorPicker)}
-                className="p-2 text-gray-500 hover:bg-gray-100 rounded-md transition-colors"
+                className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 title="Couleur"
               >
                 <Palette className="w-4 h-4" />
@@ -185,7 +185,7 @@ export function NewNoteTab() {
                     className="fixed inset-0 z-10"
                     onClick={() => setShowColorPicker(false)}
                   />
-                  <div className="absolute top-full right-0 mt-1 p-2 bg-white border border-gray-200 rounded-lg shadow-lg z-20 flex gap-1">
+                  <div className="absolute right-0 top-full z-20 mt-1 flex gap-1 rounded-xl border border-border bg-popover p-2 shadow-lg">
                     {Object.entries(NOTE_COLORS).map(([key, config]) => (
                       <button
                         key={key}
@@ -193,7 +193,7 @@ export function NewNoteTab() {
                         className={`
                           w-6 h-6 rounded-full border-2 transition-transform hover:scale-110
                           ${config.border} ${config.bg}
-                          ${color === key ? 'ring-2 ring-blue-500 ring-offset-2' : ''}
+                          ${color === key ? 'ring-2 ring-primary ring-offset-2 ring-offset-popover' : ''}
                         `}
                         title={config.label}
                       />
@@ -214,8 +214,8 @@ export function NewNoteTab() {
       </div>
 
       {/* Editor */}
-      <div className="flex-1 overflow-auto p-6">
-        <div className="max-w-3xl mx-auto">
+      <div className="flex-1 overflow-auto px-8 py-8">
+        <div className="mx-auto max-w-3xl">
           <NoteEditor
             content={content}
             onChange={setContent}

@@ -397,7 +397,7 @@ export function ReviewRequestForm({ reviewRequest, onSuccess, onCancel, embedded
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
       </div>
     );
   }
@@ -422,19 +422,19 @@ export function ReviewRequestForm({ reviewRequest, onSuccess, onCancel, embedded
                   <div
                     className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
                       isActive
-                        ? 'bg-blue-600 text-white'
+                        ? 'bg-primary text-primary-foreground'
                         : isPast
-                        ? 'bg-green-500 text-white'
-                        : 'bg-gray-200 text-gray-600'
+                        ? 'bg-[#00c875] text-[#1f2024]'
+                        : 'bg-muted text-muted-foreground'
                     }`}
                   >
                     {isPast ? '✓' : idx + 1}
                   </div>
-                  <span className={`text-sm ${isActive ? 'font-medium text-gray-900' : 'text-gray-500'}`}>
+                  <span className={`text-sm ${isActive ? 'font-medium text-foreground' : 'text-muted-foreground'}`}>
                     {labels[idx]}
                   </span>
                 </div>
-                {idx < steps.length - 1 && <div className="w-8 h-0.5 bg-gray-200" />}
+                {idx < steps.length - 1 && <div className="h-0.5 w-8 bg-border" />}
               </div>
             );
           })}
@@ -442,7 +442,7 @@ export function ReviewRequestForm({ reviewRequest, onSuccess, onCancel, embedded
       )}
 
       {error && (
-        <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+        <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
           {error}
         </div>
       )}
@@ -451,15 +451,15 @@ export function ReviewRequestForm({ reviewRequest, onSuccess, onCancel, embedded
       {step === 'mission' && (
         <div className="space-y-4">
           <div>
-            <h3 className="text-lg font-medium text-gray-900 mb-1">1. Choisir la mission</h3>
-            <p className="text-sm text-gray-500">
+            <h3 className="text-lg font-medium text-foreground mb-1">1. Choisir la mission</h3>
+            <p className="text-sm text-muted-foreground">
               Sélectionnez la mission pour laquelle vous souhaitez demander un avis.
             </p>
           </div>
 
           {missions.length === 0 ? (
-            <div className="text-center py-8 bg-gray-50 rounded-lg">
-              <p className="text-gray-500 mb-4">Aucune mission disponible.</p>
+            <div className="text-center py-8 bg-muted rounded-lg">
+              <p className="text-muted-foreground mb-4">Aucune mission disponible.</p>
               <Button variant="secondary" onClick={() => openTab({ type: 'missions', path: '/missions', title: 'Missions' }, true)}>
                 Voir les missions
               </Button>
@@ -482,36 +482,36 @@ export function ReviewRequestForm({ reviewRequest, onSuccess, onCancel, embedded
               {selectedMission && (
                 <div className="space-y-3">
                   {/* Client info */}
-                  <div className="p-4 bg-blue-50 rounded-lg border border-blue-100">
+                  <div className="rounded-lg border border-primary/30 bg-primary/5 p-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
-                        <svg className="w-5 h-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                        <svg className="h-5 w-5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                         </svg>
                       </div>
                       <div>
-                        <p className="text-sm font-medium text-gray-900">Client</p>
-                        <p className="text-sm text-gray-600">{selectedMission.client.nom}</p>
+                        <p className="text-sm font-medium text-foreground">Client</p>
+                        <p className="text-sm text-muted-foreground">{selectedMission.client.nom}</p>
                       </div>
                     </div>
                   </div>
 
                   {/* Mission billing info */}
-                  <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
-                    <p className="text-sm font-medium text-gray-900 mb-3">Informations de facturation</p>
+                  <div className="p-4 bg-muted rounded-lg border border-border">
+                    <p className="text-sm font-medium text-foreground mb-3">Informations de facturation</p>
                     <div className="grid grid-cols-2 gap-3 text-sm">
                       {/* Bon de commande */}
                       <div className="flex items-center gap-2">
                         {selectedMission.has_po ? (
-                          <svg className="w-4 h-4 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <svg className="w-4 h-4 text-[#00c875]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                           </svg>
                         ) : (
-                          <svg className="w-4 h-4 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <svg className="w-4 h-4 text-muted-foreground/40" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                           </svg>
                         )}
-                        <span className={selectedMission.has_po ? 'text-gray-900' : 'text-gray-400'}>
+                        <span className={selectedMission.has_po ? 'text-foreground' : 'text-muted-foreground'}>
                           Bon de commande
                         </span>
                       </div>
@@ -519,15 +519,15 @@ export function ReviewRequestForm({ reviewRequest, onSuccess, onCancel, embedded
                       {/* Bon de livraison */}
                       <div className="flex items-center gap-2">
                         {selectedMission.delivery_notes.some(dn => dn.status === 'SENT') ? (
-                          <svg className="w-4 h-4 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <svg className="w-4 h-4 text-[#00c875]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                           </svg>
                         ) : (
-                          <svg className="w-4 h-4 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <svg className="w-4 h-4 text-muted-foreground/40" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                           </svg>
                         )}
-                        <span className={selectedMission.delivery_notes.some(dn => dn.status === 'SENT') ? 'text-gray-900' : 'text-gray-400'}>
+                        <span className={selectedMission.delivery_notes.some(dn => dn.status === 'SENT') ? 'text-foreground' : 'text-muted-foreground'}>
                           Bon de livraison
                         </span>
                       </div>
@@ -535,15 +535,15 @@ export function ReviewRequestForm({ reviewRequest, onSuccess, onCancel, embedded
                       {/* Facture */}
                       <div className="flex items-center gap-2">
                         {selectedMission.invoices.length > 0 ? (
-                          <svg className="w-4 h-4 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <svg className="w-4 h-4 text-[#00c875]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                           </svg>
                         ) : (
-                          <svg className="w-4 h-4 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <svg className="w-4 h-4 text-muted-foreground/40" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                           </svg>
                         )}
-                        <span className={selectedMission.invoices.length > 0 ? 'text-gray-900' : 'text-gray-400'}>
+                        <span className={selectedMission.invoices.length > 0 ? 'text-foreground' : 'text-muted-foreground'}>
                           {selectedMission.invoices.length > 0
                             ? `Facturé (${selectedMission.invoices.reduce((sum, inv) => sum + inv.total_ttc, 0).toLocaleString('fr-FR')} €)`
                             : 'Non facturé'}
@@ -553,15 +553,15 @@ export function ReviewRequestForm({ reviewRequest, onSuccess, onCancel, embedded
                       {/* Paiement */}
                       <div className="flex items-center gap-2">
                         {selectedMission.invoices.some(inv => inv.status === 'payee') ? (
-                          <svg className="w-4 h-4 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <svg className="w-4 h-4 text-[#00c875]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                           </svg>
                         ) : (
-                          <svg className="w-4 h-4 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <svg className="w-4 h-4 text-muted-foreground/40" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                           </svg>
                         )}
-                        <span className={selectedMission.invoices.some(inv => inv.status === 'payee') ? 'text-gray-900' : 'text-gray-400'}>
+                        <span className={selectedMission.invoices.some(inv => inv.status === 'payee') ? 'text-foreground' : 'text-muted-foreground'}>
                           {selectedMission.invoices.some(inv => inv.status === 'payee') ? 'Payé' : 'Non payé'}
                         </span>
                       </div>
@@ -587,16 +587,16 @@ export function ReviewRequestForm({ reviewRequest, onSuccess, onCancel, embedded
       {step === 'contacts' && (
         <div className="space-y-4">
           <div>
-            <h3 className="text-lg font-medium text-gray-900 mb-1">2. Sélectionner les destinataires</h3>
-            <p className="text-sm text-gray-500">
+            <h3 className="text-lg font-medium text-foreground mb-1">2. Sélectionner les destinataires</h3>
+            <p className="text-sm text-muted-foreground">
               Choisissez les contacts qui recevront la demande d'avis.
             </p>
           </div>
 
           {contacts.length === 0 ? (
-            <div className="text-center py-8 bg-gray-50 rounded-lg">
-              <p className="text-gray-500 mb-2">Aucun contact avec email pour ce client.</p>
-              <p className="text-sm text-gray-400">
+            <div className="text-center py-8 bg-muted rounded-lg">
+              <p className="text-muted-foreground mb-2">Aucun contact avec email pour ce client.</p>
+              <p className="text-sm text-muted-foreground">
                 Ajoutez des contacts avec adresse email au client pour pouvoir envoyer des demandes d'avis.
               </p>
             </div>
@@ -607,26 +607,26 @@ export function ReviewRequestForm({ reviewRequest, onSuccess, onCancel, embedded
                   key={contact.id}
                   className={`flex items-center gap-3 p-4 border rounded-lg cursor-pointer transition-colors ${
                     selectedContactIds.has(contact.id)
-                      ? 'border-blue-500 bg-blue-50'
-                      : 'border-gray-200 hover:bg-gray-50'
+                      ? 'border-primary/40 bg-primary/5'
+                      : 'border-border hover:bg-muted'
                   }`}
                 >
                   <input
                     type="checkbox"
                     checked={selectedContactIds.has(contact.id)}
                     onChange={() => toggleContact(contact.id)}
-                    className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                    className="h-4 w-4 rounded border-border accent-primary"
                   />
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-medium text-gray-900">{contact.nom}</span>
+                      <span className="font-medium text-foreground">{contact.nom}</span>
                       {contact.role && (
-                        <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded">
+                        <span className="text-xs bg-muted text-muted-foreground px-2 py-0.5 rounded">
                           {contact.role}
                         </span>
                       )}
                     </div>
-                    <p className="text-sm text-gray-500">{contact.email}</p>
+                    <p className="text-sm text-muted-foreground">{contact.email}</p>
                   </div>
                 </label>
               ))}
@@ -648,38 +648,38 @@ export function ReviewRequestForm({ reviewRequest, onSuccess, onCancel, embedded
       {step === 'message' && (
         <div className="space-y-4">
           <div>
-            <h3 className="text-lg font-medium text-gray-900 mb-1">3. Template et message</h3>
-            <p className="text-sm text-gray-500">
+            <h3 className="text-lg font-medium text-foreground mb-1">3. Template et message</h3>
+            <p className="text-sm text-muted-foreground">
               Choisissez un template ou commencez avec une page blanche.
             </p>
           </div>
 
           {/* Summary */}
-          <div className="p-4 bg-gray-50 rounded-lg space-y-2">
+          <div className="p-4 bg-muted rounded-lg space-y-2">
             <div className="flex justify-between text-sm">
-              <span className="text-gray-500">Mission:</span>
-              <span className="font-medium text-gray-900">{selectedMission?.title}</span>
+              <span className="text-muted-foreground">Mission:</span>
+              <span className="font-medium text-foreground">{selectedMission?.title}</span>
             </div>
             <div className="flex justify-between text-sm">
-              <span className="text-gray-500">Client:</span>
-              <span className="font-medium text-gray-900">{selectedMission?.client.nom}</span>
+              <span className="text-muted-foreground">Client:</span>
+              <span className="font-medium text-foreground">{selectedMission?.client.nom}</span>
             </div>
             <div className="flex justify-between text-sm">
-              <span className="text-gray-500">Destinataires:</span>
-              <span className="font-medium text-gray-900">{selectedContactIds.size} contact(s)</span>
+              <span className="text-muted-foreground">Destinataires:</span>
+              <span className="font-medium text-foreground">{selectedContactIds.size} contact(s)</span>
             </div>
           </div>
 
           {/* Template selection */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Template</label>
+            <label className="block text-sm font-medium text-foreground mb-2">Template</label>
             <div className="space-y-2">
               {/* Blank page option */}
               <label
                 className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer transition-colors ${
                   selectedTemplateId === null
-                    ? 'border-blue-500 bg-blue-50'
-                    : 'border-gray-200 hover:bg-gray-50'
+                    ? 'border-primary/40 bg-primary/5'
+                    : 'border-border hover:bg-muted'
                 }`}
               >
                 <input
@@ -695,13 +695,13 @@ export function ReviewRequestForm({ reviewRequest, onSuccess, onCancel, embedded
                 <div
                   className={`w-4 h-4 mt-0.5 rounded-full border-2 flex-shrink-0 ${
                     selectedTemplateId === null
-                      ? 'border-blue-500 bg-blue-500'
-                      : 'border-gray-300'
+                      ? 'border-primary bg-primary'
+                      : 'border-border'
                   }`}
                 />
                 <div className="flex-1">
-                  <span className="font-medium text-gray-900">Page blanche</span>
-                  <p className="text-sm text-gray-500 mt-0.5">
+                  <span className="font-medium text-foreground">Page blanche</span>
+                  <p className="text-sm text-muted-foreground mt-0.5">
                     Commencer avec un message vide
                   </p>
                 </div>
@@ -713,8 +713,8 @@ export function ReviewRequestForm({ reviewRequest, onSuccess, onCancel, embedded
                   key={template.id}
                   className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer transition-colors ${
                     selectedTemplateId === template.id
-                      ? 'border-blue-500 bg-blue-50'
-                      : 'border-gray-200 hover:bg-gray-50'
+                      ? 'border-primary/40 bg-primary/5'
+                      : 'border-border hover:bg-muted'
                   }`}
                 >
                   <input
@@ -728,21 +728,21 @@ export function ReviewRequestForm({ reviewRequest, onSuccess, onCancel, embedded
                   <div
                     className={`w-4 h-4 mt-0.5 rounded-full border-2 flex-shrink-0 ${
                       selectedTemplateId === template.id
-                        ? 'border-blue-500 bg-blue-500'
-                        : 'border-gray-300'
+                        ? 'border-primary bg-primary'
+                        : 'border-border'
                     }`}
                   />
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-medium text-gray-900">{template.name}</span>
+                      <span className="font-medium text-foreground">{template.name}</span>
                       {template.is_default && (
-                        <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">
+                        <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full">
                           Par défaut
                         </span>
                       )}
                     </div>
                     {template.description && (
-                      <p className="text-sm text-gray-500 mt-0.5">{template.description}</p>
+                      <p className="text-sm text-muted-foreground mt-0.5">{template.description}</p>
                     )}
                     {/* Show rating criteria */}
                     {template.rating_criteria.length > 0 && (
@@ -750,9 +750,9 @@ export function ReviewRequestForm({ reviewRequest, onSuccess, onCancel, embedded
                         {template.rating_criteria.map((criterion) => (
                           <span
                             key={criterion.id}
-                            className="inline-flex items-center gap-1 text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded"
+                            className="inline-flex items-center gap-1 text-xs bg-muted text-muted-foreground px-2 py-0.5 rounded"
                           >
-                            <svg className="w-3 h-3 text-yellow-500" fill="currentColor" viewBox="0 0 20 20">
+                            <svg className="w-3 h-3 text-[#fdab3d]" fill="currentColor" viewBox="0 0 20 20">
                               <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
                             </svg>
                             {criterion.label}
@@ -774,7 +774,7 @@ export function ReviewRequestForm({ reviewRequest, onSuccess, onCancel, embedded
             rows={5}
           />
 
-          <div className="p-3 bg-blue-50 border border-blue-200 rounded text-sm text-blue-800">
+          <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm text-foreground">
             <strong>Info:</strong> La demande sera envoyée par email aux contacts sélectionnés.
           </div>
 
@@ -792,13 +792,13 @@ export function ReviewRequestForm({ reviewRequest, onSuccess, onCancel, embedded
       {/* Step: Done */}
       {step === 'done' && createdRequest && (
         <div className="text-center py-8">
-          <div className="w-16 h-16 mx-auto mb-4 bg-green-100 rounded-full flex items-center justify-center">
-            <svg className="h-8 w-8 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-[#00c875]/15 flex items-center justify-center">
+            <svg className="h-8 w-8 text-[#00854e] dark:text-[#00c875]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
             </svg>
           </div>
-          <h3 className="text-xl font-semibold text-gray-900 mb-2">Demande envoyée</h3>
-          <p className="text-gray-600 mb-6">
+          <h3 className="text-xl font-semibold text-foreground mb-2">Demande envoyée</h3>
+          <p className="text-muted-foreground mb-6">
             Votre demande d'avis a été envoyée à {selectedContactIds.size} contact(s).
           </p>
 

@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { notify } from '@/lib/ui/dialogs';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
+import { ListCard, InitialsAvatar, RoleTags } from '@/components/ui/list-kit';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { ClientFormModal } from '@/components/modals/ClientFormModal';
 import { getCurrencySymbol } from '@/lib/utils/currency';
@@ -52,6 +52,10 @@ function getResponsibilityLabels(cc: ClientContact): string[] {
   if (cc.handles_management) labels.push('Direction');
   return labels;
 }
+
+const fieldClass =
+  'w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring';
+const labelClass = 'mb-1 block text-xs font-medium text-muted-foreground';
 
 export function DealFormTab({ dealId, returnToProposal }: DealFormTabProps) {
   const { closeTab, openTab, activeTabId } = useTabsStore();
@@ -337,24 +341,24 @@ export function DealFormTab({ dealId, returnToProposal }: DealFormTabProps) {
 
   if (loadingDeal) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+      <div className="flex h-full items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
       </div>
     );
   }
 
   return (
-    <div className="h-full overflow-auto p-6">
-      <div className="max-w-xl mx-auto">
-        <h1 className="text-2xl font-bold text-gray-900 mb-6">
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-3xl flex-col gap-8 px-8 py-8">
+        <h1 className="text-2xl font-bold text-foreground">
           {isEditMode ? 'Modifier le Deal' : 'Nouveau Deal'}
         </h1>
 
-        <Card>
-          <form onSubmit={handleSubmit} className="p-6 space-y-6">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+          <ListCard className="flex flex-col gap-4 p-5">
             <div>
-              <label htmlFor="title" className="block text-sm font-medium text-gray-700 mb-2">
-                Titre <span className="text-red-500">*</span>
+              <label htmlFor="title" className={labelClass}>
+                Titre <span className="text-destructive">*</span>
               </label>
               <input
                 id="title"
@@ -362,22 +366,22 @@ export function DealFormTab({ dealId, returnToProposal }: DealFormTabProps) {
                 value={formData.title}
                 onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                 placeholder="Ex: Refonte site web"
-                className="w-full border border-gray-300 rounded px-3 py-2"
+                className={fieldClass}
                 required
               />
             </div>
 
             {!isEditMode && (
               <div>
-                <label htmlFor="client_id" className="block text-sm font-medium text-gray-700 mb-2">
-                  Client <span className="text-red-500">*</span>
+                <label htmlFor="client_id" className={labelClass}>
+                  Client <span className="text-destructive">*</span>
                 </label>
                 <div className="flex gap-2">
                   <select
                     id="client_id"
                     value={formData.client_id}
                     onChange={(e) => handleClientChange(e.target.value)}
-                    className="flex-1 border border-gray-300 rounded px-3 py-2"
+                    className={`${fieldClass} flex-1`}
                     required
                   >
                     <option value="">Sélectionner un client</option>
@@ -400,28 +404,28 @@ export function DealFormTab({ dealId, returnToProposal }: DealFormTabProps) {
 
             {isEditMode && formData.client_id && (
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <span className={labelClass}>
                   Client
-                </label>
-                <div className="px-3 py-2 bg-gray-50 border border-gray-200 rounded text-gray-700">
+                </span>
+                <div className="rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground">
                   {clients.find(c => c.id === formData.client_id)?.nom || 'Client'}
                 </div>
-                <p className="text-xs text-gray-500 mt-1">Le client ne peut pas être modifié</p>
+                <p className="mt-1 text-xs text-muted-foreground">Le client ne peut pas être modifié</p>
               </div>
             )}
 
             {/* Section Contacts - visible uniquement si un client est sélectionné */}
             {formData.client_id && (
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <span className={labelClass}>
                   Contacts liés au deal ({selectedContactIds.size} sélectionné{selectedContactIds.size > 1 ? 's' : ''})
-                </label>
+                </span>
                 {loadingContacts ? (
                   <div className="flex items-center justify-center py-4">
-                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600" />
+                    <div className="h-5 w-5 animate-spin rounded-full border-b-2 border-primary" />
                   </div>
                 ) : clientContacts.length > 0 ? (
-                  <div className="space-y-2 max-h-48 overflow-y-auto border border-gray-200 rounded-lg p-2">
+                  <div className="flex max-h-48 flex-col gap-1 overflow-y-auto rounded-lg border border-border p-1.5">
                     {clientContacts.map((cc) => {
                       const isSelected = selectedContactIds.has(cc.contact_id);
                       const responsibilities = getResponsibilityLabels(cc);
@@ -429,49 +433,39 @@ export function DealFormTab({ dealId, returnToProposal }: DealFormTabProps) {
                       return (
                         <label
                           key={cc.contact_id}
-                          className={`flex items-start p-2 rounded-lg cursor-pointer transition-colors ${
+                          className={`flex cursor-pointer items-start gap-3 rounded-lg border p-2 transition-colors ${
                             isSelected
-                              ? 'bg-blue-50 border border-blue-200'
-                              : 'hover:bg-gray-50 border border-transparent'
+                              ? 'border-primary/30 bg-primary/5'
+                              : 'border-transparent hover:bg-muted'
                           }`}
                         >
                           <input
                             type="checkbox"
                             checked={isSelected}
                             onChange={() => toggleContact(cc.contact_id)}
-                            className="mt-0.5 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                            className="mt-1.5 h-4 w-4 rounded border-border accent-primary"
                           />
-                          <div className="ml-2 flex-1 min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-medium text-gray-900 text-sm">
+                          <InitialsAvatar name={formatContactName(cc.contact)} />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-medium text-foreground">
                                 {formatContactName(cc.contact)}
                               </span>
                               {cc.role && (
-                                <span className="text-xs text-gray-500">({cc.role})</span>
+                                <span className="text-xs text-muted-foreground">({cc.role})</span>
                               )}
                             </div>
                             {cc.contact.email && (
-                              <p className="text-xs text-gray-500 truncate">{cc.contact.email}</p>
+                              <p className="truncate text-xs text-muted-foreground">{cc.contact.email}</p>
                             )}
-                            {responsibilities.length > 0 && (
-                              <div className="flex flex-wrap gap-1 mt-1">
-                                {responsibilities.map((label) => (
-                                  <span
-                                    key={label}
-                                    className="inline-flex items-center px-1.5 py-0.5 rounded text-xs bg-gray-100 text-gray-600"
-                                  >
-                                    {label}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
+                            {responsibilities.length > 0 && <RoleTags roles={cc} className="mt-1" />}
                           </div>
                         </label>
                       );
                     })}
                   </div>
                 ) : (
-                  <p className="text-sm text-gray-500 py-2">
+                  <p className="py-2 text-sm text-muted-foreground">
                     Aucun contact lié à ce client.
                   </p>
                 )}
@@ -481,7 +475,7 @@ export function DealFormTab({ dealId, returnToProposal }: DealFormTabProps) {
             <ServiceTypePicker value={serviceType} onChange={setServiceType} />
 
             <div>
-              <label htmlFor="estimated_amount" className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="estimated_amount" className={labelClass}>
                 Montant estimé HT ({getCurrencySymbol(currency)})
               </label>
               <input
@@ -492,12 +486,12 @@ export function DealFormTab({ dealId, returnToProposal }: DealFormTabProps) {
                 value={formData.estimated_amount}
                 onChange={(e) => setFormData({ ...formData, estimated_amount: e.target.value })}
                 placeholder="Ex: 5000"
-                className="w-full border border-gray-300 rounded px-3 py-2"
+                className={fieldClass}
               />
             </div>
 
             <div>
-              <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="description" className={labelClass}>
                 Description
               </label>
               <textarea
@@ -506,24 +500,24 @@ export function DealFormTab({ dealId, returnToProposal }: DealFormTabProps) {
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                 placeholder="Détails du deal..."
                 rows={6}
-                className="w-full border border-gray-300 rounded px-3 py-2"
+                className={fieldClass}
               />
             </div>
+          </ListCard>
 
-            <div className="flex justify-end gap-3">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={handleCancel}
-              >
-                Annuler
-              </Button>
-              <Button type="submit" loading={loading}>
-                {isEditMode ? 'Enregistrer' : 'Créer le deal'}
-              </Button>
-            </div>
-          </form>
-        </Card>
+          <div className="flex justify-end gap-3">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={handleCancel}
+            >
+              Annuler
+            </Button>
+            <Button type="submit" loading={loading}>
+              {isEditMode ? 'Enregistrer' : 'Créer le deal'}
+            </Button>
+          </div>
+        </form>
 
         <ClientFormModal
           isOpen={showClientModal}
