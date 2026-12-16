@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useTabsStore } from '@/lib/stores/tabs-store';
 import { createClient } from '@/lib/supabase/client';
 import {
   Table,
@@ -47,7 +47,7 @@ interface InvoiceRef {
 }
 
 export default function RequestsTab() {
-  const router = useRouter();
+  const { openTab } = useTabsStore();
   const [requests, setRequests] = useState<ReviewRequest[]>([]);
   const [clients, setClients] = useState<Record<string, ClientRef>>({});
   const [invoices, setInvoices] = useState<Record<string, InvoiceRef>>({});
@@ -112,7 +112,15 @@ export default function RequestsTab() {
   }
 
   function openRequest(request: ReviewRequest) {
-    router.push(`/reviews/requests/${request.id}`);
+    openTab(
+      {
+        type: 'review-request',
+        path: `/reviews/requests/${request.id}`,
+        title: request.title || 'Demande d\'avis',
+        entityId: request.id,
+      },
+      true
+    );
   }
 
   function renderTable(rows: ReviewRequest[]) {

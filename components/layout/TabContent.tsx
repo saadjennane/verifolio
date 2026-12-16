@@ -180,6 +180,71 @@ const CalendarTab = dynamic(() => import('@/components/tabs/CalendarTab').then(m
   loading: () => <TabLoading />,
 });
 
+// Fournisseurs, dépenses et demandes d'avis (vues extraites des anciennes pages)
+const SuppliersListView = dynamic(() => import('@/components/suppliers/SuppliersListView').then(m => ({ default: m.SuppliersListView })), {
+  loading: () => <TabLoading />,
+});
+
+const SupplierDetailView = dynamic(() => import('@/components/suppliers/SupplierDetailView').then(m => ({ default: m.SupplierDetailView })), {
+  loading: () => <TabLoading />,
+});
+
+const NewSupplierView = dynamic(() => import('@/components/suppliers/NewSupplierView').then(m => ({ default: m.NewSupplierView })), {
+  loading: () => <TabLoading />,
+});
+
+const ConsultationsListView = dynamic(() => import('@/components/suppliers/ConsultationsListView').then(m => ({ default: m.ConsultationsListView })), {
+  loading: () => <TabLoading />,
+});
+
+const ConsultationDetailView = dynamic(() => import('@/components/suppliers/ConsultationDetailView').then(m => ({ default: m.ConsultationDetailView })), {
+  loading: () => <TabLoading />,
+});
+
+const NewConsultationView = dynamic(() => import('@/components/suppliers/NewConsultationView').then(m => ({ default: m.NewConsultationView })), {
+  loading: () => <TabLoading />,
+});
+
+const SupplierQuotesListView = dynamic(() => import('@/components/suppliers/SupplierQuotesListView').then(m => ({ default: m.SupplierQuotesListView })), {
+  loading: () => <TabLoading />,
+});
+
+const SupplierQuoteDetailView = dynamic(() => import('@/components/suppliers/SupplierQuoteDetailView').then(m => ({ default: m.SupplierQuoteDetailView })), {
+  loading: () => <TabLoading />,
+});
+
+const NewSupplierQuoteView = dynamic(() => import('@/components/suppliers/NewSupplierQuoteView').then(m => ({ default: m.NewSupplierQuoteView })), {
+  loading: () => <TabLoading />,
+});
+
+const SupplierInvoicesListView = dynamic(() => import('@/components/suppliers/SupplierInvoicesListView').then(m => ({ default: m.SupplierInvoicesListView })), {
+  loading: () => <TabLoading />,
+});
+
+const SupplierInvoiceDetailView = dynamic(() => import('@/components/suppliers/SupplierInvoiceDetailView').then(m => ({ default: m.SupplierInvoiceDetailView })), {
+  loading: () => <TabLoading />,
+});
+
+const NewSupplierInvoiceView = dynamic(() => import('@/components/suppliers/NewSupplierInvoiceView').then(m => ({ default: m.NewSupplierInvoiceView })), {
+  loading: () => <TabLoading />,
+});
+
+const ExpensesListView = dynamic(() => import('@/components/expenses/ExpensesListView').then(m => ({ default: m.ExpensesListView })), {
+  loading: () => <TabLoading />,
+});
+
+const ExpenseDetailView = dynamic(() => import('@/components/expenses/ExpenseDetailView').then(m => ({ default: m.ExpenseDetailView })), {
+  loading: () => <TabLoading />,
+});
+
+const NewExpenseView = dynamic(() => import('@/components/expenses/NewExpenseView').then(m => ({ default: m.NewExpenseView })), {
+  loading: () => <TabLoading />,
+});
+
+const ReviewRequestDetailView = dynamic(() => import('@/components/reviews/ReviewRequestDetailView').then(m => ({ default: m.ReviewRequestDetailView })), {
+  loading: () => <TabLoading />,
+});
+
 function TabLoading() {
   return (
     <div className="flex items-center justify-center h-full">
@@ -222,6 +287,26 @@ function EmptyState() {
       </button>
     </div>
   );
+}
+
+/** Query string of a tab path (e.g. /suppliers/quotes/new?supplier_id=x). */
+function tabSearchParams(path: string): URLSearchParams {
+  return new URLSearchParams(path.split('?')[1] || '');
+}
+
+/**
+ * Query string for new supplier quote/invoice tabs. Some callers (documents hub)
+ * pass the supplier as entityId with a non-URL path instead of ?supplier_id=.
+ */
+function supplierDocSearchParams(tab: { entityId?: string; path: string }): URLSearchParams {
+  const params = tabSearchParams(tab.path);
+  if (!params.get('supplier_id') && tab.entityId) params.set('supplier_id', tab.entityId);
+  return params;
+}
+
+/** Entity id of a tab, falling back to the last path segment. */
+function tabEntityId(tab: { entityId?: string; path: string }): string {
+  return tab.entityId || tab.path.split('?')[0].split('/').filter(Boolean).pop() || '';
 }
 
 export function TabContent() {
@@ -415,6 +500,54 @@ export function TabContent() {
 
     case 'calendar':
       return <CalendarTab />;
+
+    case 'suppliers':
+      return <SuppliersListView />;
+
+    case 'supplier':
+      return <SupplierDetailView key={tabEntityId(activeTab)} supplierId={tabEntityId(activeTab)} />;
+
+    case 'new-supplier':
+      return <NewSupplierView />;
+
+    case 'supplier-consultations':
+      return <ConsultationsListView />;
+
+    case 'supplier-consultation':
+      return <ConsultationDetailView key={tabEntityId(activeTab)} consultationId={tabEntityId(activeTab)} />;
+
+    case 'new-supplier-consultation':
+      return <NewConsultationView />;
+
+    case 'supplier-quotes':
+      return <SupplierQuotesListView />;
+
+    case 'supplier-quote':
+      return <SupplierQuoteDetailView key={tabEntityId(activeTab)} quoteId={tabEntityId(activeTab)} />;
+
+    case 'new-supplier-quote':
+      return <NewSupplierQuoteView key={activeTab.path} searchParams={supplierDocSearchParams(activeTab)} />;
+
+    case 'supplier-invoices':
+      return <SupplierInvoicesListView />;
+
+    case 'supplier-invoice':
+      return <SupplierInvoiceDetailView key={tabEntityId(activeTab)} invoiceId={tabEntityId(activeTab)} />;
+
+    case 'new-supplier-invoice':
+      return <NewSupplierInvoiceView key={activeTab.path} searchParams={supplierDocSearchParams(activeTab)} />;
+
+    case 'expenses':
+      return <ExpensesListView />;
+
+    case 'expense':
+      return <ExpenseDetailView key={tabEntityId(activeTab)} expenseId={tabEntityId(activeTab)} />;
+
+    case 'new-expense':
+      return <NewExpenseView key={activeTab.path} searchParams={tabSearchParams(activeTab.path)} />;
+
+    case 'review-request':
+      return <ReviewRequestDetailView key={tabEntityId(activeTab)} id={tabEntityId(activeTab)} />;
 
     default:
       return <EmptyState />;

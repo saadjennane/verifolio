@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useTabsStore } from '@/lib/stores/tabs-store';
 import { createClient } from '@/lib/supabase/client';
 import { Button, Select, Textarea } from '@/components/ui';
 
@@ -75,6 +76,7 @@ type Step = 'mission' | 'contacts' | 'message' | 'done';
 
 export function ReviewRequestForm({ reviewRequest, onSuccess, onCancel, embedded }: ReviewRequestFormProps) {
   const router = useRouter();
+  const { openTab } = useTabsStore();
   const isEditing = !!reviewRequest;
 
   // Step state
@@ -458,7 +460,7 @@ export function ReviewRequestForm({ reviewRequest, onSuccess, onCancel, embedded
           {missions.length === 0 ? (
             <div className="text-center py-8 bg-gray-50 rounded-lg">
               <p className="text-gray-500 mb-4">Aucune mission disponible.</p>
-              <Button variant="secondary" onClick={() => router.push('/missions')}>
+              <Button variant="secondary" onClick={() => openTab({ type: 'missions', path: '/missions', title: 'Missions' }, true)}>
                 Voir les missions
               </Button>
             </div>
@@ -801,7 +803,7 @@ export function ReviewRequestForm({ reviewRequest, onSuccess, onCancel, embedded
           </p>
 
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <Button onClick={() => router.push('/reviews')}>
+            <Button onClick={() => openTab({ type: 'reviews', path: '/reviews', title: 'Reviews' }, true)}>
               Voir les demandes
             </Button>
             <Button variant="secondary" onClick={() => {

@@ -377,6 +377,18 @@ export function pathToTabConfig(pathname: string): TabConfig | null {
   if (pathname === '/reviews') {
     return { type: 'reviews', path: '/reviews', title: 'Reviews' };
   }
+  if (pathname === '/reviews/requests/new') {
+    return { type: 'new-review-request', path: '/reviews/requests/new', title: "Nouvelle demande d'avis" };
+  }
+  const reviewRequestMatch = pathname.match(/^\/reviews\/requests\/([^/]+)$/);
+  if (reviewRequestMatch) {
+    return {
+      type: 'review-request',
+      path: pathname,
+      title: "Demande d'avis",
+      entityId: reviewRequestMatch[1],
+    };
+  }
 
   // Documents (hub)
   if (pathname === '/documents') {
