@@ -8,6 +8,7 @@ import { DocumentPreview } from '@/components/documents/DocumentPreview';
 import { DocumentActions } from '@/components/documents/DocumentActions';
 import { SendHistory } from '@/components/documents/SendHistory';
 import { Badge, Button } from '@/components/ui';
+import { InitialsAvatar, ListCard } from '@/components/ui/list-kit';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import {
   DropdownMenu,
@@ -16,7 +17,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import type { QuoteWithClientAndItems, Company } from '@/lib/supabase/types';
-import { QUOTE_STATUSES, statusConfig as toConfig, getQuoteDisplayStatus } from '@/lib/constants/statuses';
+import { QUOTE_STATUSES, STATUS_TONE_CLASSES, statusConfig as toConfig, getQuoteDisplayStatus } from '@/lib/constants/statuses';
+import { cn } from '@/lib/utils';
 
 type ExtendedQuoteStatus = 'brouillon' | 'envoye' | 'accepted' | 'refused';
 
@@ -158,22 +160,24 @@ export function QuoteDetailTab({ quoteId }: QuoteDetailTabProps) {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
-      </div>
+      <div className="flex h-full items-center justify-center text-muted-foreground">Chargement…</div>
     );
   }
 
   if (notFound) {
     return (
-      <div className="flex flex-col items-center justify-center h-full text-gray-500">
-        <p className="text-lg mb-4">Devis non trouvé</p>
-        <button
-          onClick={handleBackToDocuments}
-          className="text-blue-600 hover:text-blue-700"
-        >
-          Retour aux devis
-        </button>
+      <div className="h-full overflow-auto">
+        <div className="mx-auto max-w-5xl px-8 py-8">
+          <ListCard className="flex flex-col items-center gap-4 p-8 text-center">
+            <p className="text-lg text-muted-foreground">Devis non trouvé</p>
+            <button
+              onClick={handleBackToDocuments}
+              className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Retour aux devis
+            </button>
+          </ListCard>
+        </div>
       </div>
     );
   }
@@ -181,48 +185,56 @@ export function QuoteDetailTab({ quoteId }: QuoteDetailTabProps) {
   const config = statusConfig[quote ? getQuoteDisplayStatus(quote) : 'brouillon'] || statusConfig.brouillon;
 
   return (
-    <div className="h-full overflow-auto p-6">
-      <div className="max-w-4xl mx-auto">
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-5xl flex-col gap-8 px-8 py-8">
         {/* Header */}
-        <div className="mb-6">
+        <div className="flex flex-col gap-4">
           <button
             onClick={handleBackToDocuments}
-            className="text-sm text-gray-500 hover:text-gray-700"
+            className="w-fit text-sm text-muted-foreground hover:text-foreground"
           >
             ← Retour aux devis
           </button>
-          <div className="flex items-center justify-between mt-2">
-            <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-bold text-gray-900">{quote?.numero}</h1>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button className="focus:outline-none">
-                    <Badge
-                      variant={config.variant}
-                      className="cursor-pointer hover:opacity-80 transition-opacity"
-                    >
-                      {config.label}
-                    </Badge>
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent>
-                  {statusOptions.map((option) => {
-                    const optionConfig = statusConfig[option.value];
-                    return (
-                      <DropdownMenuItem
-                        key={option.value}
-                        onClick={() => handleStatusChange(option.value)}
-                        className={option.value === quote?.status ? 'bg-muted' : ''}
-                      >
-                        <Badge variant={optionConfig.variant} className="mr-2">
-                          {option.label}
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-4">
+              <InitialsAvatar name={quote?.client?.nom || quote?.numero || 'Devis'} size="lg" />
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <h1 className="truncate text-2xl font-bold text-foreground">{quote?.numero}</h1>
+                <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button className="rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring" title="Changer le statut">
+                        <Badge
+                          variant={config.variant}
+                          className="h-6 cursor-pointer px-2.5 text-[12px] transition hover:brightness-110"
+                        >
+                          {config.label}
                         </Badge>
-                        {option.value === quote?.status && <span className="ml-auto text-xs">✓</span>}
-                      </DropdownMenuItem>
-                    );
-                  })}
-                </DropdownMenuContent>
-              </DropdownMenu>
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="w-48 p-1">
+                      {statusOptions.map((option) => {
+                        const optionConfig = statusConfig[option.value];
+                        return (
+                          <DropdownMenuItem
+                            key={option.value}
+                            onClick={() => handleStatusChange(option.value)}
+                            className={cn(
+                              'my-0.5 rounded text-[13px] font-medium',
+                              STATUS_TONE_CLASSES[optionConfig.variant],
+                              option.value === quote?.status && 'ring-2 ring-inset ring-foreground/40'
+                            )}
+                          >
+                            {option.label}
+                            {option.value === quote?.status && <span className="ml-auto text-xs">✓</span>}
+                          </DropdownMenuItem>
+                        );
+                      })}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                  {quote?.client?.nom && <span className="truncate">{quote.client.nom}</span>}
+                </div>
+              </div>
             </div>
             <div className="flex items-center gap-2">
               <Button variant="secondary" onClick={handleEdit}>
@@ -231,7 +243,8 @@ export function QuoteDetailTab({ quoteId }: QuoteDetailTabProps) {
               <Button
                 variant="ghost"
                 onClick={() => setDeleteDialogOpen(true)}
-                className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                aria-label="Supprimer le devis"
+                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
               >
                 <Trash2 className="h-4 w-4" />
               </Button>
@@ -240,8 +253,8 @@ export function QuoteDetailTab({ quoteId }: QuoteDetailTabProps) {
         </div>
 
         {/* Actions + Send History */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-          <div className="lg:col-span-2">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+          <ListCard className="p-5 lg:col-span-2">
             <DocumentActions
               type="quote"
               id={quoteId}
@@ -250,14 +263,14 @@ export function QuoteDetailTab({ quoteId }: QuoteDetailTabProps) {
               clientId={quote?.client_id}
               documentTitle={quote?.numero || 'Devis'}
             />
-          </div>
-          <div className="bg-white border border-gray-200 rounded-lg p-4">
-            <h3 className="text-sm font-medium text-gray-900 mb-3">Envois</h3>
+          </ListCard>
+          <ListCard className="flex flex-col gap-3 p-5">
+            <h2 className="text-[15px] font-semibold text-foreground">Envois</h2>
             <SendHistory resourceType="quote" resourceId={quoteId} />
-          </div>
+          </ListCard>
         </div>
 
-        {/* Preview */}
+        {/* Preview (frozen PDF template: rendered as is) */}
         <DocumentPreview
           type="quote"
           documentId={quoteId}

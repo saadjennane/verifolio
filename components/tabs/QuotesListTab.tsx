@@ -1,11 +1,12 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { formatAmount } from '@/lib/utils/currency';
 import { createClient } from '@/lib/supabase/client';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { useRefreshTrigger } from '@/lib/hooks/useRefreshTrigger';
-import { Button, Badge } from '@/components/ui';
+import { Button } from '@/components/ui';
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
+import { ListCard, NameAvatar, StatusCell, TitleCell, formatMoney, formatShortDate } from '@/components/ui/list-kit';
 import type { QuoteStatus } from '@/lib/supabase/types';
 import { QUOTE_STATUSES, statusConfig as toConfig, getQuoteDisplayStatus } from '@/lib/constants/statuses';
 
@@ -52,7 +53,7 @@ export function QuotesListTab() {
   // Écouter les triggers de refresh depuis le chat
   useRefreshTrigger('quotes', fetchQuotes);
 
-  const handleQuoteClick = (e: React.MouseEvent, quote: Quote) => {
+  const handleQuoteClick = (e: React.MouseEvent | React.KeyboardEvent, quote: Quote) => {
     const permanent = e.ctrlKey || e.metaKey;
     openTab(
       {
@@ -86,60 +87,82 @@ export function QuotesListTab() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
-      </div>
+      <div className="flex h-full items-center justify-center text-muted-foreground">Chargement…</div>
     );
   }
 
   return (
-    <div className="h-full overflow-auto p-6">
-      <div className="max-w-4xl mx-auto">
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-8 py-8">
         {/* Header */}
-        <div className="flex items-center justify-between mb-6">
-          <h1 className="text-2xl font-bold text-gray-900">Devis</h1>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-2xl font-bold text-foreground">Devis</h1>
+            <p className="text-sm text-muted-foreground">
+              {quotes.length} devis
+            </p>
+          </div>
           <Button onClick={handleNewQuote}>Nouveau devis</Button>
         </div>
 
         {/* Liste */}
         {quotes.length > 0 ? (
-          <div className="bg-white rounded-lg border border-gray-200 divide-y divide-gray-200">
-            {quotes.map((quote) => {
-              const config = statusConfig[getQuoteDisplayStatus(quote)] || statusConfig.brouillon;
-              return (
-                <button
-                  key={quote.id}
-                  onClick={(e) => handleQuoteClick(e, quote)}
-                  onDoubleClick={() => handleQuoteDoubleClick(quote)}
-                  className="w-full block p-4 hover:bg-gray-50 transition-colors text-left"
-                >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-gray-900">{quote.numero}</span>
-                        <Badge variant={config.variant}>{config.label}</Badge>
-                      </div>
-                      <p className="text-sm text-gray-500 mt-1">
-                        {quote.client?.nom || 'Client inconnu'} — {quote.date_emission}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-medium text-gray-900">
-                        {formatAmount(quote.total_ttc)} {quote.devise}
-                      </p>
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+          <ListCard>
+            <Table className="table-fixed">
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="w-[24%]">Devis</TableHead>
+                  <TableHead>Client</TableHead>
+                  <TableHead className="w-32 text-center">Statut</TableHead>
+                  <TableHead className="w-28 text-right">Émis le</TableHead>
+                  <TableHead className="w-36 text-right">Montant TTC</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {quotes.map((quote) => {
+                  const config = statusConfig[getQuoteDisplayStatus(quote)] || statusConfig.brouillon;
+                  return (
+                    <TableRow
+                      key={quote.id}
+                      tabIndex={0}
+                      onClick={(e) => handleQuoteClick(e, quote)}
+                      onDoubleClick={() => handleQuoteDoubleClick(quote)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleQuoteClick(e, quote);
+                        }
+                      }}
+                      className="cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+                    >
+                      <TableCell>
+                        <TitleCell title={quote.numero} />
+                      </TableCell>
+                      <TableCell>
+                        {quote.client?.nom ? (
+                          <NameAvatar name={quote.client.nom} />
+                        ) : (
+                          <span className="text-muted-foreground">Client inconnu</span>
+                        )}
+                      </TableCell>
+                      <StatusCell tone={config.variant} label={config.label} />
+                      <TableCell className="text-right text-muted-foreground">{formatShortDate(quote.date_emission)}</TableCell>
+                      <TableCell className="text-right font-medium tabular-nums text-foreground">
+                        {formatMoney(quote.total_ttc, quote.devise)}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </ListCard>
         ) : (
-          <div className="bg-white rounded-lg border border-gray-200 p-8 text-center">
-            <p className="text-gray-500 mb-4">Aucun devis pour le moment</p>
+          <ListCard className="flex flex-col items-center gap-4 p-8 text-center">
+            <p className="text-muted-foreground">Aucun devis pour le moment</p>
             <Button variant="secondary" onClick={handleNewQuote}>
               Créer votre premier devis
             </Button>
-          </div>
+          </ListCard>
         )}
       </div>
     </div>

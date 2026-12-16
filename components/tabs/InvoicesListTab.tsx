@@ -1,13 +1,14 @@
 'use client';
 
 import { useOverdueDelayDays } from '@/lib/hooks/useOverdueDelayDays';
-import { formatAmount } from '@/lib/utils/currency';
 
 import { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { useRefreshTrigger } from '@/lib/hooks/useRefreshTrigger';
-import { Button, Badge } from '@/components/ui';
+import { Button } from '@/components/ui';
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
+import { ListCard, NameAvatar, StatusCell, TitleCell, formatMoney, formatShortDate } from '@/components/ui/list-kit';
 import type { InvoiceStatus } from '@/lib/supabase/types';
 import { INVOICE_STATUSES, statusConfig as toConfig, getInvoiceDisplayStatus } from '@/lib/constants/statuses';
 
@@ -57,7 +58,7 @@ export function InvoicesListTab() {
   // Écouter les triggers de refresh depuis le chat
   useRefreshTrigger('invoices', fetchInvoices);
 
-  const handleInvoiceClick = (e: React.MouseEvent, invoice: Invoice) => {
+  const handleInvoiceClick = (e: React.MouseEvent | React.KeyboardEvent, invoice: Invoice) => {
     const permanent = e.ctrlKey || e.metaKey;
     openTab(
       {
@@ -91,65 +92,86 @@ export function InvoicesListTab() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
-      </div>
+      <div className="flex h-full items-center justify-center text-muted-foreground">Chargement…</div>
     );
   }
 
   return (
-    <div className="h-full overflow-auto p-6">
-      <div className="max-w-4xl mx-auto">
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-8 py-8">
         {/* Header */}
-        <div className="flex items-center justify-between mb-6">
-          <h1 className="text-2xl font-bold text-gray-900">Factures</h1>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-2xl font-bold text-foreground">Factures</h1>
+            <p className="text-sm text-muted-foreground">
+              {invoices.length} facture{invoices.length > 1 ? 's' : ''}
+            </p>
+          </div>
           <Button onClick={handleNewInvoice}>Nouvelle facture</Button>
         </div>
 
         {/* Liste */}
         {invoices.length > 0 ? (
-          <div className="bg-white rounded-lg border border-gray-200 divide-y divide-gray-200">
-            {invoices.map((invoice) => {
-              const config = statusConfig[getInvoiceDisplayStatus(invoice, overdueDays)] || statusConfig.brouillon;
-              return (
-                <button
-                  key={invoice.id}
-                  onClick={(e) => handleInvoiceClick(e, invoice)}
-                  onDoubleClick={() => handleInvoiceDoubleClick(invoice)}
-                  className="w-full block p-4 hover:bg-gray-50 transition-colors text-left"
-                >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-gray-900">{invoice.numero}</span>
-                        <Badge variant={config.variant}>{config.label}</Badge>
-                      </div>
-                      <p className="text-sm text-gray-500 mt-1">
-                        {invoice.client?.nom || 'Client inconnu'} — {invoice.date_emission}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-medium text-gray-900">
-                        {formatAmount(invoice.total_ttc)} {invoice.devise}
-                      </p>
-                      {invoice.date_echeance && invoice.status !== 'payee' && (
-                        <p className="text-xs text-gray-400">
-                          Échéance: {invoice.date_echeance}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+          <ListCard>
+            <Table className="table-fixed">
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="w-[22%]">Facture</TableHead>
+                  <TableHead>Client</TableHead>
+                  <TableHead className="w-32 text-center">Statut</TableHead>
+                  <TableHead className="w-28 text-right">Émise le</TableHead>
+                  <TableHead className="w-28 text-right">Échéance</TableHead>
+                  <TableHead className="w-36 text-right">Montant TTC</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {invoices.map((invoice) => {
+                  const config = statusConfig[getInvoiceDisplayStatus(invoice, overdueDays)] || statusConfig.brouillon;
+                  return (
+                    <TableRow
+                      key={invoice.id}
+                      tabIndex={0}
+                      onClick={(e) => handleInvoiceClick(e, invoice)}
+                      onDoubleClick={() => handleInvoiceDoubleClick(invoice)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleInvoiceClick(e, invoice);
+                        }
+                      }}
+                      className="cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+                    >
+                      <TableCell>
+                        <TitleCell title={invoice.numero} />
+                      </TableCell>
+                      <TableCell>
+                        {invoice.client?.nom ? (
+                          <NameAvatar name={invoice.client.nom} />
+                        ) : (
+                          <span className="text-muted-foreground">Client inconnu</span>
+                        )}
+                      </TableCell>
+                      <StatusCell tone={config.variant} label={config.label} />
+                      <TableCell className="text-right text-muted-foreground">{formatShortDate(invoice.date_emission)}</TableCell>
+                      <TableCell className="text-right text-muted-foreground">
+                        {invoice.date_echeance && invoice.status !== 'payee' ? formatShortDate(invoice.date_echeance) : '—'}
+                      </TableCell>
+                      <TableCell className="text-right font-medium tabular-nums text-foreground">
+                        {formatMoney(invoice.total_ttc, invoice.devise)}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </ListCard>
         ) : (
-          <div className="bg-white rounded-lg border border-gray-200 p-8 text-center">
-            <p className="text-gray-500 mb-4">Aucune facture pour le moment</p>
+          <ListCard className="flex flex-col items-center gap-4 p-8 text-center">
+            <p className="text-muted-foreground">Aucune facture pour le moment</p>
             <Button variant="secondary" onClick={handleNewInvoice}>
               Créer votre première facture
             </Button>
-          </div>
+          </ListCard>
         )}
       </div>
     </div>

@@ -11,6 +11,7 @@ import { StampedDocumentUploader } from '@/components/invoices/StampedDocumentUp
 import { Badge, Button } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { formatCurrency } from '@/lib/utils/currency';
+import { InitialsAvatar, ListCard } from '@/components/ui/list-kit';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,7 +21,8 @@ import {
 import type { InvoiceStatus, InvoiceWithClientAndItems, Company } from '@/lib/supabase/types';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 import { netToCollect, toVatWithholdingRate, vatWithholdingAmount, VAT_WITHHOLDING_LABEL } from '@/lib/invoices/vatWithholding';
-import { INVOICE_STATUSES, statusConfig as toConfig, getInvoiceDisplayStatus } from '@/lib/constants/statuses';
+import { INVOICE_STATUSES, STATUS_TONE_CLASSES, STATUS_TONE_TEXT, statusConfig as toConfig, getInvoiceDisplayStatus } from '@/lib/constants/statuses';
+import { cn } from '@/lib/utils';
 import { normalizeDelayDays } from '@/lib/invoices/overdue';
 import { PaymentsManager } from '@/components/payments/PaymentsManager';
 
@@ -32,9 +34,9 @@ const statusConfig = toConfig(INVOICE_STATUSES);
 
 const statusOptions: { value: InvoiceStatus; label: string }[] = [
   { value: 'brouillon', label: 'Brouillon' },
-  { value: 'envoyee', label: 'Envoyee' },
-  { value: 'payee', label: 'Payee' },
-  { value: 'annulee', label: 'Annulee' },
+  { value: 'envoyee', label: 'Envoyée' },
+  { value: 'payee', label: 'Payée' },
+  { value: 'annulee', label: 'Annulée' },
 ];
 
 interface PaymentSummary {
@@ -189,22 +191,24 @@ export function InvoiceDetailTab({ invoiceId }: InvoiceDetailTabProps) {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
-      </div>
+      <div className="flex h-full items-center justify-center text-muted-foreground">Chargement…</div>
     );
   }
 
   if (notFound) {
     return (
-      <div className="flex flex-col items-center justify-center h-full text-gray-500">
-        <p className="text-lg mb-4">Facture non trouvee</p>
-        <button
-          onClick={handleBackToDocuments}
-          className="text-blue-600 hover:text-blue-700"
-        >
-          Retour aux factures
-        </button>
+      <div className="h-full overflow-auto">
+        <div className="mx-auto max-w-5xl px-8 py-8">
+          <ListCard className="flex flex-col items-center gap-4 p-8 text-center">
+            <p className="text-lg text-muted-foreground">Facture non trouvée</p>
+            <button
+              onClick={handleBackToDocuments}
+              className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Retour aux factures
+            </button>
+          </ListCard>
+        </div>
       </div>
     );
   }
@@ -217,52 +221,67 @@ export function InvoiceDetailTab({ invoiceId }: InvoiceDetailTabProps) {
   const remaining = paymentSummary?.remaining ?? amountDue;
   const totalPaid = paymentSummary?.total_paid ?? 0;
 
+  const sectionTitle = (label: string, bar?: string) => (
+    <div className="flex flex-wrap items-center gap-3">
+      {bar && <span aria-hidden="true" className={`h-5 w-1 rounded-full ${bar}`} />}
+      <h2 className="text-[15px] font-semibold text-foreground">{label}</h2>
+    </div>
+  );
+
   return (
-    <div className="h-full overflow-auto p-6">
-      <div className="max-w-4xl mx-auto">
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-5xl flex-col gap-8 px-8 py-8">
         {/* Header */}
-        <div className="mb-6">
+        <div className="flex flex-col gap-4">
           <button
             onClick={handleBackToDocuments}
-            className="text-sm text-gray-500 hover:text-gray-700"
+            className="w-fit text-sm text-muted-foreground hover:text-foreground"
           >
             ← Retour aux factures
           </button>
-          <div className="flex items-center justify-between mt-2">
-            <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-bold text-gray-900">{invoice?.numero}</h1>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button className="focus:outline-none">
-                    <Badge
-                      variant={config.variant}
-                      className="cursor-pointer hover:opacity-80 transition-opacity"
-                    >
-                      {config.label}
-                    </Badge>
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent>
-                  {statusOptions.map((option) => {
-                    const optionConfig = statusConfig[option.value];
-                    return (
-                      <DropdownMenuItem
-                        key={option.value}
-                        onClick={() => handleStatusChange(option.value)}
-                        className={option.value === invoice?.status ? 'bg-muted' : ''}
-                      >
-                        <Badge variant={optionConfig.variant} className="mr-2">
-                          {option.label}
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-4">
+              <InitialsAvatar name={invoice?.client?.nom || invoice?.numero || 'Facture'} size="lg" />
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <h1 className="truncate text-2xl font-bold text-foreground">{invoice?.numero}</h1>
+                <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button className="rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring" title="Changer le statut">
+                        <Badge
+                          variant={config.variant}
+                          className="h-6 cursor-pointer px-2.5 text-[12px] transition hover:brightness-110"
+                        >
+                          {config.label}
                         </Badge>
-                        {option.value === invoice?.status && <span className="ml-auto text-xs">✓</span>}
-                      </DropdownMenuItem>
-                    );
-                  })}
-                </DropdownMenuContent>
-              </DropdownMenu>
-              {invoice?.stamped_document_url && (
-                <Badge variant="green">Cachetee</Badge>
-              )}
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="w-48 p-1">
+                      {statusOptions.map((option) => {
+                        const optionConfig = statusConfig[option.value];
+                        return (
+                          <DropdownMenuItem
+                            key={option.value}
+                            onClick={() => handleStatusChange(option.value)}
+                            className={cn(
+                              'my-0.5 rounded text-[13px] font-medium',
+                              STATUS_TONE_CLASSES[optionConfig.variant],
+                              option.value === invoice?.status && 'ring-2 ring-inset ring-foreground/40'
+                            )}
+                          >
+                            {option.label}
+                            {option.value === invoice?.status && <span className="ml-auto text-xs">✓</span>}
+                          </DropdownMenuItem>
+                        );
+                      })}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                  {invoice?.stamped_document_url && (
+                    <Badge variant="green" className="h-6 px-2.5 text-[12px]">Cachetée</Badge>
+                  )}
+                  {invoice?.client?.nom && <span className="truncate">{invoice.client.nom}</span>}
+                </div>
+              </div>
             </div>
             <div className="flex items-center gap-2">
               <Button variant="secondary" onClick={handleEdit}>
@@ -271,7 +290,8 @@ export function InvoiceDetailTab({ invoiceId }: InvoiceDetailTabProps) {
               <Button
                 variant="ghost"
                 onClick={() => setDeleteDialogOpen(true)}
-                className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                aria-label="Supprimer la facture"
+                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
               >
                 <Trash2 className="h-4 w-4" />
               </Button>
@@ -280,101 +300,103 @@ export function InvoiceDetailTab({ invoiceId }: InvoiceDetailTabProps) {
         </div>
 
         {/* Payment Summary Card */}
-        <div className="bg-white border border-gray-200 rounded-lg p-4 mb-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-500">Total TTC</p>
-              <p className="text-lg font-semibold text-gray-900">
-                {formatCurrency(invoice?.total_ttc || 0, currency)}
-              </p>
-              {withholdingRate > 0 && (
-                <p className="text-xs text-gray-500 mt-1">
-                  Retenue TVA {withholdingRate} % : − {formatCurrency(withheld, currency)}
-                  <br />
-                  Net à percevoir : <span className="font-medium text-gray-700">{formatCurrency(amountDue, currency)}</span>
-                </p>
-              )}
-            </div>
-            <div className="text-center">
-              <p className="text-sm text-gray-500">Encaisse</p>
-              <p className="text-lg font-semibold text-green-600">
-                {formatCurrency(totalPaid, currency)}
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="text-sm text-gray-500">Restant du</p>
-              <p className={`text-xl font-bold ${remaining > 0 ? 'text-orange-600' : 'text-green-600'}`}>
-                {formatCurrency(remaining, currency)}
-              </p>
-            </div>
+        <ListCard className="grid grid-cols-1 divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <div className="flex flex-col gap-0.5 p-5">
+            <span className="text-xs text-muted-foreground">Total TTC</span>
+            <span className="text-lg font-semibold tabular-nums text-foreground">
+              {formatCurrency(invoice?.total_ttc || 0, currency)}
+            </span>
+            {withholdingRate > 0 && (
+              <span className="text-xs text-muted-foreground">
+                Retenue TVA {withholdingRate} % : − {formatCurrency(withheld, currency)}
+                <br />
+                Net à percevoir : <span className="font-medium text-foreground">{formatCurrency(amountDue, currency)}</span>
+              </span>
+            )}
           </div>
-        </div>
+          <div className="flex flex-col gap-0.5 p-5">
+            <span className="text-xs text-muted-foreground">Encaissé</span>
+            <span className={`text-lg font-semibold tabular-nums ${STATUS_TONE_TEXT.done}`}>
+              {formatCurrency(totalPaid, currency)}
+            </span>
+          </div>
+          <div className="flex flex-col gap-0.5 p-5">
+            <span className="text-xs text-muted-foreground">Restant dû</span>
+            <span className={`text-xl font-bold tabular-nums ${remaining > 0 ? STATUS_TONE_TEXT.progress : STATUS_TONE_TEXT.done}`}>
+              {formatCurrency(remaining, currency)}
+            </span>
+          </div>
+        </ListCard>
 
         {/* Paiements enregistrés : modification et suppression */}
-        <div className="mb-6 flex flex-col gap-3">
-          <h3 className="text-sm font-medium text-foreground">Paiements</h3>
+        <section className="flex flex-col gap-3">
+          {sectionTitle('Paiements', 'bg-[#00c875]')}
           <PaymentsManager
             filters={[{ invoice_id: invoiceId }]}
             currency={currency}
             onChanged={fetchPaymentSummary}
             reloadKey={paymentSummary?.total_paid}
           />
-        </div>
+        </section>
 
         {/* Stamped Document Section */}
-        <div className="bg-white border border-gray-200 rounded-lg p-4 mb-6">
-          <h3 className="text-sm font-medium text-gray-900 mb-3">Facture Cachetee</h3>
-          <StampedDocumentUploader
-            invoiceId={invoiceId}
-            stampedDocumentUrl={invoice?.stamped_document_url || null}
-            onUploadComplete={() => {
-              // Refresh invoice data
-              const supabase = createClient();
-              supabase
-                .from('invoices')
-                .select('stamped_document_url')
-                .eq('id', invoiceId)
-                .single()
-                .then(({ data }) => {
-                  if (data && invoice) {
-                    setInvoice({ ...invoice, stamped_document_url: data.stamped_document_url });
-                  }
-                });
-            }}
-          />
-        </div>
-
-        {/* VAT withholding certificate (client keeps the VAT and pays it to the DGI) */}
-        {withholdingRate > 0 && (
-          <div className="bg-white border border-gray-200 rounded-lg p-4 mb-6">
-            <h3 className="text-sm font-medium text-gray-900 mb-1">{VAT_WITHHOLDING_LABEL} ({withholdingRate} %)</h3>
-            <p className="text-xs text-gray-500 mb-3">
-              Le client verse {formatCurrency(withheld, currency)} de TVA à la DGI. Son attestation de retenue
-              permet de déduire ce montant de votre déclaration de TVA.
-            </p>
+        <section className="flex flex-col gap-3">
+          {sectionTitle('Facture cachetée')}
+          <ListCard className="p-5">
             <StampedDocumentUploader
-              kind="vat-certificate"
               invoiceId={invoiceId}
-              stampedDocumentUrl={invoice?.vat_withholding_certificate_url || null}
+              stampedDocumentUrl={invoice?.stamped_document_url || null}
               onUploadComplete={() => {
-                createClient()
+                // Refresh invoice data
+                const supabase = createClient();
+                supabase
                   .from('invoices')
-                  .select('vat_withholding_certificate_url')
+                  .select('stamped_document_url')
                   .eq('id', invoiceId)
                   .single()
                   .then(({ data }) => {
                     if (data && invoice) {
-                      setInvoice({ ...invoice, vat_withholding_certificate_url: data.vat_withholding_certificate_url });
+                      setInvoice({ ...invoice, stamped_document_url: data.stamped_document_url });
                     }
                   });
               }}
             />
-          </div>
+          </ListCard>
+        </section>
+
+        {/* VAT withholding certificate (client keeps the VAT and pays it to the DGI) */}
+        {withholdingRate > 0 && (
+          <section className="flex flex-col gap-3">
+            {sectionTitle(`${VAT_WITHHOLDING_LABEL} (${withholdingRate} %)`, 'bg-[#fdab3d]')}
+            <ListCard className="flex flex-col gap-3 p-5">
+              <p className="text-sm text-muted-foreground">
+                Le client verse {formatCurrency(withheld, currency)} de TVA à la DGI. Son attestation de retenue
+                permet de déduire ce montant de votre déclaration de TVA.
+              </p>
+              <StampedDocumentUploader
+                kind="vat-certificate"
+                invoiceId={invoiceId}
+                stampedDocumentUrl={invoice?.vat_withholding_certificate_url || null}
+                onUploadComplete={() => {
+                  createClient()
+                    .from('invoices')
+                    .select('vat_withholding_certificate_url')
+                    .eq('id', invoiceId)
+                    .single()
+                    .then(({ data }) => {
+                      if (data && invoice) {
+                        setInvoice({ ...invoice, vat_withholding_certificate_url: data.vat_withholding_certificate_url });
+                      }
+                    });
+                }}
+              />
+            </ListCard>
+          </section>
         )}
 
         {/* Actions + Send History */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-          <div className="lg:col-span-2">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+          <ListCard className="p-5 lg:col-span-2">
             <DocumentActions
               type="invoice"
               id={invoiceId}
@@ -386,14 +408,14 @@ export function InvoiceDetailTab({ invoiceId }: InvoiceDetailTabProps) {
               currency={currency}
               onPaymentAdded={handlePaymentAdded}
             />
-          </div>
-          <div className="bg-white border border-gray-200 rounded-lg p-4">
-            <h3 className="text-sm font-medium text-gray-900 mb-3">Envois</h3>
+          </ListCard>
+          <ListCard className="flex flex-col gap-3 p-5">
+            <h2 className="text-[15px] font-semibold text-foreground">Envois</h2>
             <SendHistory resourceType="invoice" resourceId={invoiceId} />
-          </div>
+          </ListCard>
         </div>
 
-        {/* Preview */}
+        {/* Preview (frozen PDF template: rendered as is) */}
         <DocumentPreview
           type="invoice"
           documentId={invoiceId}
