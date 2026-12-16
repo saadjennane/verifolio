@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { useTheme } from 'next-themes';
 import type { TabType } from '@/lib/types/tabs';
+import { useHiddenMenus } from '@/lib/navigation/use-hidden-menus';
 
 interface NavItem {
   type: TabType;
@@ -121,6 +122,8 @@ export function MobileSidebarDrawer() {
     return () => document.removeEventListener('keydown', handleEscape);
   }, [mobileSidebarOpen, setMobileSidebarOpen]);
 
+  const hiddenMenus = useHiddenMenus();
+
   // Bloquer le scroll du body quand ouvert
   useEffect(() => {
     if (mobileSidebarOpen) {
@@ -220,7 +223,7 @@ export function MobileSidebarDrawer() {
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto py-4 px-3">
           <div className="space-y-1">
-            {navItems.map((item) => {
+            {navItems.filter((item) => !hiddenMenus.includes(item.type)).map((item) => {
               const isActive = getIsActive(item);
               return (
                 <button

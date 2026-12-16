@@ -18,7 +18,7 @@ import {
   DropdownMenuLabel,
 } from '@/components/ui/dropdown-menu';
 import { SettingsCompletionWidget } from '@/components/settings/SettingsCompletionWidget';
-import { DEFAULT_HIDDEN_MENUS, MENU_VISIBILITY_EVENT } from '@/lib/navigation/sidebar-menu';
+import { useHiddenMenus } from '@/lib/navigation/use-hidden-menus';
 
 interface NavItem {
   type: TabType;
@@ -163,20 +163,7 @@ export function Sidebar() {
   }, []);
 
   // Menus cachés (Paramètres → Navigation)
-  const [hiddenMenus, setHiddenMenus] = useState<string[]>(DEFAULT_HIDDEN_MENUS);
-  useEffect(() => {
-    const load = () => {
-      fetch('/api/navigation/visibility')
-        .then((r) => (r.ok ? r.json() : null))
-        .then((json) => {
-          if (Array.isArray(json?.hidden)) setHiddenMenus(json.hidden);
-        })
-        .catch(() => {});
-    };
-    load();
-    window.addEventListener(MENU_VISIBILITY_EVENT, load);
-    return () => window.removeEventListener(MENU_VISIBILITY_EVENT, load);
-  }, []);
+  const hiddenMenus = useHiddenMenus();
 
   const handleLogout = async () => {
     const supabase = createClient();
