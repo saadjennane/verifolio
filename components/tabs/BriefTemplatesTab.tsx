@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { appConfirm } from '@/lib/ui/dialogs';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { Button, Badge, Input } from '@/components/ui';
+import { InitialsAvatar, ListCard } from '@/components/ui/list-kit';
 import type { BriefTemplate } from '@/lib/briefs/types';
 
 export function BriefTemplatesTab() {
@@ -195,33 +196,33 @@ export function BriefTemplatesTab() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
       </div>
     );
   }
 
   return (
-    <div className="h-full overflow-auto p-6">
-      <div className="max-w-4xl mx-auto">
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-5xl flex-col gap-8 px-8 py-8">
         {/* Header */}
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-4">
             <button
               onClick={() => openTab({
                 type: 'documents',
                 path: '/documents?tab=briefs',
                 title: 'Documents',
               }, true)}
-              className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               title="Retour aux briefs"
             >
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
               </svg>
             </button>
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">Templates de briefs</h1>
-              <p className="text-sm text-gray-500 mt-1">
+            <div className="flex min-w-0 flex-col gap-1">
+              <h1 className="text-2xl font-bold text-foreground">Templates de briefs</h1>
+              <p className="text-sm text-muted-foreground">
                 Gerez vos templates pour creer des briefs rapidement.
               </p>
             </div>
@@ -232,11 +233,11 @@ export function BriefTemplatesTab() {
         </div>
 
         {error && (
-          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm flex items-center justify-between">
+          <div className="flex items-center justify-between rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
             <span>{error}</span>
             <button
               onClick={() => setError('')}
-              className="text-red-500 hover:text-red-700"
+              className="text-destructive/70 hover:text-destructive"
             >
               x
             </button>
@@ -245,15 +246,21 @@ export function BriefTemplatesTab() {
 
         {/* Templates List */}
         {templates.length > 0 ? (
-          <div className="bg-white rounded-lg border border-gray-200 divide-y divide-gray-200">
+          <section className="flex flex-col gap-3">
+          <div className="flex items-center gap-3">
+            <span aria-hidden="true" className="h-5 w-1 rounded-full bg-[#0067d6]" />
+            <h2 className="text-[15px] font-semibold text-foreground">Templates</h2>
+            <span className="text-[13px] text-muted-foreground">{templates.length}</span>
+          </div>
+          <ListCard className="divide-y divide-border">
             {templates.map((template) => (
               <div
                 key={template.id}
-                className="p-4 hover:bg-gray-50 transition-colors"
+                className="px-5 py-4 transition-colors hover:bg-muted/50"
               >
                 {editingId === template.id ? (
                   // Edit mode
-                  <div className="space-y-3">
+                  <div className="flex flex-col gap-3">
                     <Input
                       label="Nom"
                       value={editName}
@@ -282,13 +289,13 @@ export function BriefTemplatesTab() {
                   // View mode
                   <div className="flex items-center justify-between">
                     <div
-                      className="flex items-center gap-3 flex-1 min-w-0 cursor-pointer"
+                      className="flex min-w-0 flex-1 cursor-pointer items-center gap-3"
                       onClick={() => openTemplateEditor(template)}
                     >
-                      <div className="w-4 h-4 rounded-full bg-blue-500 flex-shrink-0" />
-                      <div className="min-w-0">
+                      <InitialsAvatar name={template.name} />
+                      <div className="flex min-w-0 flex-col gap-0.5">
                         <div className="flex items-center gap-2">
-                          <span className="font-medium text-gray-900 truncate">
+                          <span className="truncate font-medium text-foreground">
                             {template.name}
                           </span>
                           {template.is_default && (
@@ -296,53 +303,53 @@ export function BriefTemplatesTab() {
                           )}
                         </div>
                         {template.description && (
-                          <p className="text-sm text-gray-500 truncate">
+                          <p className="truncate text-xs text-muted-foreground">
                             {template.description}
                           </p>
                         )}
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1 flex-shrink-0 ml-4">
+                    <div className="ml-4 flex flex-shrink-0 items-center gap-1">
                       {!template.is_default && (
                         <button
                           onClick={() => handleSetDefault(template.id)}
-                          className="p-2 text-gray-400 hover:text-yellow-600 hover:bg-yellow-50 rounded-lg transition-colors"
+                          className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-[#fdab3d]/10 hover:text-[#fdab3d]"
                           title="Definir par defaut"
                         >
-                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
                           </svg>
                         </button>
                       )}
                       <button
                         onClick={() => openTemplateEditor(template)}
-                        className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                        className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
                         title="Editer les questions"
                       >
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                         </svg>
                       </button>
                       <button
                         onClick={() => startEditing(template)}
-                        className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                        className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                         title="Modifier le nom"
                       >
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                         </svg>
                       </button>
                       <button
                         onClick={() => handleDuplicate(template.id)}
                         disabled={duplicatingId === template.id}
-                        className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors disabled:opacity-50"
+                        className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary disabled:opacity-50"
                         title="Dupliquer"
                       >
                         {duplicatingId === template.id ? (
-                          <div className="w-4 h-4 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
+                          <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
                         ) : (
-                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
                           </svg>
                         )}
@@ -350,13 +357,13 @@ export function BriefTemplatesTab() {
                       <button
                         onClick={() => handleDelete(template.id)}
                         disabled={deletingId === template.id}
-                        className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
+                        className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
                         title="Supprimer"
                       >
                         {deletingId === template.id ? (
-                          <div className="w-4 h-4 border-2 border-red-400 border-t-transparent rounded-full animate-spin" />
+                          <div className="h-4 w-4 animate-spin rounded-full border-2 border-destructive border-t-transparent" />
                         ) : (
-                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                           </svg>
                         )}
@@ -366,12 +373,13 @@ export function BriefTemplatesTab() {
                 )}
               </div>
             ))}
-          </div>
+          </ListCard>
+          </section>
         ) : (
           // Empty state
-          <div className="bg-white rounded-lg border border-gray-200 p-8 text-center">
+          <ListCard className="flex flex-col items-center p-8 text-center">
             <svg
-              className="w-12 h-12 mx-auto text-gray-300 mb-4"
+              className="mb-4 h-12 w-12 text-muted-foreground/50"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -383,14 +391,14 @@ export function BriefTemplatesTab() {
                 d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
               />
             </svg>
-            <p className="text-gray-500 mb-4">Aucun template de brief pour le moment</p>
-            <p className="text-sm text-gray-400 mb-6">
+            <p className="mb-2 text-foreground">Aucun template de brief pour le moment</p>
+            <p className="mb-6 text-sm text-muted-foreground">
               Creez votre premier template pour commencer a utiliser les briefs.
             </p>
             <Button onClick={handleCreate} loading={isCreating}>
               Creer un template
             </Button>
-          </div>
+          </ListCard>
         )}
       </div>
     </div>

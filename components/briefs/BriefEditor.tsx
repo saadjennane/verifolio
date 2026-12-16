@@ -307,20 +307,20 @@ export function BriefEditor({ brief, onSave, onSend, onClose }: BriefEditorProps
   // Preview modal with client view
   if (showPreview) {
     return (
-      <div className="h-full flex flex-col bg-gray-100">
+      <div className="h-full flex flex-col bg-muted">
         {/* Preview header */}
-        <div className="bg-white border-b border-gray-200 px-6 py-4">
+        <div className="bg-card border-b border-border px-8 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <button
                 onClick={() => setShowPreview(false)}
-                className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg"
+                className="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg"
               >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                 </svg>
               </button>
-              <span className="text-sm font-medium text-gray-700">Apercu client</span>
+              <h1 className="text-[15px] font-semibold text-foreground">Apercu client</h1>
             </div>
             <Button onClick={() => setShowPreview(false)} variant="outline">
               Fermer l'apercu
@@ -345,16 +345,16 @@ export function BriefEditor({ brief, onSave, onSend, onClose }: BriefEditorProps
   }
 
   return (
-    <div className="h-full flex flex-col bg-gray-50">
+    <div className="h-full flex flex-col bg-muted/40">
       {/* Header */}
-      <div className="bg-white border-b border-gray-200 px-6 py-3">
+      <div className="bg-card border-b border-border px-8 py-3">
         <div className="flex items-center justify-between">
           {/* Left: Back + breadcrumb */}
           <div className="flex items-center gap-3">
             {onClose && (
               <button
                 onClick={onClose}
-                className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg"
+                className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg"
               >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -362,13 +362,13 @@ export function BriefEditor({ brief, onSave, onSend, onClose }: BriefEditorProps
               </button>
             )}
             <div className="flex items-center gap-2 text-sm">
-              <span className="text-gray-500">Briefs</span>
-              <span className="text-gray-300">/</span>
-              <span className="text-gray-900 font-medium truncate max-w-[200px]">
+              <span className="text-muted-foreground">Briefs</span>
+              <span className="text-muted-foreground/60">/</span>
+              <span className="text-foreground font-semibold truncate max-w-[200px]">
                 {title || 'Sans titre'}
               </span>
             </div>
-            <Badge variant={BRIEF_STATUS_VARIANTS[brief.status]}>
+            <Badge variant={BRIEF_STATUS_VARIANTS[brief.status]} className="h-6 px-2.5 text-[12px]">
               {BRIEF_STATUS_LABELS[brief.status]}
             </Badge>
           </div>
@@ -380,24 +380,24 @@ export function BriefEditor({ brief, onSave, onSend, onClose }: BriefEditorProps
               <div className="flex items-center gap-1.5 text-xs">
                 {saveStatus === 'saving' && (
                   <>
-                    <div className="w-3 h-3 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
-                    <span className="text-gray-500">Enregistrement...</span>
+                    <div className="w-3 h-3 border-2 border-muted-foreground border-t-transparent rounded-full animate-spin" />
+                    <span className="text-muted-foreground">Enregistrement...</span>
                   </>
                 )}
                 {saveStatus === 'saved' && (
                   <>
-                    <svg className="w-3 h-3 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <svg className="w-3 h-3 text-[#00c875]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                     </svg>
-                    <span className="text-green-600">Enregistre</span>
+                    <span className="text-[#00c875]">Enregistre</span>
                   </>
                 )}
                 {saveStatus === 'error' && (
                   <>
-                    <svg className="w-3 h-3 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <svg className="w-3 h-3 text-destructive" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
-                    <span className="text-red-600">Erreur</span>
+                    <span className="text-destructive">Erreur</span>
                   </>
                 )}
               </div>
@@ -446,14 +446,14 @@ export function BriefEditor({ brief, onSave, onSend, onClose }: BriefEditorProps
 
         {/* Center - Brief content */}
         <div
-          className={`flex-1 overflow-auto transition-colors ${isDraggingOver ? 'bg-blue-50/50' : ''}`}
+          className={`flex-1 overflow-auto transition-colors ${isDraggingOver ? 'bg-primary/5' : ''}`}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
         >
           <div className="max-w-[650px] mx-auto py-8 px-6">
             {/* Brief header card */}
-            <div className="bg-white rounded-lg border border-gray-200 p-6 mb-6">
+            <div className="bg-card rounded-xl border border-border p-6 mb-6">
               {isEditable ? (
                 <div className="space-y-4">
                   <input
@@ -461,16 +461,16 @@ export function BriefEditor({ brief, onSave, onSend, onClose }: BriefEditorProps
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="Titre du brief"
-                    className="w-full text-xl font-semibold text-gray-900 bg-transparent border-b-2 border-transparent hover:border-gray-200 focus:border-blue-500 focus:outline-none py-1"
+                    className="w-full text-xl font-semibold text-foreground bg-transparent border-b-2 border-transparent hover:border-border focus:border-primary focus:outline-none py-1"
                   />
                   <textarea
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="Description optionnelle du brief..."
                     rows={2}
-                    className="w-full text-sm text-gray-600 bg-transparent border border-transparent hover:border-gray-200 focus:border-blue-500 focus:outline-none rounded p-2 resize-none"
+                    className="w-full text-sm text-muted-foreground bg-transparent border border-transparent hover:border-border focus:border-primary focus:outline-none rounded p-2 resize-none"
                   />
-                  <div className="flex items-center gap-4 text-xs text-gray-500">
+                  <div className="flex items-center gap-4 text-xs text-muted-foreground">
                     <span>Client: {brief.client.nom}</span>
                     <span>•</span>
                     <span>Deal: {brief.deal.title}</span>
@@ -478,11 +478,11 @@ export function BriefEditor({ brief, onSave, onSend, onClose }: BriefEditorProps
                 </div>
               ) : (
                 <div>
-                  <h1 className="text-xl font-semibold text-gray-900">{title}</h1>
+                  <h1 className="text-xl font-semibold text-foreground">{title}</h1>
                   {description && (
-                    <p className="text-sm text-gray-600 mt-2">{description}</p>
+                    <p className="text-sm text-muted-foreground mt-2">{description}</p>
                   )}
-                  <div className="flex items-center gap-4 text-xs text-gray-500 mt-4">
+                  <div className="flex items-center gap-4 text-xs text-muted-foreground mt-4">
                     <span>Client: {brief.client.nom}</span>
                     <span>•</span>
                     <span>Deal: {brief.deal.title}</span>
@@ -586,12 +586,12 @@ function BlockCatalogPanel({ onAddBlock }: BlockCatalogPanelProps) {
   };
 
   return (
-    <div className="w-56 bg-gray-50 border-r border-gray-200 p-4 overflow-y-auto flex-shrink-0">
-      <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-4 px-1">Blocs</h3>
+    <div className="w-56 bg-card border-r border-border p-4 overflow-y-auto flex-shrink-0">
+      <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-4 px-1">Blocs</h3>
 
       {/* Structure section */}
       <div className="mb-5">
-        <h4 className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-2 px-1">
+        <h4 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-2 px-1">
           Structure
         </h4>
         <div className="space-y-1">
@@ -601,12 +601,12 @@ function BlockCatalogPanel({ onAddBlock }: BlockCatalogPanelProps) {
               onClick={() => onAddBlock(type)}
               draggable
               onDragStart={(e) => handleDragStart(e, type)}
-              className="w-full flex items-center gap-3 px-2.5 py-2 text-left rounded-lg hover:bg-white hover:shadow-sm transition-all text-sm cursor-grab active:cursor-grabbing"
+              className="w-full flex items-center gap-3 px-2.5 py-2 text-left rounded-lg hover:bg-muted transition-all text-sm cursor-grab active:cursor-grabbing"
             >
-              <span className="w-8 h-8 flex items-center justify-center bg-white border border-gray-300 rounded-lg text-base font-semibold text-gray-700 shadow-sm">
+              <span className="w-8 h-8 flex items-center justify-center bg-muted border border-border rounded-lg text-base font-semibold text-foreground">
                 {QUESTION_TYPE_ICONS[type]}
               </span>
-              <span className="text-gray-700 font-medium">{QUESTION_TYPE_LABELS[type]}</span>
+              <span className="text-foreground font-medium">{QUESTION_TYPE_LABELS[type]}</span>
             </button>
           ))}
         </div>
@@ -614,7 +614,7 @@ function BlockCatalogPanel({ onAddBlock }: BlockCatalogPanelProps) {
 
       {/* Questions section */}
       <div>
-        <h4 className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-2 px-1">
+        <h4 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-2 px-1">
           Questions
         </h4>
         <div className="space-y-1">
@@ -624,19 +624,19 @@ function BlockCatalogPanel({ onAddBlock }: BlockCatalogPanelProps) {
               onClick={() => onAddBlock(type)}
               draggable
               onDragStart={(e) => handleDragStart(e, type)}
-              className="w-full flex items-center gap-3 px-2.5 py-2 text-left rounded-lg hover:bg-white hover:shadow-sm transition-all text-sm cursor-grab active:cursor-grabbing"
+              className="w-full flex items-center gap-3 px-2.5 py-2 text-left rounded-lg hover:bg-muted transition-all text-sm cursor-grab active:cursor-grabbing"
             >
-              <span className="w-8 h-8 flex items-center justify-center bg-white border border-gray-300 rounded-lg text-base font-semibold text-gray-700 shadow-sm">
+              <span className="w-8 h-8 flex items-center justify-center bg-muted border border-border rounded-lg text-base font-semibold text-foreground">
                 {QUESTION_TYPE_ICONS[type]}
               </span>
-              <span className="text-gray-700 font-medium">{QUESTION_TYPE_LABELS[type]}</span>
+              <span className="text-foreground font-medium">{QUESTION_TYPE_LABELS[type]}</span>
             </button>
           ))}
         </div>
       </div>
 
       {/* Tip */}
-      <div className="mt-5 p-3 bg-blue-50 rounded-lg text-xs text-blue-600">
+      <div className="mt-5 p-3 bg-primary/5 rounded-lg text-xs text-primary">
         Cliquez ou glissez un bloc vers le brief
       </div>
     </div>
@@ -670,7 +670,7 @@ function DropZoneIndicator({ index, isActive, isDragging, isReordering = false, 
       {isDragging && (
         <div
           className={`absolute inset-x-4 top-1/2 -translate-y-1/2 h-1 rounded transition-all ${
-            isActive ? (isReordering ? 'bg-purple-500' : 'bg-blue-500') : 'bg-transparent'
+            isActive ? (isReordering ? 'bg-[#8e4bd0]' : 'bg-primary') : 'bg-transparent'
           }`}
         />
       )}
@@ -679,7 +679,7 @@ function DropZoneIndicator({ index, isActive, isDragging, isReordering = false, 
       {!isDragging && (
         <button
           onClick={() => setShowMenu(!showMenu)}
-          className="w-6 h-6 flex items-center justify-center rounded-full bg-gray-100 text-gray-400 hover:bg-blue-100 hover:text-blue-600 transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
+          className="w-6 h-6 flex items-center justify-center rounded-full bg-muted text-muted-foreground hover:bg-primary/10 hover:text-primary transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -689,7 +689,7 @@ function DropZoneIndicator({ index, isActive, isDragging, isReordering = false, 
 
       {/* Drop here text when dragging and active */}
       {isDragging && isActive && (
-        <span className={`text-xs font-medium ${isReordering ? 'text-purple-600' : 'text-blue-600'}`}>
+        <span className={`text-xs font-medium ${isReordering ? 'text-[#8e4bd0]' : 'text-primary'}`}>
           {isReordering ? 'Deplacer ici' : 'Deposer ici'}
         </span>
       )}
@@ -722,7 +722,7 @@ function AddBlockButton({ onAddBlock }: AddBlockButtonProps) {
     <div className="relative">
       <button
         onClick={() => setShowMenu(!showMenu)}
-        className="w-full py-3 px-4 border-2 border-dashed border-gray-300 rounded-lg text-gray-500 hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50 transition-colors flex items-center justify-center gap-2"
+        className="w-full py-3 px-4 border-2 border-dashed border-border rounded-lg text-muted-foreground hover:border-primary hover:text-primary hover:bg-primary/5 transition-colors flex items-center justify-center gap-2"
       >
         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -765,46 +765,46 @@ function BlockTypeMenu({ onSelect, onClose, position = 'bottom' }: BlockTypeMenu
 
       {/* Menu */}
       <div
-        className={`absolute left-1/2 -translate-x-1/2 z-20 bg-white rounded-lg shadow-xl border border-gray-200 py-2 min-w-[240px] ${
+        className={`absolute left-1/2 -translate-x-1/2 z-20 bg-popover rounded-lg shadow-xl border border-border py-2 min-w-[240px] ${
           position === 'top' ? 'bottom-full mb-2' : 'top-full mt-2'
         }`}
       >
         {/* Structure section */}
         <div className="px-3 py-1">
-          <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">Structure</span>
+          <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Structure</span>
         </div>
         <div className="px-1">
           {structureBlocks.map((type) => (
             <button
               key={type}
               onClick={() => onSelect(type)}
-              className="w-full flex items-center gap-2.5 px-2.5 py-1.5 text-left hover:bg-gray-50 rounded-md"
+              className="w-full flex items-center gap-2.5 px-2.5 py-1.5 text-left hover:bg-muted rounded-md"
             >
-              <span className="w-6 h-6 flex items-center justify-center bg-gray-100 rounded text-xs">
+              <span className="w-6 h-6 flex items-center justify-center bg-muted rounded text-xs">
                 {QUESTION_TYPE_ICONS[type]}
               </span>
-              <span className="text-sm text-gray-700">{QUESTION_TYPE_LABELS[type]}</span>
+              <span className="text-sm text-foreground">{QUESTION_TYPE_LABELS[type]}</span>
             </button>
           ))}
         </div>
 
-        <div className="my-1.5 border-t border-gray-100" />
+        <div className="my-1.5 border-t border-border" />
 
         {/* Questions section */}
         <div className="px-3 py-1">
-          <span className="text-[10px] font-medium text-gray-400 uppercase tracking-wider">Questions</span>
+          <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Questions</span>
         </div>
         <div className="px-1">
           {questionBlocks.map((type) => (
             <button
               key={type}
               onClick={() => onSelect(type)}
-              className="w-full flex items-center gap-2.5 px-2.5 py-1.5 text-left hover:bg-gray-50 rounded-md"
+              className="w-full flex items-center gap-2.5 px-2.5 py-1.5 text-left hover:bg-muted rounded-md"
             >
-              <span className="w-6 h-6 flex items-center justify-center bg-gray-100 rounded text-xs">
+              <span className="w-6 h-6 flex items-center justify-center bg-muted rounded text-xs">
                 {QUESTION_TYPE_ICONS[type]}
               </span>
-              <span className="text-sm text-gray-700">{QUESTION_TYPE_LABELS[type]}</span>
+              <span className="text-sm text-foreground">{QUESTION_TYPE_LABELS[type]}</span>
             </button>
           ))}
         </div>
@@ -827,38 +827,38 @@ function EmptyBriefState({ onAddBlock, isDragging = false }: EmptyBriefStateProp
 
   return (
     <div
-      className={`bg-white rounded-lg border-2 p-12 text-center transition-colors ${
-        isDragging ? 'border-blue-400 border-dashed bg-blue-50' : 'border-gray-200'
+      className={`bg-card rounded-xl border-2 p-12 text-center transition-colors ${
+        isDragging ? 'border-primary border-dashed bg-primary/5' : 'border-border'
       }`}
     >
       {isDragging ? (
         <>
-          <div className="w-16 h-16 mx-auto bg-blue-100 rounded-full flex items-center justify-center mb-4">
-            <svg className="w-8 h-8 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <div className="w-16 h-16 mx-auto bg-primary/10 rounded-full flex items-center justify-center mb-4">
+            <svg className="w-8 h-8 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
           </div>
-          <h3 className="text-lg font-medium text-blue-700 mb-1">Deposez le bloc ici</h3>
-          <p className="text-sm text-blue-600">
+          <h3 className="text-lg font-medium text-primary mb-1">Deposez le bloc ici</h3>
+          <p className="text-sm text-primary">
             Relâchez pour ajouter le bloc au brief
           </p>
         </>
       ) : (
         <>
-          <div className="w-16 h-16 mx-auto bg-gray-100 rounded-full flex items-center justify-center mb-4">
-            <svg className="w-8 h-8 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <div className="w-16 h-16 mx-auto bg-muted rounded-full flex items-center justify-center mb-4">
+            <svg className="w-8 h-8 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
           </div>
-          <h3 className="text-lg font-medium text-gray-900 mb-1">Brief vide</h3>
-          <p className="text-sm text-gray-500 mb-6">
+          <h3 className="text-lg font-medium text-foreground mb-1">Brief vide</h3>
+          <p className="text-sm text-muted-foreground mb-6">
             Commencez par ajouter votre premier bloc au brief.
           </p>
 
           <div className="relative inline-block">
             <button
               onClick={() => setShowMenu(!showMenu)}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />

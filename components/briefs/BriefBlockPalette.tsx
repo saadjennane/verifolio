@@ -25,12 +25,12 @@ interface BriefBlockPaletteProps {
 
 export function BriefBlockPalette({ onAddBlock }: BriefBlockPaletteProps) {
   return (
-    <div className="w-64 bg-white border-r border-gray-200 p-4 overflow-y-auto">
-      <h3 className="text-sm font-semibold text-gray-900 mb-4">Composants</h3>
+    <div className="w-64 bg-card border-r border-border p-4 overflow-y-auto">
+      <h3 className="text-sm font-semibold text-foreground mb-4">Composants</h3>
 
       {BLOCK_CATEGORIES.map((category) => (
         <div key={category.title} className="mb-6">
-          <h4 className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-2">
+          <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
             {category.title}
           </h4>
           <div className="space-y-1">
@@ -43,12 +43,12 @@ export function BriefBlockPalette({ onAddBlock }: BriefBlockPaletteProps) {
                   e.dataTransfer.setData('block-type', type);
                   e.dataTransfer.effectAllowed = 'copy';
                 }}
-                className="w-full flex items-center gap-3 px-3 py-2 text-left rounded-lg border border-gray-200 bg-white hover:bg-gray-50 hover:border-gray-300 transition-colors cursor-grab active:cursor-grabbing"
+                className="w-full flex items-center gap-3 px-3 py-2 text-left rounded-lg border border-border bg-card hover:bg-muted hover:border-muted-foreground/40 transition-colors cursor-grab active:cursor-grabbing"
               >
-                <span className="w-8 h-8 flex items-center justify-center bg-gray-100 rounded text-sm font-mono">
+                <span className="w-8 h-8 flex items-center justify-center bg-muted rounded text-sm font-mono">
                   {QUESTION_TYPE_ICONS[type]}
                 </span>
-                <span className="text-sm text-gray-700">
+                <span className="text-sm text-foreground">
                   {QUESTION_TYPE_LABELS[type]}
                 </span>
               </button>
@@ -58,8 +58,8 @@ export function BriefBlockPalette({ onAddBlock }: BriefBlockPaletteProps) {
       ))}
 
       {/* Tips section */}
-      <div className="mt-6 p-3 bg-blue-50 rounded-lg">
-        <p className="text-xs text-blue-700">
+      <div className="mt-6 p-3 bg-primary/5 rounded-lg">
+        <p className="text-xs text-primary">
           <strong>Astuce:</strong> Glissez-deposez les blocs ou cliquez pour les ajouter au brief.
         </p>
       </div>

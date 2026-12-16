@@ -97,18 +97,18 @@ export function BriefAIChat({
   };
 
   return (
-    <div className="w-80 bg-white border-l border-gray-200 flex flex-col">
+    <div className="w-80 bg-card border-l border-border flex flex-col">
       {/* Header */}
-      <div className="px-4 py-3 border-b border-gray-200">
+      <div className="px-4 py-3 border-b border-border">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center">
+          <div className="w-8 h-8 bg-gradient-to-br from-[#0067d6] to-[#8e4bd0] rounded-full flex items-center justify-center">
             <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
             </svg>
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-gray-900">Assistant IA</h3>
-            <p className="text-xs text-gray-500">Suggestions et ameliorations</p>
+            <h3 className="text-sm font-semibold text-foreground">Assistant IA</h3>
+            <p className="text-xs text-muted-foreground">Suggestions et ameliorations</p>
           </div>
         </div>
       </div>
@@ -120,8 +120,8 @@ export function BriefAIChat({
             <div
               className={`rounded-lg p-3 ${
                 message.role === 'user'
-                  ? 'bg-blue-50 text-blue-900 ml-4'
-                  : 'bg-gray-50 text-gray-900'
+                  ? 'bg-primary/10 text-foreground ml-4'
+                  : 'bg-muted text-foreground'
               }`}
             >
               <p className="text-sm whitespace-pre-wrap">{message.content}</p>
@@ -134,7 +134,7 @@ export function BriefAIChat({
                   <button
                     key={suggestion.id}
                     onClick={() => handleSuggestionClick(suggestion)}
-                    className="w-full text-left p-2 rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors"
+                    className="w-full text-left p-2 rounded-lg border border-border hover:bg-muted transition-colors"
                   >
                     <div className="flex items-start gap-2">
                       <span className="text-lg">
@@ -143,10 +143,10 @@ export function BriefAIChat({
                         {suggestion.type === 'template' && '📋'}
                       </span>
                       <div>
-                        <p className="text-sm font-medium text-gray-900">
+                        <p className="text-sm font-medium text-foreground">
                           {suggestion.title}
                         </p>
-                        <p className="text-xs text-gray-500">{suggestion.description}</p>
+                        <p className="text-xs text-muted-foreground">{suggestion.description}</p>
                       </div>
                     </div>
                   </button>
@@ -158,11 +158,11 @@ export function BriefAIChat({
 
         {/* Loading indicator */}
         {isLoading && (
-          <div className="flex items-center gap-2 text-gray-500">
+          <div className="flex items-center gap-2 text-muted-foreground">
             <div className="flex space-x-1">
-              <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-              <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-              <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+              <div className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+              <div className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+              <div className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
             </div>
             <span className="text-xs">Reflexion en cours...</span>
           </div>
@@ -170,7 +170,7 @@ export function BriefAIChat({
       </div>
 
       {/* Input */}
-      <form onSubmit={handleSubmit} className="p-4 border-t border-gray-200">
+      <form onSubmit={handleSubmit} className="p-4 border-t border-border">
         <div className="space-y-2">
           <Textarea
             value={input}

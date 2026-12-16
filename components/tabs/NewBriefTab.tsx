@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Button, Select, Checkbox } from '@/components/ui';
-import { Card } from '@/components/ui/Card';
+import { InitialsAvatar, ListCard } from '@/components/ui/list-kit';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import type { BriefTemplate } from '@/lib/briefs/types';
 
@@ -201,25 +201,32 @@ export function NewBriefTab() {
 
   if (isLoading) {
     return (
-      <div className="h-full flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+      <div className="flex h-full items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
       </div>
     );
   }
 
+  const sectionTitle = (label: string, bar: string) => (
+    <div className="flex items-center gap-3">
+      <span aria-hidden="true" className={`h-5 w-1 rounded-full ${bar}`} />
+      <h2 className="text-[15px] font-semibold text-foreground">{label}</h2>
+    </div>
+  );
+
   return (
-    <div className="h-full overflow-auto p-6">
-      <div className="max-w-2xl mx-auto">
+    <div className="h-full overflow-auto">
+      <div className="mx-auto flex max-w-3xl flex-col gap-8 px-8 py-8">
         {/* Header */}
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold text-gray-900">Nouveau brief</h1>
-          <p className="text-gray-500 mt-1">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="text-2xl font-bold text-foreground">Nouveau brief</h1>
+          <p className="text-sm text-muted-foreground">
             Creez un brief pour collecter des informations aupres de votre client.
           </p>
         </div>
 
         {/* Progress */}
-        <div className="flex items-center gap-2 mb-8">
+        <div className="flex items-center gap-2">
           {['deal', 'template'].map((s, idx) => {
             const isActive = step === s;
             const isPast = step === 'template' && s === 'deal';
@@ -227,42 +234,42 @@ export function NewBriefTab() {
             return (
               <div key={s} className="flex items-center gap-2">
                 <div
-                  className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
+                  className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-medium ${
                     isActive
-                      ? 'bg-blue-600 text-white'
+                      ? 'bg-primary text-primary-foreground'
                       : isPast
-                      ? 'bg-green-500 text-white'
-                      : 'bg-gray-200 text-gray-600'
+                      ? 'bg-[#00c875] text-white'
+                      : 'bg-muted text-muted-foreground'
                   }`}
                 >
                   {isPast ? '✓' : idx + 1}
                 </div>
-                {idx < 1 && <div className="w-12 h-0.5 bg-gray-200" />}
+                {idx < 1 && <div className="h-0.5 w-12 bg-border" />}
               </div>
             );
           })}
         </div>
 
         {error && (
-          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+          <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
             {error}
           </div>
         )}
 
         {/* Step: Deal */}
         {step === 'deal' && (
-          <div className="space-y-6">
+          <div className="flex flex-col gap-8">
             {/* Section Deal */}
-            <Card>
-              <div className="p-6">
-                <h2 className="text-lg font-semibold text-gray-900 mb-2">1. Choisir le deal</h2>
-                <p className="text-sm text-gray-500 mb-4">
+            <section className="flex flex-col gap-3">
+              {sectionTitle('1. Choisir le deal', 'bg-[#0067d6]')}
+              <ListCard className="flex flex-col gap-4 p-5">
+                <p className="text-sm text-muted-foreground">
                   Le brief sera lie a ce deal et au client associe.
                 </p>
 
                 {deals.length === 0 ? (
-                  <div className="text-center py-8">
-                    <p className="text-gray-500 mb-4">Aucun deal disponible.</p>
+                  <div className="flex flex-col items-center gap-4 py-8 text-center">
+                    <p className="text-muted-foreground">Aucun deal disponible.</p>
                     <Button
                       variant="secondary"
                       onClick={() => openTab({ type: 'new-deal', path: '/deals/new', title: 'Nouveau deal' })}
@@ -286,37 +293,37 @@ export function NewBriefTab() {
                     />
 
                     {selectedDeal && (
-                      <div className="mt-3 p-3 bg-green-50 rounded-lg border border-green-100">
-                        <p className="text-sm text-green-800 font-medium">{selectedDeal.title}</p>
+                      <div className="rounded-lg border border-[#00c875]/30 bg-[#00c875]/10 px-3 py-2.5">
+                        <p className="text-sm font-medium text-foreground">{selectedDeal.title}</p>
                       </div>
                     )}
                   </>
                 )}
-              </div>
-            </Card>
+              </ListCard>
+            </section>
 
             {/* Section Client */}
             {selectedDeal && (
-              <Card>
-                <div className="p-6">
-                  <h2 className="text-lg font-semibold text-gray-900 mb-4">2. Client</h2>
-
+              <section className="flex flex-col gap-3">
+                {sectionTitle('2. Client', 'bg-[#8e4bd0]')}
+                <ListCard className="p-5">
                   {selectedDeal.client ? (
-                    <div className="p-3 bg-blue-50 rounded-lg border border-blue-100">
-                      <p className="text-sm text-blue-800">
-                        <span className="font-medium">Client du deal :</span> {selectedDeal.client.nom}
-                        <span className="text-blue-600 ml-2">({selectedDeal.client.type})</span>
+                    <div className="flex items-center gap-3">
+                      <InitialsAvatar name={selectedDeal.client.nom} />
+                      <p className="text-sm text-foreground">
+                        <span className="text-muted-foreground">Client du deal :</span>{' '}
+                        <span className="font-medium">{selectedDeal.client.nom}</span>
+                        <span className="ml-2 text-muted-foreground">({selectedDeal.client.type})</span>
                       </p>
                     </div>
                   ) : (
-                    <div className="p-3 bg-orange-50 rounded-lg border border-orange-100">
-                      <p className="text-sm text-orange-800">
+                    <div className="flex flex-col items-start gap-3 rounded-lg border border-[#fdab3d]/40 bg-[#fdab3d]/10 p-3">
+                      <p className="text-sm text-foreground">
                         Ce deal n'a pas de client associe. Veuillez d'abord associer un client au deal.
                       </p>
                       <Button
                         variant="secondary"
                         size="sm"
-                        className="mt-2"
                         onClick={() => openTab({
                           type: 'deal',
                           path: `/deals/${selectedDeal.id}`,
@@ -328,36 +335,35 @@ export function NewBriefTab() {
                       </Button>
                     </div>
                   )}
-                </div>
-              </Card>
+                </ListCard>
+              </section>
             )}
 
             {/* Section Contacts */}
             {selectedDeal?.client && (
-              <Card>
-                <div className="p-6">
-                  <h2 className="text-lg font-semibold text-gray-900 mb-4">3. Contacts</h2>
-
+              <section className="flex flex-col gap-3">
+                {sectionTitle('3. Contacts', 'bg-[#00a9a5]')}
+                <ListCard className="p-5">
                   {clientContacts.length === 0 ? (
-                    <div className="text-center py-4">
-                      <p className="text-gray-500 mb-2">Aucun contact pour ce client.</p>
-                      <p className="text-sm text-gray-400">
+                    <div className="flex flex-col items-center gap-1 py-4 text-center">
+                      <p className="text-muted-foreground">Aucun contact pour ce client.</p>
+                      <p className="text-sm text-muted-foreground">
                         Le brief pourra quand meme etre envoye au client.
                       </p>
                     </div>
                   ) : (
-                    <>
-                      <p className="text-sm text-gray-500 mb-4">
+                    <div className="flex flex-col gap-4">
+                      <p className="text-sm text-muted-foreground">
                         Selectionnez les contacts qui recevront le brief.
                       </p>
-                      <div className="space-y-2 max-h-48 overflow-auto">
+                      <div className="flex max-h-48 flex-col gap-2 overflow-auto">
                         {clientContacts.map((cc) => (
                           <label
                             key={cc.contact_id}
-                            className={`flex items-center gap-3 p-3 border rounded-lg cursor-pointer transition-colors ${
+                            className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors ${
                               selectedContactIds.includes(cc.contact_id)
-                                ? 'border-blue-500 bg-blue-50'
-                                : 'border-gray-200 hover:bg-gray-50'
+                                ? 'border-primary bg-primary/5'
+                                : 'border-border hover:bg-muted'
                             }`}
                           >
                             <Checkbox
@@ -365,28 +371,28 @@ export function NewBriefTab() {
                               checked={selectedContactIds.includes(cc.contact_id)}
                               onChange={() => toggleContact(cc.contact_id)}
                             />
-                            <div className="flex-1">
+                            <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-2">
-                                <span className="font-medium text-gray-900">
+                                <span className="truncate font-medium text-foreground">
                                   {cc.contact.prenom ? `${cc.contact.prenom} ${cc.contact.nom}` : cc.contact.nom}
                                 </span>
                                 {cc.is_primary && (
-                                  <span className="text-xs bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-full">
+                                  <span className="inline-flex h-5 items-center rounded-md bg-[#00c875] px-2 text-[12px] font-medium text-white">
                                     Principal
                                   </span>
                                 )}
                               </div>
                               {cc.contact.email && (
-                                <p className="text-sm text-gray-500">{cc.contact.email}</p>
+                                <p className="truncate text-sm text-muted-foreground">{cc.contact.email}</p>
                               )}
                             </div>
                           </label>
                         ))}
                       </div>
-                    </>
+                    </div>
                   )}
-                </div>
-              </Card>
+                </ListCard>
+              </section>
             )}
 
             {/* Navigation */}
@@ -400,18 +406,18 @@ export function NewBriefTab() {
 
         {/* Step: Template */}
         {step === 'template' && (
-          <div className="space-y-6">
-            <Card>
-              <div className="p-6">
-                <h2 className="text-lg font-semibold text-gray-900 mb-2">2. Choisir le template</h2>
-                <p className="text-sm text-gray-500 mb-4">
+          <div className="flex flex-col gap-8">
+            <section className="flex flex-col gap-3">
+              {sectionTitle('2. Choisir le template', 'bg-[#0067d6]')}
+              <ListCard className="flex flex-col gap-4 p-5">
+                <p className="text-sm text-muted-foreground">
                   Les questions du template seront copiees dans votre brief.
                 </p>
 
                 {templates.length === 0 ? (
-                  <div className="text-center py-8">
-                    <p className="text-gray-500 mb-4">Aucun template disponible.</p>
-                    <p className="text-sm text-gray-400 mb-4">
+                  <div className="flex flex-col items-center gap-2 py-8 text-center">
+                    <p className="text-muted-foreground">Aucun template disponible.</p>
+                    <p className="mb-2 text-sm text-muted-foreground">
                       Creez un template pour commencer a utiliser les briefs.
                     </p>
                     <Button
@@ -426,14 +432,14 @@ export function NewBriefTab() {
                     </Button>
                   </div>
                 ) : (
-                  <div className="space-y-2">
+                  <div className="flex flex-col gap-2">
                     {templates.map((template) => (
                       <label
                         key={template.id}
-                        className={`flex items-start gap-3 p-4 border rounded-lg cursor-pointer transition-colors ${
+                        className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors ${
                           selectedTemplateId === template.id
-                            ? 'border-blue-500 bg-blue-50'
-                            : 'border-gray-200 hover:bg-gray-50'
+                            ? 'border-primary bg-primary/5'
+                            : 'border-border hover:bg-muted'
                         }`}
                       >
                         <input
@@ -445,31 +451,31 @@ export function NewBriefTab() {
                           className="sr-only"
                         />
                         <div
-                          className={`w-4 h-4 mt-0.5 rounded-full border-2 flex-shrink-0 ${
+                          className={`mt-0.5 h-4 w-4 flex-shrink-0 rounded-full border-2 ${
                             selectedTemplateId === template.id
-                              ? 'border-blue-500 bg-blue-500'
-                              : 'border-gray-300'
+                              ? 'border-primary bg-primary'
+                              : 'border-border'
                           }`}
                         />
-                        <div className="flex-1">
+                        <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <span className="font-medium text-gray-900">{template.name}</span>
+                            <span className="font-medium text-foreground">{template.name}</span>
                             {template.is_default && (
-                              <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">
+                              <span className="inline-flex h-5 items-center rounded-md bg-[#0067d6] px-2 text-[12px] font-medium text-white">
                                 Par defaut
                               </span>
                             )}
                           </div>
                           {template.description && (
-                            <p className="text-sm text-gray-500 mt-0.5">{template.description}</p>
+                            <p className="mt-0.5 text-sm text-muted-foreground">{template.description}</p>
                           )}
                         </div>
                       </label>
                     ))}
 
                     {/* Link to create new template */}
-                    <div className="pt-4 border-t mt-4 flex items-center justify-between">
-                      <p className="text-sm text-gray-500">
+                    <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
+                      <p className="text-sm text-muted-foreground">
                         Aucun template ne vous convient ?
                       </p>
                       <Button
@@ -486,29 +492,27 @@ export function NewBriefTab() {
                     </div>
                   </div>
                 )}
-              </div>
-            </Card>
+              </ListCard>
+            </section>
 
             {/* Resume */}
-            <Card>
-              <div className="p-6">
-                <h3 className="text-sm font-medium text-gray-700 mb-3">Resume</h3>
-                <div className="space-y-2 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-gray-500">Deal :</span>
-                    <span className="text-gray-900 font-medium">{selectedDeal?.title}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-500">Client :</span>
-                    <span className="text-gray-900 font-medium">{selectedDeal?.client?.nom}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-500">Contacts :</span>
-                    <span className="text-gray-900 font-medium">{selectedContactIds.length} selectionne(s)</span>
-                  </div>
+            <section className="flex flex-col gap-3">
+              {sectionTitle('Resume', 'bg-[#676879]')}
+              <ListCard className="grid grid-cols-1 gap-x-8 gap-y-4 p-5 sm:grid-cols-3">
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-xs text-muted-foreground">Deal :</span>
+                  <span className="truncate text-sm font-medium text-foreground">{selectedDeal?.title}</span>
                 </div>
-              </div>
-            </Card>
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-xs text-muted-foreground">Client :</span>
+                  <span className="truncate text-sm font-medium text-foreground">{selectedDeal?.client?.nom}</span>
+                </div>
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-xs text-muted-foreground">Contacts :</span>
+                  <span className="truncate text-sm font-medium text-foreground">{selectedContactIds.length} selectionne(s)</span>
+                </div>
+              </ListCard>
+            </section>
 
             {/* Navigation */}
             <div className="flex justify-between">

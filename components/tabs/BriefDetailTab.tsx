@@ -129,20 +129,20 @@ export function BriefDetailTab({ briefId }: BriefDetailTabProps) {
 
   if (loading) {
     return (
-      <div className="h-full flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+      <div className="flex h-full items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="h-full flex items-center justify-center">
-        <div className="text-center">
-          <p className="text-red-600 mb-4">{error}</p>
+      <div className="flex h-full items-center justify-center p-8">
+        <div className="flex flex-col items-center gap-4 rounded-xl border border-destructive/30 bg-destructive/10 px-6 py-5 text-center">
+          <p className="text-sm text-destructive">{error}</p>
           <button
             onClick={() => window.location.reload()}
-            className="text-blue-600 hover:underline"
+            className="text-sm font-medium text-primary underline-offset-4 hover:underline"
           >
             Recharger
           </button>
@@ -153,8 +153,8 @@ export function BriefDetailTab({ briefId }: BriefDetailTabProps) {
 
   if (!brief) {
     return (
-      <div className="h-full flex items-center justify-center">
-        <p className="text-gray-500">Brief non trouve</p>
+      <div className="flex h-full items-center justify-center">
+        <p className="text-muted-foreground">Brief non trouve</p>
       </div>
     );
   }
@@ -162,7 +162,7 @@ export function BriefDetailTab({ briefId }: BriefDetailTabProps) {
   // If RESPONDED, show preview with responses
   if (brief.status === 'RESPONDED') {
     return (
-      <div className="h-full overflow-auto bg-gray-100 p-8">
+      <div className="h-full overflow-auto bg-muted p-8">
         <BriefPreview brief={brief} showResponses={true} />
       </div>
     );
