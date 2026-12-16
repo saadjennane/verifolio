@@ -16,6 +16,8 @@ import { EntityEmailsSection } from '@/components/inbox/EntityEmailsSection';
 import { EntityAppointmentsSection } from '@/components/calendar/EntityAppointmentsSection';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { getCurrencySymbol, formatAmount as formatNumber } from '@/lib/utils/currency';
+import { notify } from '@/lib/ui/dialogs';
+import { changeMissionStatus } from '@/lib/missions/status-flow';
 import { AdvanceButton } from '@/components/payments/AdvanceButton';
 import { getTagColorClass, type TagColor } from '@/lib/constants/badges-tags';
 import type { MissionWithRelations } from '@/lib/missions/types';
@@ -179,11 +181,11 @@ export function MissionDetailTab({ missionId }: MissionDetailTabProps) {
         await loadDeliveryNotes();
       } else {
         const data = await res.json();
-        alert(data.error || 'Erreur lors de la création');
+        notify(data.error || 'Erreur lors de la création', 'error');
       }
     } catch (error) {
       console.error('Error creating delivery note:', error);
-      alert('Erreur lors de la création');
+      notify('Erreur lors de la création', 'error');
     } finally {
       setCreatingBL(false);
     }
@@ -200,7 +202,7 @@ export function MissionDetailTab({ missionId }: MissionDetailTabProps) {
         await loadDeliveryNotes();
       } else {
         const data = await res.json();
-        alert(data.error || 'Erreur');
+        notify(data.error || 'Erreur', 'error');
       }
     } catch (error) {
       console.error('Error updating delivery note:', error);
@@ -225,7 +227,7 @@ export function MissionDetailTab({ missionId }: MissionDetailTabProps) {
       document.body.removeChild(a);
     } catch (error) {
       console.error('Download error:', error);
-      alert('Erreur lors du téléchargement du PDF');
+      notify('Erreur lors du téléchargement du PDF', 'error');
     } finally {
       setDownloadingBL(null);
     }
@@ -239,31 +241,21 @@ export function MissionDetailTab({ missionId }: MissionDetailTabProps) {
       if (res.ok && data.url) {
         window.open(data.url, '_blank');
       } else {
-        alert(data.error || 'Erreur');
+        notify(data.error || 'Erreur', 'error');
       }
     } catch (error) {
       console.error('Error getting PO URL:', error);
     }
   }
 
+  /** Même flux que la liste des missions (confirmation avant annulation) */
   async function updateStatus(newStatus: string) {
+    if (!mission) return;
     try {
-      const res = await fetch(`/api/missions/${missionId}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: newStatus }),
-      });
-
-      if (!res.ok) {
-        const error = await res.json();
-        alert(error.error || 'Erreur lors du changement de statut');
-        return;
-      }
-
-      await loadMission();
+      if (await changeMissionStatus({ id: missionId, title: mission.title }, newStatus)) await loadMission();
     } catch (error) {
       console.error('Error updating status:', error);
-      alert('Erreur lors du changement de statut');
+      notify('Erreur lors du changement de statut', 'error');
     }
   }
 

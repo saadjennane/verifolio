@@ -16,6 +16,8 @@ import { EntityTasksSection } from '@/components/tasks/EntityTasksSection';
 import { EntityEmailsSection } from '@/components/inbox/EntityEmailsSection';
 import { EntityAppointmentsSection } from '@/components/calendar/EntityAppointmentsSection';
 import { useTabsStore } from '@/lib/stores/tabs-store';
+import { appConfirm, notify } from '@/lib/ui/dialogs';
+import { changeDealStatus } from '@/lib/deals/status-flow';
 import { getCurrencySymbol, formatAmount as formatNumber } from '@/lib/utils/currency';
 import { getTagColorClass, type TagColor } from '@/lib/constants/badges-tags';
 import type { DealWithRelations } from '@/lib/deals';
@@ -95,67 +97,16 @@ export function DealDetailTab({ dealId }: DealDetailTabProps) {
     }
   }
 
+  /** Même flux que la liste des deals (questions, retour brouillon, création de mission) */
   async function updateStatus(newStatus: string) {
+    if (!deal) return;
     try {
-      // Gagné sans devis : possible (ça arrive), avec un simple avertissement
-      if (newStatus === 'won' && deal?.status !== 'won') {
-        const docs = await checkDocuments(true);
-        if (!docs) {
-          const confirmed = window.confirm('Ce deal n’a pas de devis. Le marquer gagné quand même ?');
-          if (!confirmed) return;
-        }
-      }
-
-      // Vérifier les documents si on passe en SENT
-      if (newStatus === 'sent' && deal?.status !== 'sent') {
-        const hasDocuments = await checkDocuments();
-        if (!hasDocuments) {
-          const confirmed = window.confirm(
-            `Souhaitez-vous marquer ce deal comme envoyé même si vous n'avez pas envoyé de proposition ou devis ?`
-          );
-          if (!confirmed) {
-            return;
-          }
-        }
-      }
-
-      const res = await fetch(`/api/deals/${dealId}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: newStatus }),
-      });
-
-      if (!res.ok) {
-        const error = await res.json();
-        alert(error.error || 'Erreur lors du changement de statut');
-        return;
-      }
-
-      await loadDeal();
-
-      // Si passage en WON, proposer de créer une mission
-      if (newStatus === 'won' && !deal?.mission) {
-        const createMission = window.confirm(
-          'Deal gagné ! Souhaitez-vous créer une mission pour ce deal ?\n\n' +
-          'La mission permettra de suivre la réalisation du projet, de lier des factures et de demander des avis clients.'
-        );
-        if (createMission) await createMissionForDeal();
+      if (await changeDealStatus({ id: dealId, status: deal.status, hasMission: !!deal.mission }, newStatus)) {
+        await loadDeal();
       }
     } catch (error) {
       console.error('Error updating status:', error);
-      alert('Erreur lors du changement de statut');
-    }
-  }
-
-  async function checkDocuments(quoteOnly = false): Promise<boolean> {
-    try {
-      const res = await fetch(`/api/deals/${dealId}/check-documents`);
-      if (!res.ok) return true;
-      const data = await res.json();
-      return quoteOnly ? data.hasQuote : data.hasAnyDocument;
-    } catch (error) {
-      console.error('Error checking documents:', error);
-      return true;
+      notify('Erreur lors du changement de statut', 'error');
     }
   }
 
@@ -164,14 +115,14 @@ export function DealDetailTab({ dealId }: DealDetailTabProps) {
       const missionRes = await fetch(`/api/deals/${dealId}/create-mission`, { method: 'POST' });
       const missionData = await missionRes.json();
       if (!missionRes.ok) {
-        alert(missionData.error || 'Erreur lors de la création de la mission');
+        notify(missionData.error || 'Erreur lors de la création de la mission', 'error');
         return;
       }
-      alert(missionData.message || 'Mission créée avec succès !');
+      notify(missionData.message || 'Mission créée avec succès !', 'success');
       await loadDeal();
     } catch (error) {
       console.error('Error creating mission:', error);
-      alert('Erreur lors de la création de la mission');
+      notify('Erreur lors de la création de la mission', 'error');
     }
   }
 
@@ -179,7 +130,7 @@ export function DealDetailTab({ dealId }: DealDetailTabProps) {
   async function startMission() {
     if (!deal) return;
     if (deal.status !== 'won') {
-      const ok = window.confirm('Une mission se lance depuis un deal gagné. Passer ce deal en Gagné et créer la mission ?');
+      const ok = await appConfirm('Une mission se lance depuis un deal gagné. Passer ce deal en Gagné et créer la mission ?');
       if (!ok) return;
       const res = await fetch(`/api/deals/${dealId}/status`, {
         method: 'PATCH',
@@ -188,7 +139,7 @@ export function DealDetailTab({ dealId }: DealDetailTabProps) {
       });
       if (!res.ok) {
         const error = await res.json().catch(() => ({}));
-        alert(error.error || 'Erreur lors du changement de statut');
+        notify(error.error || 'Erreur lors du changement de statut', 'error');
         return;
       }
     }
@@ -205,14 +156,14 @@ export function DealDetailTab({ dealId }: DealDetailTabProps) {
 
       if (!res.ok) {
         const error = await res.json();
-        alert(error.error || 'Erreur');
+        notify(error.error || 'Erreur', 'error');
         return;
       }
 
       await loadDeal();
     } catch (error) {
       console.error('Error:', error);
-      alert('Erreur');
+      notify('Erreur', 'error');
     }
   }
 
