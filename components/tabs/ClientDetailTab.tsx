@@ -11,6 +11,7 @@ import { EntityEmailsSection } from '@/components/inbox/EntityEmailsSection';
 import { EntityAppointmentsSection } from '@/components/calendar/EntityAppointmentsSection';
 import { getCurrencySymbol } from '@/lib/utils/currency';
 import { Mail, Phone } from 'lucide-react';
+import { AdvanceButton } from '@/components/payments/AdvanceButton';
 import type { Client } from '@/lib/supabase/types';
 import type { CustomField } from '@/lib/types/settings';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
@@ -57,6 +58,8 @@ export function ClientDetailTab({ clientId }: ClientDetailTabProps) {
   const { openTab, closeTab, tabs, activeTabId, updateTabTitle } = useTabsStore();
   const [client, setClient] = useState<Client | null>(null);
   const [balance, setBalance] = useState<Balance | null>(null);
+  // Avances reçues pas encore rattachées à une facture
+  const [openAdvances, setOpenAdvances] = useState(0);
   const [clientContacts, setClientContacts] = useState<ClientContact[]>([]);
   const [deals, setDeals] = useState<DealItem[]>([]);
   const [missions, setMissions] = useState<MissionItem[]>([]);
@@ -76,7 +79,7 @@ export function ClientDetailTab({ clientId }: ClientDetailTabProps) {
   async function fetchClient() {
     const supabase = createClient();
 
-    const [clientRes, balanceRes, currencyRes, contactsRes] = await Promise.all([
+    const [clientRes, balanceRes, currencyRes, contactsRes, advancesRes] = await Promise.all([
       supabase.from('clients').select('*').eq('id', clientId).maybeSingle(),
       supabase.from('client_balances').select('*').eq('client_id', clientId).maybeSingle(),
       fetch('/api/settings/currency').then(r => r.json()),
@@ -87,6 +90,12 @@ export function ClientDetailTab({ clientId }: ClientDetailTabProps) {
           contact:contacts(id, nom, prenom, email, telephone)
         `)
         .eq('client_id', clientId),
+      supabase
+        .from('payments')
+        .select('amount')
+        .eq('client_id', clientId)
+        .eq('payment_type', 'advance')
+        .is('invoice_id', null),
     ]);
 
     if (clientRes.error || !clientRes.data) {
@@ -102,6 +111,7 @@ export function ClientDetailTab({ clientId }: ClientDetailTabProps) {
     if (currencyRes.data?.currency) {
       setCurrency(currencyRes.data.currency);
     }
+    setOpenAdvances((advancesRes.data ?? []).reduce((sum, p) => sum + Number(p.amount || 0), 0));
     if (contactsRes.data) {
       setClientContacts(contactsRes.data);
     }
@@ -340,6 +350,7 @@ export function ClientDetailTab({ clientId }: ClientDetailTabProps) {
                   <Phone className="h-4 w-4" aria-hidden="true" /> Appeler
                 </a>
               )}
+              <AdvanceButton clientId={clientId} currency={currency} onSaved={fetchClient} />
               <Button onClick={handleEdit}>Modifier</Button>
             </div>
           </div>
@@ -373,7 +384,7 @@ export function ClientDetailTab({ clientId }: ClientDetailTabProps) {
             {balance && (
               <section className="flex flex-col gap-3">
                 {sectionTitle('Solde client')}
-                <ListCard className="grid grid-cols-1 divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                <ListCard className={`grid grid-cols-1 divide-y divide-border sm:divide-x sm:divide-y-0 ${openAdvances > 0 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
                   {[
                     { label: 'Facturé', value: balance.total_facture, className: 'text-foreground' },
                     { label: 'Payé', value: balance.total_paye, className: STATUS_TONE_TEXT.done },
@@ -382,6 +393,9 @@ export function ClientDetailTab({ clientId }: ClientDetailTabProps) {
                       value: balance.total_restant,
                       className: Number(balance.total_restant) > 0 ? STATUS_TONE_TEXT.progress : 'text-muted-foreground',
                     },
+                    ...(openAdvances > 0
+                      ? [{ label: 'Avances non affectées', value: openAdvances, className: STATUS_TONE_TEXT.done }]
+                      : []),
                   ].map((item) => (
                     <div key={item.label} className="flex flex-col gap-0.5 p-5">
                       <span className="text-xs text-muted-foreground">{item.label}</span>

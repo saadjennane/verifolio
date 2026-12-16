@@ -15,6 +15,7 @@ import { EntityEmailsSection } from '@/components/inbox/EntityEmailsSection';
 import { EntityAppointmentsSection } from '@/components/calendar/EntityAppointmentsSection';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { getCurrencySymbol, formatAmount as formatNumber } from '@/lib/utils/currency';
+import { AdvanceButton } from '@/components/payments/AdvanceButton';
 import { getTagColorClass, type TagColor } from '@/lib/constants/badges-tags';
 import type { MissionWithRelations } from '@/lib/missions/types';
 import type { DeliveryNote, EntityDocument } from '@/lib/supabase/types';
@@ -405,6 +406,7 @@ export function MissionDetailTab({ missionId }: MissionDetailTabProps) {
           <Button variant="outline" onClick={handleBack}>
             Retour
           </Button>
+          <AdvanceButton clientId={mission.client_id} missionId={missionId} currency={currency} onSaved={loadMission} />
           <Button onClick={() => openTab({ type: 'edit-mission', path: `/missions/${missionId}/edit`, title: 'Modifier la mission', entityId: missionId }, true)}>
             Modifier
           </Button>
