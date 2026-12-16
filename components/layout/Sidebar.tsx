@@ -18,6 +18,7 @@ import {
   DropdownMenuLabel,
 } from '@/components/ui/dropdown-menu';
 import { SettingsCompletionWidget } from '@/components/settings/SettingsCompletionWidget';
+import { DEFAULT_HIDDEN_MENUS, MENU_VISIBILITY_EVENT } from '@/lib/navigation/sidebar-menu';
 
 interface NavItem {
   type: TabType;
@@ -161,6 +162,22 @@ export function Sidebar() {
     setMounted(true);
   }, []);
 
+  // Menus cachés (Paramètres → Navigation)
+  const [hiddenMenus, setHiddenMenus] = useState<string[]>(DEFAULT_HIDDEN_MENUS);
+  useEffect(() => {
+    const load = () => {
+      fetch('/api/navigation/visibility')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json) => {
+          if (Array.isArray(json?.hidden)) setHiddenMenus(json.hidden);
+        })
+        .catch(() => {});
+    };
+    load();
+    window.addEventListener(MENU_VISIBILITY_EVENT, load);
+    return () => window.removeEventListener(MENU_VISIBILITY_EVENT, load);
+  }, []);
+
   const handleLogout = async () => {
     const supabase = createClient();
     await supabase.auth.signOut();
@@ -238,7 +255,7 @@ export function Sidebar() {
 
       {/* Navigation */}
       <nav className={`flex-1 py-4 space-y-1 ${sidebarCollapsed ? 'px-2' : 'px-4'}`}>
-        {navItems.map((item) => {
+        {navItems.filter((item) => !hiddenMenus.includes(item.type)).map((item) => {
           const isActive = getIsActive(item);
 
           return (

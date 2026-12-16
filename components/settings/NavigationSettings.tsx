@@ -1,10 +1,87 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { Card } from '@/components/ui/Card';
+import { HIDEABLE_MENUS, DEFAULT_HIDDEN_MENUS, MENU_VISIBILITY_EVENT } from '@/lib/navigation/sidebar-menu';
+
+function MenuVisibilityCard() {
+  const [hidden, setHidden] = useState<string[]>(DEFAULT_HIDDEN_MENUS);
+  const [loaded, setLoaded] = useState(false);
+  const [saving, setSaving] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch('/api/navigation/visibility')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (Array.isArray(json?.hidden)) setHidden(json.hidden);
+      })
+      .catch(() => {})
+      .finally(() => setLoaded(true));
+  }, []);
+
+  const toggle = async (key: string) => {
+    const visible = hidden.includes(key); // caché → on l'affiche
+    setSaving(key);
+    setError(null);
+    try {
+      const res = await fetch('/api/navigation/visibility', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tab_key: key, is_visible: visible }),
+      });
+      if (!res.ok) throw new Error();
+      setHidden((prev) => (visible ? prev.filter((k) => k !== key) : [...prev, key]));
+      window.dispatchEvent(new Event(MENU_VISIBILITY_EVENT));
+    } catch {
+      setError("La modification n'a pas pu être enregistrée.");
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  return (
+    <Card>
+      <div className="p-6">
+        <h2 className="text-lg font-semibold mb-1">Menus affichés</h2>
+        <p className="text-sm text-muted-foreground mb-4">
+          Choisissez les menus visibles dans la barre latérale. Un menu caché garde toutes ses données.
+        </p>
+        <div className="divide-y divide-border rounded-lg border border-border">
+          <div className="flex items-center justify-between px-4 py-3">
+            <span className="text-sm">Dashboard</span>
+            <span className="text-xs text-muted-foreground">Toujours affiché</span>
+          </div>
+          {HIDEABLE_MENUS.map((menu) => {
+            const visible = !hidden.includes(menu.key);
+            return (
+              <div key={menu.key} className="flex items-center justify-between px-4 py-3">
+                <span className={`text-sm ${visible ? 'text-foreground' : 'text-muted-foreground'}`}>{menu.title}</span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={visible}
+                  aria-label={`Afficher ${menu.title}`}
+                  disabled={!loaded || saving === menu.key}
+                  onClick={() => toggle(menu.key)}
+                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${visible ? 'bg-primary' : 'bg-muted-foreground/30'}`}
+                >
+                  <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${visible ? 'translate-x-4' : 'translate-x-0.5'}`} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+        {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
+      </div>
+    </Card>
+  );
+}
 
 export function NavigationSettings() {
   return (
     <div className="space-y-6">
+      <MenuVisibilityCard />
       <Card>
         <div className="p-6">
           <h2 className="text-lg font-semibold mb-4">Réorganiser les onglets</h2>
