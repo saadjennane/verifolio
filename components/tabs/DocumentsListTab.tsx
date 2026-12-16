@@ -1199,6 +1199,12 @@ export function DocumentsListTab({ initialTab, initialFamily = 'clients' }: Docu
             )}
             {family === 'suppliers' && (
               <>
+                <Button variant="outline" onClick={() => openTab({ type: 'supplier-consultations', path: '/suppliers/consultations', title: 'Consultations' }, true)}>
+                  Consultations
+                </Button>
+                <Button variant="outline" onClick={() => openTab({ type: 'expenses', path: '/expenses', title: 'Dépenses' }, true)}>
+                  Dépenses
+                </Button>
                 {supplierTab === 'supplier-invoices' && (
                   <Button onClick={handleImportSupplierInvoice}>
                     <Upload className="h-4 w-4" />

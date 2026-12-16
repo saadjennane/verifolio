@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTabsStore } from '@/lib/stores/tabs-store';
 import { appConfirm } from '@/lib/ui/dialogs';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
@@ -251,7 +252,11 @@ export function DocumentActions({
         .eq('user_id', user.id);
 
       setMessage({ type: 'success', text: 'Facture creee avec succes' });
-      router.push(`/invoices/${invoice.id}`);
+      // Ouvre la facture dans un onglet (la navigation par URL n'affiche rien dans l'app à onglets)
+      useTabsStore.getState().openTab(
+        { type: 'invoice', path: `/invoices/${invoice.id}`, title: invoice.numero || 'Facture', entityId: invoice.id },
+        true
+      );
     } catch {
       setMessage({ type: 'error', text: 'Erreur lors de la conversion' });
     } finally {

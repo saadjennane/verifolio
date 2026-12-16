@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { appConfirm } from '@/lib/ui/dialogs';
+import { appConfirm, notify } from '@/lib/ui/dialogs';
 import { Button, Badge, Input, Textarea } from '@/components/ui';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import {
@@ -365,6 +365,19 @@ export function ProposalDetailTab({ proposalId }: ProposalDetailTabProps) {
     }
   }
 
+  async function deleteProposal() {
+    if (!proposal) return;
+    if (!(await appConfirm('Supprimer définitivement cette proposition ?'))) return;
+    const res = await fetch(`/api/proposals/${proposal.id}`, { method: 'DELETE' });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      notify(data?.error || 'Erreur de suppression', 'error');
+      return;
+    }
+    notify('Proposition supprimée', 'success');
+    handleBack();
+  }
+
   function copyPublicLink() {
     if (!proposal) return;
     const url = `${window.location.origin}/p/${proposal.public_token}`;
@@ -454,6 +467,19 @@ export function ProposalDetailTab({ proposalId }: ProposalDetailTabProps) {
           </Button>
           <Button variant="secondary" size="sm" onClick={copyPublicLink}>
             Copier le lien
+          </Button>
+          {proposal.public_token && (
+            <a
+              href={`/p/${proposal.public_token}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-8 items-center rounded-md border border-border bg-card px-3 text-sm text-foreground hover:bg-muted"
+            >
+              Voir la page publique
+            </a>
+          )}
+          <Button variant="danger" size="sm" onClick={deleteProposal}>
+            Supprimer
           </Button>
           {isEditable && (
             <Button size="sm" onClick={sendProposal} loading={saving}>
