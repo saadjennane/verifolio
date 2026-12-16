@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { notify } from '@/lib/ui/dialogs';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -217,12 +218,12 @@ export function DealFormTab({ dealId, returnToProposal }: DealFormTabProps) {
     e.preventDefault();
 
     if (!formData.title.trim()) {
-      alert('Veuillez remplir le titre');
+      notify('Veuillez remplir le titre');
       return;
     }
 
     if (!isEditMode && !formData.client_id) {
-      alert('Veuillez sélectionner un client');
+      notify('Veuillez sélectionner un client');
       return;
     }
 
@@ -247,7 +248,7 @@ export function DealFormTab({ dealId, returnToProposal }: DealFormTabProps) {
 
         if (!res.ok) {
           console.error('Error updating deal:', json.error);
-          alert(`Erreur lors de la mise à jour: ${json.error || 'Erreur inconnue'}`);
+          notify(`Erreur lors de la mise à jour: ${json.error || 'Erreur inconnue'}`, 'error');
           return;
         }
 
@@ -285,7 +286,7 @@ export function DealFormTab({ dealId, returnToProposal }: DealFormTabProps) {
 
         if (!res.ok || !json.deal) {
           console.error('Error creating deal:', json.error);
-          alert(`Erreur lors de la création du deal: ${json.error || 'Erreur inconnue'}`);
+          notify(`Erreur lors de la création du deal: ${json.error || 'Erreur inconnue'}`, 'error');
           return;
         }
 
@@ -314,7 +315,7 @@ export function DealFormTab({ dealId, returnToProposal }: DealFormTabProps) {
       }
     } catch (error) {
       console.error('Error saving deal:', error);
-      alert(isEditMode ? 'Erreur lors de la mise à jour' : 'Erreur lors de la création');
+      notify(isEditMode ? 'Erreur lors de la mise à jour' : 'Erreur lors de la création');
     } finally {
       setLoading(false);
     }

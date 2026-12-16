@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { appConfirm, notify } from '@/lib/ui/dialogs';
 import { Plus, Edit2, Trash2, ChevronDown, ChevronUp, GripVertical } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -71,7 +72,7 @@ export function TaskTemplatesSettings() {
   };
 
   const handleDelete = async (templateId: string) => {
-    if (!confirm('Supprimer ce template ?')) return;
+    if (!(await appConfirm('Supprimer ce template ?'))) return;
 
     try {
       const res = await fetch(`/api/task-templates/${templateId}`, {
@@ -84,7 +85,7 @@ export function TaskTemplatesSettings() {
         setExpandedTemplate(null);
       }
     } catch {
-      alert('Erreur lors de la suppression');
+      notify('Erreur lors de la suppression');
     }
   };
 

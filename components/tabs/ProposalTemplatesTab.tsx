@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { appConfirm } from '@/lib/ui/dialogs';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { Button, Badge } from '@/components/ui';
 import { toast } from 'sonner';
@@ -88,7 +89,7 @@ export function ProposalTemplatesTab() {
       return;
     }
 
-    if (!confirm('Supprimer ce template ? Cette action est irreversible.')) {
+    if (!(await appConfirm('Supprimer ce template ? Cette action est irreversible.'))) {
       return;
     }
 

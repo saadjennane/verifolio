@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef, useMemo, type ReactElement } from 'react';
+import { appConfirm } from '@/lib/ui/dialogs';
 import { useEditor, EditorContent, Node, mergeAttributes } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import StarterKit from '@tiptap/starter-kit';
@@ -342,7 +343,7 @@ export function ProposalEditorTab({ proposalId }: ProposalEditorTabProps) {
   const deletePage = useCallback(async (pageId: string) => {
     const page = pages.find(p => p.id === pageId);
     if (!page || page.is_cover) return; // Can't delete cover
-    if (!confirm('Supprimer cette page ?')) return;
+    if (!(await appConfirm('Supprimer cette page ?'))) return;
 
     try {
       await fetch(`/api/proposals/${proposalId}/pages/${pageId}`, {

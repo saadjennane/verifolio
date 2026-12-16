@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { appConfirm, notify } from '@/lib/ui/dialogs';
 import { FileText } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Badge } from '@/components/ui/Badge';
@@ -106,7 +107,7 @@ export function MissionTasksView({ missionId, missionClientId }: MissionTasksVie
       await loadTasks();
     } catch (error) {
       console.error('Error creating task:', error);
-      alert('Erreur lors de la creation de la tache');
+      notify('Erreur lors de la création de la tâche');
     }
   }
 
@@ -135,7 +136,7 @@ export function MissionTasksView({ missionId, missionClientId }: MissionTasksVie
       await loadTasks();
     } catch (error) {
       console.error('Error changing task status:', error);
-      alert('Erreur lors du changement de statut');
+      notify('Erreur lors du changement de statut');
     }
   }
 
@@ -162,12 +163,12 @@ export function MissionTasksView({ missionId, missionClientId }: MissionTasksVie
       setWaitingTask(null);
     } catch (error) {
       console.error('Error setting task to waiting:', error);
-      alert('Erreur lors de la mise en attente');
+      notify('Erreur lors de la mise en attente');
     }
   }
 
   async function deleteTask(taskId: string) {
-    if (!confirm('Supprimer cette tache ?')) return;
+    if (!(await appConfirm('Supprimer cette tache ?'))) return;
 
     try {
       const res = await fetch(`/api/tasks/${taskId}`, {
@@ -181,7 +182,7 @@ export function MissionTasksView({ missionId, missionClientId }: MissionTasksVie
       await loadTasks();
     } catch (error) {
       console.error('Error deleting task:', error);
-      alert('Erreur lors de la suppression');
+      notify('Erreur lors de la suppression');
     }
   }
 

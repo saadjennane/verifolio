@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { notify } from '@/lib/ui/dialogs';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import type { NavigationTab } from '@/lib/navigation';
@@ -45,10 +46,10 @@ export default function NavigationSettingsPage() {
 
       if (!res.ok) throw new Error('Failed to save order');
 
-      alert('Ordre sauvegardé ! Rechargez la page pour voir les changements.');
+      notify('Ordre sauvegardé ! Rechargez la page pour voir les changements.');
     } catch (error) {
       console.error('Error saving order:', error);
-      alert('Erreur lors de la sauvegarde');
+      notify('Erreur lors de la sauvegarde');
     } finally {
       setSaving(false);
     }
@@ -75,7 +76,7 @@ export default function NavigationSettingsPage() {
       );
     } catch (error) {
       console.error('Error toggling visibility:', error);
-      alert('Erreur lors de la modification');
+      notify('Erreur lors de la modification');
     }
   }
 

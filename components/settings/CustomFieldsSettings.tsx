@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { appConfirm } from '@/lib/ui/dialogs';
 import { Button } from '@/components/ui';
 import type { CustomField } from '@/lib/types/settings';
 
@@ -358,7 +359,7 @@ export function CustomFieldsSettings() {
   }
 
   async function handleDeleteField(field: FieldWithMeta) {
-    if (!confirm(`Supprimer le champ "${field.label}" ?`)) return;
+    if (!(await appConfirm(`Supprimer le champ "${field.label}" ?`))) return;
 
     try {
       const res = await fetch('/api/settings/fields', { credentials: 'include' });

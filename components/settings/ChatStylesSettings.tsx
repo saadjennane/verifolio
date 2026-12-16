@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { notify } from '@/lib/ui/dialogs';
 import { Check, Copy, ThumbsUp, ThumbsDown, Send, Loader2, Circle, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui';
 
@@ -493,7 +494,7 @@ export function ChatStylesSettings() {
           variant="default"
           className="px-6"
           onClick={() => {
-            alert(`Style sélectionné: ${currentStyle.name}\n\nPour appliquer ce style, il faudra modifier le composant ContextualChat.tsx`);
+            notify(`Style sélectionné: ${currentStyle.name}\n\nPour appliquer ce style, il faudra modifier le composant ContextualChat.tsx`, 'info');
           }}
         >
           Appliquer {currentStyle.name}

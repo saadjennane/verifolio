@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { appConfirm } from '@/lib/ui/dialogs';
 import { Pin, Trash2, Download, Palette } from 'lucide-react';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import { NoteEditor, NoteLinkPicker, NoteAIActions } from '@/components/notes';
@@ -158,7 +159,7 @@ export function NoteDetailTab({ noteId }: NoteDetailTabProps) {
 
   // Delete note
   const handleDelete = async () => {
-    if (!confirm('Supprimer cette note ?')) return;
+    if (!(await appConfirm('Supprimer cette note ?'))) return;
 
     try {
       const res = await fetch(`/api/notes/${noteId}`, { method: 'DELETE' });

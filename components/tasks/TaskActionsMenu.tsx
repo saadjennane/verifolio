@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
+import { appConfirm } from '@/lib/ui/dialogs';
 import type { Task } from '@/lib/tasks/types';
 
 interface TaskActionsMenuProps {
@@ -27,8 +28,8 @@ export function TaskActionsMenu({ task, onEdit, onDelete }: TaskActionsMenuProps
     }
   }, [isOpen]);
 
-  const handleDelete = () => {
-    if (confirm('Supprimer cette tâche ?')) {
+  const handleDelete = async () => {
+    if (await appConfirm('Supprimer cette tâche ?')) {
       onDelete();
     }
     setIsOpen(false);

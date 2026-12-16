@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef } from 'react';
+import { appConfirm } from '@/lib/ui/dialogs';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Upload, Eye, RefreshCw, Trash2 } from 'lucide-react';
@@ -120,7 +121,7 @@ export function StampedDocumentUploader({
   }
 
   async function handleDelete() {
-    if (!confirm(t.confirm)) return;
+    if (!(await appConfirm(t.confirm))) return;
 
     setDeleting(true);
     setError(null);

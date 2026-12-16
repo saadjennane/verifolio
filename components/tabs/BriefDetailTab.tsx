@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { notify } from '@/lib/ui/dialogs';
 import { BriefEditor } from '@/components/briefs/BriefEditor';
 import { BriefPreview } from '@/components/briefs/BriefPreview';
 import { useTabsStore } from '@/lib/stores/tabs-store';
@@ -119,7 +120,7 @@ export function BriefDetailTab({ briefId }: BriefDetailTabProps) {
 
       // Show public link
       const publicUrl = `${window.location.origin}/b/${data.data.public_token}`;
-      alert(`Brief envoye!\n\nLien public: ${publicUrl}`);
+      notify(`Brief envoyé !\n\nLien public: ${publicUrl}`);
     } catch (err: any) {
       setError(err.message);
       throw err;

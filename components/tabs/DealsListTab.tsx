@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useMemo, useCallback } from 'react';
+import { notify } from '@/lib/ui/dialogs';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/Button';
 import { Table, TableHeader, TableBody, TableFooter, TableRow, TableHead, TableCell } from '@/components/ui/table';
@@ -205,14 +206,14 @@ export function DealsListTab() {
 
       if (!res.ok) {
         const error = await res.json();
-        alert(error.error || 'Erreur lors du changement de statut');
+        notify(error.error || 'Erreur lors du changement de statut', 'error');
         return;
       }
 
       await loadDeals();
     } catch (error) {
       console.error('Error updating status:', error);
-      alert('Erreur lors du changement de statut');
+      notify('Erreur lors du changement de statut');
     }
   }
 

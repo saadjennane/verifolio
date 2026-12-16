@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback, useRef } from 'react';
+import { notify } from '@/lib/ui/dialogs';
 import Image from 'next/image';
 import type { VerifolioPublicProfile, VerifolioCTA, VerifolioCTAIcon } from '@/lib/verifolio/types';
 
@@ -139,7 +140,7 @@ export function VerifolioHeader({
 
   const handlePhotoUpload = async (file: File) => {
     if (!file.type.startsWith('image/')) {
-      alert('Veuillez sélectionner une image');
+      notify('Veuillez sélectionner une image');
       return;
     }
 
@@ -167,11 +168,11 @@ export function VerifolioHeader({
         setEditingPhotoUrl(false);
       } else {
         const error = await res.json();
-        alert(error.error || 'Erreur lors de l\'upload');
+        notify(error.error || 'Erreur lors de l\'upload', 'error');
       }
     } catch (error) {
       console.error('Photo upload error:', error);
-      alert('Erreur lors de l\'upload');
+      notify('Erreur lors de l\'upload');
     } finally {
       setUploadingPhoto(false);
     }

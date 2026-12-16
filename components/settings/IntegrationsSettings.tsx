@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { appConfirm } from '@/lib/ui/dialogs';
 import { useSearchParams } from 'next/navigation';
 import { Calendar, Check, X, ExternalLink, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui';
@@ -79,7 +80,7 @@ export function IntegrationsSettings() {
   };
 
   const handleDisconnect = async () => {
-    if (!confirm('Déconnecter Google ? L’agenda et l’envoi depuis Gmail seront coupés.')) {
+    if (!(await appConfirm('Déconnecter Google ? L’agenda et l’envoi depuis Gmail seront coupés.'))) {
       return;
     }
 

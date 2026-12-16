@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { notify } from '@/lib/ui/dialogs';
 import { Button } from '@/components/ui/Button';
 import { PaymentsList, PaymentModal } from '@/components/payments';
 import type { Payment, PaymentWithRelations, ClientPaymentBalance, PaymentCreate } from '@/lib/payments/types';
@@ -64,7 +65,7 @@ export function ClientPaymentsSection({ clientId, currency = DEFAULT_CURRENCY }:
         fetchPayments();
       })
       .catch(err => {
-        alert(err instanceof Error ? err.message : 'Erreur');
+        notify(err instanceof Error ? err.message : 'Erreur', 'error');
       });
   };
 

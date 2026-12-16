@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { notify } from '@/lib/ui/dialogs';
 import { createClient } from '@/lib/supabase/client';
 import { applySoleContactRule, SECOND_CONTACT_NOTICE } from '@/lib/contacts/sole-contact';
 import { useTabsStore } from '@/lib/stores/tabs-store';
@@ -309,7 +310,7 @@ export function ContactFormTab({ contactId }: ContactFormTabProps) {
         const count = await applySoleContactRule(supabase, clientId);
         if (count === 2 && addedClients.has(clientId)) reassign = true;
       }
-      if (reassign) window.alert(SECOND_CONTACT_NOTICE);
+      if (reassign) notify(SECOND_CONTACT_NOTICE, 'info');
 
       // Close and navigate back
       const currentTab = tabs.find((t) => t.id === activeTabId);

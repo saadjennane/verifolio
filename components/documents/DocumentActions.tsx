@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { appConfirm } from '@/lib/ui/dialogs';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui';
@@ -94,7 +95,7 @@ export function DocumentActions({
 
   // Fallback: envoi simple sans modal (quand pas de contexte deal/mission/client)
   const handleSimpleSend = async () => {
-    if (!confirm(`Envoyer le document par email a ${clientEmail} ?`)) {
+    if (!(await appConfirm(`Envoyer le document par email a ${clientEmail} ?`))) {
       return;
     }
 
@@ -167,7 +168,7 @@ export function DocumentActions({
   };
 
   const handleConvertToInvoice = async () => {
-    if (!confirm('Creer une facture a partir de ce devis ?')) {
+    if (!(await appConfirm('Creer une facture a partir de ce devis ?'))) {
       return;
     }
 

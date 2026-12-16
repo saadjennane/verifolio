@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { appConfirm } from '@/lib/ui/dialogs';
 import { Button, Badge, Input, Textarea } from '@/components/ui';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import {
@@ -326,7 +327,7 @@ export function ProposalDetailTab({ proposalId }: ProposalDetailTabProps) {
   }
 
   async function sendProposal() {
-    if (!confirm('Marquer cette proposition comme envoyée ?')) return;
+    if (!(await appConfirm('Marquer cette proposition comme envoyée ?'))) return;
 
     setSaving(true);
     try {

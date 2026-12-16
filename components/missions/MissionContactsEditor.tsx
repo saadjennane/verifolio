@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { notify } from '@/lib/ui/dialogs';
 import { Button } from '@/components/ui/Button';
 
 interface Contact {
@@ -143,11 +144,11 @@ export function MissionContactsEditor({ missionId, onUpdate }: MissionContactsEd
         onUpdate?.();
       } else {
         const error = await res.json();
-        alert(error.error || 'Erreur lors de la sauvegarde');
+        notify(error.error || 'Erreur lors de la sauvegarde', 'error');
       }
     } catch (error) {
       console.error('Error saving contacts:', error);
-      alert('Erreur lors de la sauvegarde');
+      notify('Erreur lors de la sauvegarde');
     } finally {
       setSaving(false);
     }

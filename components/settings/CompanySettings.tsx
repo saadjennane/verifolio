@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { appConfirm } from '@/lib/ui/dialogs';
 import { Button, PhoneInput } from '@/components/ui';
 import type { Company } from '@/lib/types/settings';
 import { useSettingsCompletionStore } from '@/lib/stores/settings-completion-store';
@@ -135,7 +136,7 @@ export function CompanySettings() {
   }
 
   async function handleLogoDelete() {
-    if (!confirm('Supprimer le logo ?')) return;
+    if (!(await appConfirm('Supprimer le logo ?'))) return;
 
     setUploadingLogo(true);
     setMessage(null);

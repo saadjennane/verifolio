@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { notify } from '@/lib/ui/dialogs';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { PaymentSummary, PaymentsList, PaymentModal } from '@/components/payments';
@@ -58,7 +59,7 @@ export function InvoicePaymentsSection({ invoiceId, clientId, currency = DEFAULT
         fetchPayments();
       })
       .catch(err => {
-        alert(err instanceof Error ? err.message : 'Erreur');
+        notify(err instanceof Error ? err.message : 'Erreur', 'error');
       });
   };
 

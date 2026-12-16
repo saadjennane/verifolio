@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { appConfirm } from '@/lib/ui/dialogs';
 import { CheckCircle2, Circle, Clock, FileText, List, LayoutGrid } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -167,7 +168,7 @@ export function EntityTasksSection({
   };
 
   const handleDeleteTask = async (taskId: string) => {
-    if (!confirm('Supprimer cette tache ?')) return;
+    if (!(await appConfirm('Supprimer cette tache ?'))) return;
 
     try {
       const res = await fetch(`/api/tasks/${taskId}`, { method: 'DELETE' });

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
+import { appConfirm } from '@/lib/ui/dialogs';
 import { Button } from '@/components/ui';
 import { ActivityVariablesEditor } from './ActivityVariablesEditor';
 
@@ -132,7 +133,7 @@ export function ActivitiesSettings() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Supprimer cette activité ?')) return;
+    if (!(await appConfirm('Supprimer cette activité ?'))) return;
 
     setSaving(true);
     setMessage(null);

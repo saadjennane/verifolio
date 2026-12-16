@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { appConfirm } from '@/lib/ui/dialogs';
 import { Button } from '@/components/ui';
 
 interface ActivityVariable {
@@ -104,7 +105,7 @@ export function ActivityVariablesEditor({
   }
 
   async function handleDelete(varId: string) {
-    if (!confirm('Supprimer cette variable ?')) return;
+    if (!(await appConfirm('Supprimer cette variable ?'))) return;
 
     setSaving(true);
     setMessage(null);

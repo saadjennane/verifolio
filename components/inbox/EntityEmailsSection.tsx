@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { appConfirm } from '@/lib/ui/dialogs';
 import { Mail, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -109,7 +110,7 @@ export function EntityEmailsSection({ entityType, entityId }: { entityType: Enti
   const sendReply = async (m: InboxMessage) => {
     const body = (drafts[m.id] ?? m.draft_reply ?? '').trim();
     if (!body) return;
-    if (!window.confirm(`Envoyer cette réponse à ${m.from_email} depuis votre Gmail ?`)) return;
+    if (!(await appConfirm(`Envoyer cette réponse à ${m.from_email} depuis votre Gmail ?`))) return;
     setSending(m.id);
     try {
       const res = await fetch(`/api/inbox/${m.id}/reply`, {

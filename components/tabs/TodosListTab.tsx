@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { appConfirm, notify } from '@/lib/ui/dialogs';
 import { AVAILABLE_TASK_BADGES, toggleTaskBadge } from '@/lib/tasks/badges';
 import { MoreHorizontal } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -201,7 +202,7 @@ export function TodosListTab() {
       await loadTasks();
     } catch (error) {
       console.error('Error creating task:', error);
-      alert('Erreur lors de la création de la tâche');
+      notify('Erreur lors de la création de la tâche');
     }
   }
 
@@ -235,7 +236,7 @@ export function TodosListTab() {
       await loadTasks();
     } catch (error) {
       console.error('Error toggling task:', error);
-      alert('Erreur lors de la mise à jour');
+      notify('Erreur lors de la mise à jour');
     }
   }
 
@@ -265,7 +266,7 @@ export function TodosListTab() {
       await loadTasks();
     } catch (error) {
       console.error('Error changing task status:', error);
-      alert('Erreur lors du changement de statut');
+      notify('Erreur lors du changement de statut');
     }
   }
 
@@ -292,7 +293,7 @@ export function TodosListTab() {
       setWaitingTask(null);
     } catch (error) {
       console.error('Error setting task to waiting:', error);
-      alert('Erreur lors de la mise en attente');
+      notify('Erreur lors de la mise en attente');
     }
   }
 
@@ -309,7 +310,7 @@ export function TodosListTab() {
       await loadTasks();
     } catch (error) {
       console.error('Error deleting task:', error);
-      alert('Erreur lors de la suppression');
+      notify('Erreur lors de la suppression');
     }
   }
 
@@ -723,8 +724,8 @@ function TaskRowMenu({
             <DropdownMenuSeparator />
             <DropdownMenuItem
               variant="destructive"
-              onSelect={() => {
-                if (confirm('Supprimer cette tâche ?')) onDelete();
+              onSelect={async () => {
+                if (await appConfirm('Supprimer cette tâche ?')) onDelete();
               }}
             >
               Supprimer
@@ -859,9 +860,9 @@ function KanbanCard({
         )}
         {!task.is_system && (
           <button
-            onClick={(e) => {
+            onClick={async (e) => {
               e.stopPropagation();
-              if (confirm('Supprimer cette tâche ?')) {
+              if (await appConfirm('Supprimer cette tâche ?')) {
                 onDelete();
               }
             }}

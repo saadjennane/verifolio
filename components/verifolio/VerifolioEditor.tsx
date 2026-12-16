@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useRef, useCallback } from 'react';
+import { appConfirm, notify } from '@/lib/ui/dialogs';
 import Image from 'next/image';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -711,7 +712,7 @@ function EditableActivities({ activities, onUpdate }: EditableActivitiesProps) {
 
   async function handleNewFileUpload(file: File) {
     if (!file.type.startsWith('image/')) {
-      alert('Veuillez sélectionner une image');
+      notify('Veuillez sélectionner une image');
       return;
     }
 
@@ -731,11 +732,11 @@ function EditableActivities({ activities, onUpdate }: EditableActivitiesProps) {
         setNewImageUrl(data.url);
       } else {
         const error = await res.json();
-        alert(error.error || 'Erreur lors de l\'upload');
+        notify(error.error || 'Erreur lors de l\'upload', 'error');
       }
     } catch (error) {
       console.error('Upload error:', error);
-      alert('Erreur lors de l\'upload');
+      notify('Erreur lors de l\'upload');
     } finally {
       setUploading(false);
     }
@@ -758,7 +759,7 @@ function EditableActivities({ activities, onUpdate }: EditableActivitiesProps) {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Supprimer cette activité ?')) return;
+    if (!(await appConfirm('Supprimer cette activité ?'))) return;
 
     await fetch(`/api/verifolio/activities/${id}`, { method: 'DELETE' });
     onUpdate();
@@ -947,7 +948,7 @@ function EditableActivityCard({ activity, onToggleVisibility, onDelete, onUpdate
 
   async function handleFileUpload(file: File) {
     if (!file.type.startsWith('image/')) {
-      alert('Veuillez sélectionner une image');
+      notify('Veuillez sélectionner une image');
       return;
     }
 
@@ -967,11 +968,11 @@ function EditableActivityCard({ activity, onToggleVisibility, onDelete, onUpdate
         setImageUrl(data.url);
       } else {
         const error = await res.json();
-        alert(error.error || 'Erreur lors de l\'upload');
+        notify(error.error || 'Erreur lors de l\'upload', 'error');
       }
     } catch (error) {
       console.error('Upload error:', error);
-      alert('Erreur lors de l\'upload');
+      notify('Erreur lors de l\'upload');
     } finally {
       setUploading(false);
     }

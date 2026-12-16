@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { notify } from '@/lib/ui/dialogs';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -78,7 +79,7 @@ export function PaymentsTab({ missionId, clientId, currency = DEFAULT_CURRENCY }
         fetchPayments();
       })
       .catch(err => {
-        alert(err instanceof Error ? err.message : 'Erreur');
+        notify(err instanceof Error ? err.message : 'Erreur', 'error');
       });
   };
 

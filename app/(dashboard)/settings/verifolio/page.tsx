@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { appConfirm, notify } from '@/lib/ui/dialogs';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
@@ -74,7 +75,7 @@ export default function VerifolioSettingsPage() {
 
   async function createProfile() {
     if (!displayName.trim()) {
-      alert('Le nom est requis');
+      notify('Le nom est requis', 'error');
       return;
     }
 
@@ -94,7 +95,7 @@ export default function VerifolioSettingsPage() {
       await loadProfile();
     } catch (error) {
       console.error('Error creating profile:', error);
-      alert(error instanceof Error ? error.message : 'Erreur lors de la création');
+      notify(error instanceof Error ? error.message : 'Erreur lors de la création', 'error');
     } finally {
       setSaving(false);
     }
@@ -128,10 +129,10 @@ export default function VerifolioSettingsPage() {
       }
 
       await loadProfile();
-      alert('Profil sauvegardé !');
+      notify('Profil sauvegardé !');
     } catch (error) {
       console.error('Error saving profile:', error);
-      alert(error instanceof Error ? error.message : 'Erreur lors de la sauvegarde');
+      notify(error instanceof Error ? error.message : 'Erreur lors de la sauvegarde', 'error');
     } finally {
       setSaving(false);
     }
@@ -156,7 +157,7 @@ export default function VerifolioSettingsPage() {
       await loadProfile();
     } catch (error) {
       console.error('Error toggling published:', error);
-      alert(error instanceof Error ? error.message : 'Erreur');
+      notify(error instanceof Error ? error.message : 'Erreur', 'error');
     } finally {
       setSaving(false);
     }
@@ -164,7 +165,7 @@ export default function VerifolioSettingsPage() {
 
   async function addActivity() {
     if (!newActivityTitle.trim()) {
-      alert('Le titre est requis');
+      notify('Le titre est requis', 'error');
       return;
     }
 
@@ -192,14 +193,14 @@ export default function VerifolioSettingsPage() {
       await loadProfile();
     } catch (error) {
       console.error('Error adding activity:', error);
-      alert(error instanceof Error ? error.message : 'Erreur');
+      notify(error instanceof Error ? error.message : 'Erreur', 'error');
     } finally {
       setSaving(false);
     }
   }
 
   async function deleteActivity(activityId: string) {
-    if (!confirm('Supprimer cette activité ?')) return;
+    if (!(await appConfirm('Supprimer cette activité ?'))) return;
 
     try {
       const res = await fetch(`/api/verifolio/activities/${activityId}`, {
@@ -214,7 +215,7 @@ export default function VerifolioSettingsPage() {
       await loadProfile();
     } catch (error) {
       console.error('Error deleting activity:', error);
-      alert(error instanceof Error ? error.message : 'Erreur');
+      notify(error instanceof Error ? error.message : 'Erreur', 'error');
     }
   }
 

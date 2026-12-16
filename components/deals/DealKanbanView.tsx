@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { appConfirm, notify } from '@/lib/ui/dialogs';
 import { DealCard } from './DealCard';
 import type { DealListItem } from '@/lib/deals';
 
@@ -81,7 +82,7 @@ export function DealKanbanView({ deals, onDealClick, onStatusChange }: DealKanba
     if (newStatus === 'sent' && draggedDeal.status !== 'sent') {
       const hasDocuments = await checkDocuments(draggedDeal.id);
       if (!hasDocuments) {
-        const confirmed = window.confirm(
+        const confirmed = await appConfirm(
           `Souhaitez-vous marquer ce deal comme envoyé même si vous n'avez pas envoyé de proposition ou devis ?\n\n` +
           `Deal: ${draggedDeal.title}`
         );
@@ -95,7 +96,7 @@ export function DealKanbanView({ deals, onDealClick, onStatusChange }: DealKanba
     // Gagné sans devis : possible, avec un simple avertissement
     if (newStatus === 'won') {
       const hasQuote = await checkDocuments(draggedDeal.id, true);
-      if (!hasQuote && !window.confirm(`Ce deal n’a pas de devis. Le marquer gagné quand même ?\n\nDeal: ${draggedDeal.title}`)) {
+      if (!hasQuote && !(await appConfirm(`Ce deal n’a pas de devis. Le marquer gagné quand même ?\n\nDeal: ${draggedDeal.title}`))) {
         setDraggedDeal(null);
         return;
       }
@@ -157,22 +158,22 @@ export function DealKanbanView({ deals, onDealClick, onStatusChange }: DealKanba
       const data = await res.json();
 
       if (!res.ok) {
-        alert(data.error || 'Erreur lors de la création de la mission');
+        notify(data.error || 'Erreur lors de la création de la mission', 'error');
         return;
       }
 
       // Afficher un message selon si la mission était déjà créée ou non
       if (data.message) {
-        alert(data.message); // "Une mission existe déjà pour ce deal"
+        notify(data.message, 'info'); // "Une mission existe déjà pour ce deal"
       } else {
-        alert('Mission créée avec succès !');
+        notify('Mission créée avec succès !');
       }
 
       setShowMissionPrompt(false);
       setWonDealId(null);
     } catch (error) {
       console.error('Error creating mission:', error);
-      alert('Erreur lors de la création de la mission');
+      notify('Erreur lors de la création de la mission');
     }
   }
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { appConfirm } from '@/lib/ui/dialogs';
 import { useTabsStore } from '@/lib/stores/tabs-store';
 import type { ReviewTemplate } from '@/lib/reviews/types';
 
@@ -30,7 +31,7 @@ export function ReviewTemplatesSettings() {
   }
 
   async function handleDelete(template: ReviewTemplate) {
-    if (!confirm(`Supprimer le template "${template.name}" ?`)) return;
+    if (!(await appConfirm(`Supprimer le template "${template.name}" ?`))) return;
 
     try {
       const res = await fetch(`/api/settings/review-templates/${template.id}`, {

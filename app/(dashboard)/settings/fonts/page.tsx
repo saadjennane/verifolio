@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { notify } from '@/lib/ui/dialogs';
 import { Inter, Plus_Jakarta_Sans, DM_Sans, Outfit } from 'next/font/google';
 import { GeistSans } from 'geist/font/sans';
 import { Button } from '@/components/ui';
@@ -302,7 +303,7 @@ export default function FontsComparisonPage() {
           onClick={() => {
             // Pour l'instant, juste un log - l'application de la police nécessiterait
             // une modification du layout global
-            alert(`Police sélectionnée: ${currentFont.name}\n\nPour appliquer cette police, il faudra modifier le fichier layout.tsx`);
+            notify(`Police sélectionnée: ${currentFont.name}\n\nPour appliquer cette police, il faudra modifier le fichier layout.tsx`, 'info');
           }}
         >
           Appliquer {currentFont.name}
