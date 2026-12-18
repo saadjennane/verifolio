@@ -211,6 +211,13 @@ export async function POST(request: Request) {
 
     const anthropic = getAnthropicClient({ timeoutMs: MODEL_TIMEOUT_MS });
     if (!anthropic) {
+      // In production a missing key must be visible, not hidden behind a canned answer
+      if (process.env.NODE_ENV === 'production') {
+        console.error('[Chat API] ANTHROPIC_API_KEY is not set: the assistant cannot run');
+        return NextResponse.json({
+          message: "L'assistant IA n'est pas configuré sur ce serveur (clé ANTHROPIC_API_KEY manquante). Aucune action n'a été effectuée.",
+        });
+      }
       return NextResponse.json({ message: mockResponse(message) });
     }
 
