@@ -2,7 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { isEmailAllowed } from '@/lib/auth/allowed';
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   // Routes publiques (accessibles sans authentification)
   const publicRoutes = [
     '/login',
