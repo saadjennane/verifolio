@@ -30,6 +30,7 @@ export interface Mission {
   estimated_amount: number | null;
   final_amount: number | null;
   service_type: ServiceType | null;
+  brief_notes?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -87,6 +88,7 @@ export interface UpdateMissionPayload {
   estimated_amount?: number;
   final_amount?: number;
   visible_on_verifolio?: boolean;
+  brief_notes?: string | null;
 }
 
 export interface ListMissionsFilter {

@@ -12,6 +12,8 @@ import { ServiceTypePicker } from '@/components/ui/ServiceType';
 import { isServiceType, type ServiceType } from '@/lib/constants/service-types';
 import type { Client } from '@/lib/supabase/types';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
+import { PerformanceDateEditor } from '@/components/performance/PerformanceDateEditor';
+import { formatPerformanceDate, sortPerformanceDates, type PerformanceDateInput } from '@/lib/performance/format';
 
 interface DealFormTabProps {
   dealId?: string;
@@ -77,6 +79,10 @@ export function DealFormTab({ dealId, returnToProposal }: DealFormTabProps) {
     estimated_amount: '',
   });
   const [serviceType, setServiceType] = useState<ServiceType | null>(null);
+  const [briefNotes, setBriefNotes] = useState('');
+  // Mentalisme, creation only: dates saved right after the deal is created
+  const [draftDates, setDraftDates] = useState<PerformanceDateInput[]>([]);
+  const [addingDate, setAddingDate] = useState(false);
 
   useEffect(() => {
     loadClients();
@@ -103,6 +109,7 @@ export function DealFormTab({ dealId, returnToProposal }: DealFormTabProps) {
           estimated_amount: deal.estimated_amount ? String(deal.estimated_amount) : '',
         });
         setServiceType(isServiceType(deal.service_type) ? deal.service_type : null);
+        setBriefNotes(deal.brief_notes || '');
 
         // Charger les contacts du client
         if (deal.client_id) {
@@ -240,6 +247,7 @@ export function DealFormTab({ dealId, returnToProposal }: DealFormTabProps) {
           description: formData.description.trim() || null,
           estimated_amount: formData.estimated_amount ? parseFloat(formData.estimated_amount) : null,
           service_type: serviceType,
+          brief_notes: briefNotes.trim() || null,
         };
 
         const res = await fetch(`/api/deals/${dealId}`, {
@@ -277,6 +285,7 @@ export function DealFormTab({ dealId, returnToProposal }: DealFormTabProps) {
           estimated_amount: formData.estimated_amount ? parseFloat(formData.estimated_amount) : undefined,
           currency: currency,
           service_type: serviceType,
+          brief_notes: briefNotes.trim() || null,
           contacts: Array.from(selectedContactIds),
         };
 
@@ -297,6 +306,20 @@ export function DealFormTab({ dealId, returnToProposal }: DealFormTabProps) {
         // Fermer l'onglet de création
         if (activeTabId) {
           closeTab(activeTabId);
+        }
+
+        // Dates de prestation saisies avant la création (mentalisme)
+        if (serviceType === 'mentalisme' && draftDates.length > 0) {
+          let failed = 0;
+          for (const d of draftDates) {
+            const r = await fetch('/api/performance-dates', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ ...d, deal_id: json.deal.id }),
+            });
+            if (!r.ok) failed++;
+          }
+          if (failed > 0) notify(`${failed} date(s) de prestation n’ont pas pu être enregistrées`, 'error');
         }
 
         // Si on vient de la création de proposition, retourner à NewProposalTab avec le deal sélectionné
@@ -503,6 +526,63 @@ export function DealFormTab({ dealId, returnToProposal }: DealFormTabProps) {
                 className={fieldClass}
               />
             </div>
+          </ListCard>
+
+          <ListCard className="flex flex-col gap-4 p-5">
+            <div>
+              <label htmlFor="brief_notes" className={labelClass}>
+                Brief
+              </label>
+              <textarea
+                id="brief_notes"
+                value={briefNotes}
+                onChange={(e) => setBriefNotes(e.target.value)}
+                placeholder="Ce que le client attend, le public, le déroulé, les contraintes…"
+                rows={4}
+                className={fieldClass}
+              />
+            </div>
+
+            {serviceType === 'mentalisme' && !isEditMode && (
+              <div className="flex flex-col gap-2">
+                <span className={labelClass}>Dates de prestation</span>
+                {sortPerformanceDates(draftDates).map((d, i) => (
+                  <div key={`${d.performance_date}-${d.start_time}-${i}`} className="flex items-center gap-3 rounded-md border border-border px-3 py-2 text-sm">
+                    <span className="flex-1 first-letter:uppercase">
+                      {formatPerformanceDate({ performance_date: d.performance_date, start_time: d.start_time ?? null })}
+                      {d.location ? ` · ${d.location}` : ''}
+                      {d.note ? ` · ${d.note}` : ''}
+                    </span>
+                    <button
+                      type="button"
+                      className="text-xs text-muted-foreground hover:text-[#d1304a]"
+                      onClick={() => setDraftDates(draftDates.filter((x) => x !== d))}
+                    >
+                      Retirer
+                    </button>
+                  </div>
+                ))}
+                {addingDate ? (
+                  <div className="rounded-md border border-border p-3">
+                    <PerformanceDateEditor
+                      submitLabel="Ajouter"
+                      onSubmit={(v) => {
+                        setDraftDates([...draftDates, v]);
+                        setAddingDate(false);
+                      }}
+                      onCancel={() => setAddingDate(false)}
+                    />
+                  </div>
+                ) : (
+                  <Button type="button" size="sm" variant="secondary" className="w-fit" onClick={() => setAddingDate(true)}>
+                    + Ajouter une date
+                  </Button>
+                )}
+              </div>
+            )}
+            {serviceType === 'mentalisme' && isEditMode && (
+              <p className="text-xs text-muted-foreground">Les dates de prestation se gèrent sur la fiche du deal.</p>
+            )}
           </ListCard>
 
           <div className="flex justify-end gap-3">

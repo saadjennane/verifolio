@@ -30,6 +30,8 @@ import { loadCollectedByInvoice, remainingOnInvoice, recordRemainingPayment } fr
 import { daysOverdue, getOverdueDelayDays } from '@/lib/invoices/overdue';
 import * as proposalLib from '@/lib/proposals';
 import { appUrl } from '@/lib/config/appUrl';
+import { createPerformanceDate } from '@/lib/performance/dates';
+import { formatPerformanceDate } from '@/lib/performance/format';
 
 type Supabase = SupabaseClient;
 
@@ -3780,6 +3782,7 @@ async function createDeal(
       description: (description as string) || null,
       estimated_amount: (estimated_amount as number) || null,
       service_type,
+      brief_notes: typeof args.brief_notes === 'string' && args.brief_notes.trim() ? args.brief_notes.trim() : null,
       status: 'new',
     })
     .select(`
@@ -3792,10 +3795,29 @@ async function createDeal(
     return { success: false, message: `Erreur lors de la création du deal: ${error.message}` };
   }
 
+  // Dates de prestation (jour J), inscrites à l'agenda
+  const dateLines: string[] = [];
+  const rawDates = Array.isArray(args.performance_dates) ? (args.performance_dates as Record<string, unknown>[]) : [];
+  if (userId) {
+    for (const d of rawDates.slice(0, 10)) {
+      const r = await createPerformanceDate(supabase, userId, { dealId: data.id }, {
+        performance_date: String(d.date ?? ''),
+        start_time: typeof d.time === 'string' ? d.time : null,
+        location: typeof d.location === 'string' ? d.location : null,
+        note: typeof d.note === 'string' ? d.note : null,
+      });
+      if ('error' in r) dateLines.push(`⚠️ Date ${String(d.date)} non enregistrée : ${r.error}`);
+      else
+        dateLines.push(
+          `📅 ${formatPerformanceDate(r.date)}${r.calendar === true ? ' (inscrite dans Google Agenda)' : r.calendar === false ? ' (Google Agenda non connecté)' : ` (Google Agenda : ${r.calendar})`}`
+        );
+    }
+  }
+
   return {
     success: true,
     data,
-    message: `Deal "${data.title}" créé avec succès pour le client ${data.client?.nom}. Statut: nouveau.\n(ID: ${data.id})`,
+    message: `Deal "${data.title}" créé avec succès pour le client ${data.client?.nom}. Statut: nouveau.${dateLines.length ? `\n${dateLines.join('\n')}` : ''}\n(ID: ${data.id})`,
   };
 }
 

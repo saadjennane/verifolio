@@ -20,6 +20,8 @@ import { notify } from '@/lib/ui/dialogs';
 import { changeMissionStatus } from '@/lib/missions/status-flow';
 import { PaymentsManager } from '@/components/payments/PaymentsManager';
 import { MissionVerifolioSection } from '@/components/missions/MissionVerifolioSection';
+import { BriefSection } from '@/components/performance/BriefSection';
+import { PerformanceDatesSection } from '@/components/performance/PerformanceDatesSection';
 import { AdvanceButton } from '@/components/payments/AdvanceButton';
 import { getTagColorClass, type TagColor } from '@/lib/constants/badges-tags';
 import type { MissionWithRelations } from '@/lib/missions/types';
@@ -544,6 +546,18 @@ export function MissionDetailTab({ missionId }: MissionDetailTabProps) {
             </ListCard>
           </section>
         </div>
+
+        {/* Mentalisme : dates de prestation (reprises du deal) */}
+        {mission.service_type === 'mentalisme' && <PerformanceDatesSection missionId={missionId} />}
+
+        {/* Brief : note libre (copiée du deal) + questionnaires du deal */}
+        <BriefSection
+          entity="mission"
+          entityId={missionId}
+          dealId={mission.deal_id}
+          dealTitle={mission.deal?.title}
+          initialNotes={mission.brief_notes ?? null}
+        />
 
         {/* Ligne 2: Dates + Checklist admin */}
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">

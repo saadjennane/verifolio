@@ -230,7 +230,7 @@ export async function enrichEvents(
       ? supabase.from('missions').select('id, title').in('id', Array.from(missionIds))
       : { data: [] },
     dealIds.size > 0
-      ? supabase.from('deals').select('id, nom').in('id', Array.from(dealIds))
+      ? supabase.from('deals').select('id, nom:title').in('id', Array.from(dealIds))
       : { data: [] },
     clientIds.size > 0
       ? supabase.from('clients').select('id, nom').in('id', Array.from(clientIds))

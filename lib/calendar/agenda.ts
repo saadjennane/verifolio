@@ -184,6 +184,59 @@ export async function insertCalendarEvent(
 // Free slots
 // ---------------------------------------------------------------------------
 
+/**
+ * Creates (id null) or replaces an event. `when` is either a whole day
+ * ({ date: "YYYY-MM-DD" }) or a timed slot (Moroccan time).
+ */
+export async function saveCalendarEvent(
+  token: string,
+  id: string | null,
+  event: {
+    summary: string;
+    when: { date: string } | { start: Date; end: Date };
+    location?: string | null;
+    description?: string | null;
+  }
+): Promise<GoogleCalendarEvent> {
+  const nextDay = (day: string) => {
+    const d = new Date(`${day}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + 1);
+    return d.toISOString().slice(0, 10);
+  };
+  const timing =
+    'date' in event.when
+      ? { start: { date: event.when.date }, end: { date: nextDay(event.when.date) } }
+      : {
+          start: { dateTime: toLocalDateTime(event.when.start), timeZone: AGENDA_TZ },
+          end: { dateTime: toLocalDateTime(event.when.end), timeZone: AGENDA_TZ },
+        };
+  const body = JSON.stringify({
+    summary: event.summary,
+    location: event.location || undefined,
+    description: event.description || undefined,
+    ...timing,
+  });
+  const params = new URLSearchParams({ sendUpdates: 'none' });
+  if (id) {
+    return calendarFetch<GoogleCalendarEvent>(token, `/calendars/primary/events/${encodeURIComponent(id)}?${params}`, {
+      method: 'PUT',
+      body,
+    });
+  }
+  return calendarFetch<GoogleCalendarEvent>(token, `/calendars/primary/events?${params}`, { method: 'POST', body });
+}
+
+/** Deletes an event; an event already gone counts as deleted */
+export async function deleteCalendarEvent(token: string, id: string): Promise<void> {
+  const res = await fetch(`${CALENDAR_API}/calendars/primary/events/${encodeURIComponent(id)}?sendUpdates=none`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok && res.status !== 404 && res.status !== 410) {
+    throw new Error(`Google Agenda ${res.status} : ${(await res.text()).slice(0, 200)}`);
+  }
+}
+
 /** An event that really takes time: timed, not "available", not declined by the user */
 function isBusy(e: GoogleCalendarEvent & { transparency?: string }): boolean {
   if (!e.start?.dateTime || e.transparency === 'transparent') return false;

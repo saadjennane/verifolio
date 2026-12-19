@@ -47,6 +47,7 @@ export async function createDeal(
       estimated_amount: payload.estimated_amount || null,
       currency: payload.currency || DEFAULT_CURRENCY,
       service_type: payload.service_type ?? null,
+      brief_notes: payload.brief_notes?.trim() || null,
       received_at: payload.received_at || new Date().toISOString(),
       status: 'new',
     })

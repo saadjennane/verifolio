@@ -26,6 +26,8 @@ import type { BriefListItem } from '@/lib/briefs/types';
 import { BRIEF_STATUS_LABELS, BRIEF_STATUS_VARIANTS } from '@/lib/briefs/types';
 import { DEFAULT_CURRENCY } from '@/lib/constants/locale';
 import { ServiceTypeBadge } from '@/components/ui/ServiceType';
+import { BriefSection } from '@/components/performance/BriefSection';
+import { PerformanceDatesSection } from '@/components/performance/PerformanceDatesSection';
 import { DEAL_STATUSES, statusVariants as toVariants, statusLabels as toLabels, type StatusTone } from '@/lib/constants/statuses';
 
 const statusVariants = toVariants(DEAL_STATUSES);
@@ -614,6 +616,18 @@ export function DealDetailTab({ dealId }: DealDetailTabProps) {
             </ListCard>
           </section>
         </div>
+
+        {/* Mentalisme : dates de prestation (jour J, inscrites à l'agenda) */}
+        {deal.service_type === 'mentalisme' && <PerformanceDatesSection dealId={dealId} />}
+
+        {/* Brief : note libre + questionnaires */}
+        <BriefSection
+          entity="deal"
+          entityId={dealId}
+          dealId={dealId}
+          dealTitle={deal.title}
+          initialNotes={deal.brief_notes ?? null}
+        />
 
         {/* Description */}
         {deal.description && (

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, type ReactNode } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -32,6 +32,39 @@ interface CalendarEvent {
     supplier?: { id: string; nom: string };
     contact?: { id: string; nom: string; prenom: string };
   };
+  /** Set when the event is a performance date of a deal or mission */
+  performance?: { id: string; deal_id: string | null; mission_id: string | null; title: string };
+}
+
+const EVENT_TONE = 'border-[#0067d6] bg-[#0067d6]/10 hover:bg-[#0067d6]/20';
+const PERFORMANCE_TONE = 'border-[#9d50dd] bg-[#9d50dd]/15 hover:bg-[#9d50dd]/25';
+
+/** Google events open in Google Agenda; performance dates open their mission or deal */
+function EventLink({ event, className, children }: { event: CalendarEvent; className: string; children: ReactNode }) {
+  const { openTab } = useTabsStore();
+  const perf = event.performance;
+  const classes = `${className} ${perf ? PERFORMANCE_TONE : EVENT_TONE}`;
+  if (perf && (perf.mission_id || perf.deal_id)) {
+    return (
+      <button
+        type="button"
+        title="Date de prestation"
+        className={`w-full text-left ${classes}`}
+        onClick={() =>
+          perf.mission_id
+            ? openTab({ type: 'mission', path: `/missions/${perf.mission_id}`, title: perf.title, entityId: perf.mission_id })
+            : openTab({ type: 'deal', path: `/deals/${perf.deal_id}`, title: perf.title, entityId: perf.deal_id! })
+        }
+      >
+        {children}
+      </button>
+    );
+  }
+  return (
+    <a href={event.htmlLink} target="_blank" rel="noopener noreferrer" className={classes}>
+      {children}
+    </a>
+  );
 }
 
 // Helper functions
@@ -436,12 +469,10 @@ function MonthView({
                 {/* Events */}
                 <div className="space-y-1">
                   {dayEvents.slice(0, 3).map((event) => (
-                    <a
+                    <EventLink
                       key={event.id}
-                      href={event.htmlLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="block truncate rounded px-1.5 py-0.5 text-xs border-l-[3px] border-[#0067d6] bg-[#0067d6]/10 text-foreground transition-colors hover:bg-[#0067d6]/20"
+                      event={event}
+                      className="block truncate rounded px-1.5 py-0.5 text-xs border-l-[3px] text-foreground transition-colors"
                     >
                       {event.start.dateTime && (
                         <span className="font-medium">
@@ -449,7 +480,7 @@ function MonthView({
                         </span>
                       )}
                       {event.summary}
-                    </a>
+                    </EventLink>
                   ))}
                   {dayEvents.length > 3 && (
                     <div className="px-1 text-xs text-muted-foreground">
@@ -523,12 +554,10 @@ function WeekView({
               }`}
             >
               {dayEvents.map((event) => (
-                <a
+                <EventLink
                   key={event.id}
-                  href={event.htmlLink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="block rounded-md p-2 border-l-[3px] border-[#0067d6] bg-[#0067d6]/10 text-foreground transition-colors hover:bg-[#0067d6]/20"
+                  event={event}
+                  className="block rounded-md p-2 border-l-[3px] text-foreground transition-colors"
                 >
                   <div className="text-xs font-medium">
                     {event.start.dateTime
@@ -541,7 +570,7 @@ function WeekView({
                       {event.location}
                     </div>
                   )}
-                </a>
+                </EventLink>
               ))}
               {dayEvents.length === 0 && (
                 <div className="py-4 text-center text-xs text-muted-foreground">
@@ -597,12 +626,10 @@ function DayView({
               {/* Events */}
               <div className="flex-1 space-y-1 border-l border-border px-2 py-1">
                 {hourEvents.map((event) => (
-                  <a
+                  <EventLink
                     key={event.id}
-                    href={event.htmlLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block rounded-md p-2 border-l-[3px] border-[#0067d6] bg-[#0067d6]/10 text-foreground transition-colors hover:bg-[#0067d6]/20"
+                    event={event}
+                    className="block rounded-md p-2 border-l-[3px] text-foreground transition-colors"
                   >
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-medium">
@@ -617,7 +644,7 @@ function DayView({
                         {event.location}
                       </div>
                     )}
-                  </a>
+                  </EventLink>
                 ))}
               </div>
             </div>

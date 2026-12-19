@@ -1513,6 +1513,24 @@ export const toolDefinitions = [
             enum: ['conseil', 'mentalisme'],
             description: "Type de prestation : 'conseil' (missions de conseil) ou 'mentalisme' (spectacles, numéros, sets). À déduire de la demande ; ne pas deviner si c'est ambigu.",
           },
+          brief_notes: {
+            type: 'string',
+            description: 'Brief libre : ce que le client attend, public, déroulé, contraintes (si la demande en donne)',
+          },
+          performance_dates: {
+            type: 'array',
+            description: "Mentalisme : date(s) de la prestation (jour J), inscrites à l'agenda. Sans année précisée, prendre la prochaine occurrence de la date.",
+            items: {
+              type: 'object',
+              properties: {
+                date: { type: 'string', description: 'AAAA-MM-JJ' },
+                time: { type: 'string', description: 'Heure de début HH:MM, seulement si elle est donnée' },
+                location: { type: 'string', description: 'Lieu, seulement s’il est donné' },
+                note: { type: 'string', description: 'Note courte (ex. cocktail, dîner de gala)' },
+              },
+              required: ['date'],
+            },
+          },
         },
         required: ['title'],
       },

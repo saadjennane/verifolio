@@ -16,6 +16,7 @@ export interface Deal {
   final_amount: number | null;
   currency: string;
   service_type: ServiceType | null;
+  brief_notes?: string | null;
   received_at: string | null;
   sent_at: string | null;
   won_at: string | null;
@@ -80,6 +81,7 @@ export interface CreateDealPayload {
   estimated_amount?: number;
   currency?: string;
   service_type?: ServiceType | null;
+  brief_notes?: string | null;
   received_at?: string;
   contacts?: string[]; // IDs des contacts
   tags?: string[];
@@ -93,6 +95,7 @@ export interface UpdateDealPayload {
   final_amount?: number;
   status?: DealStatus;
   service_type?: ServiceType | null;
+  brief_notes?: string | null;
 }
 
 export interface ListDealsFilter {
