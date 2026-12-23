@@ -4,6 +4,8 @@
  * d'agenda dure DEFAULT_DURATION_MIN.
  */
 
+import type { PerformanceAct } from './acts-format';
+
 export const DEFAULT_DURATION_MIN = 120;
 
 export interface PerformanceDate {
@@ -15,6 +17,8 @@ export interface PerformanceDate {
   location: string | null;
   note: string | null;
   google_event_id: string | null;
+  /** Set of acts, in order (migration 111) */
+  acts?: PerformanceAct[];
 }
 
 export interface PerformanceDateInput {

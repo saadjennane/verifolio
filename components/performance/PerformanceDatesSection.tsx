@@ -1,12 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarCheck, CalendarDays, MapPin, Pencil, Trash2 } from 'lucide-react';
+import { CalendarCheck, CalendarDays, MapPin, Pencil, Sparkles, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { ListCard } from '@/components/ui/list-kit';
 import { appConfirm, notify } from '@/lib/ui/dialogs';
 import { formatPerformanceDate, type PerformanceDate, type PerformanceDateInput } from '@/lib/performance/format';
 import { PerformanceDateEditor } from './PerformanceDateEditor';
+import { ActSetEditor, ActSetSummary } from './ActSetEditor';
 
 type CalendarResult = true | false | string;
 
@@ -26,6 +27,7 @@ export function PerformanceDatesSection({ dealId, missionId }: { dealId?: string
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [actsOpenId, setActsOpenId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const query = missionId ? `mission_id=${missionId}` : `deal_id=${dealId}`;
@@ -119,7 +121,8 @@ export function PerformanceDatesSection({ dealId, missionId }: { dealId?: string
                   />
                 </div>
               ) : (
-                <div key={d.id} className="group flex items-start gap-3 px-5 py-3">
+                <div key={d.id} className="px-5 py-3">
+                <div className="group flex items-start gap-3">
                   <CalendarDays className="mt-0.5 h-4 w-4 flex-none text-[#9d50dd]" />
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="text-sm font-medium text-foreground first-letter:uppercase">{formatPerformanceDate(d)}</span>
@@ -131,12 +134,21 @@ export function PerformanceDatesSection({ dealId, missionId }: { dealId?: string
                         {d.note && <span>{d.note}</span>}
                       </span>
                     )}
+                    {actsOpenId !== d.id && <ActSetSummary acts={d.acts ?? []} />}
                   </div>
                   {d.google_event_id && (
                     <span title="Inscrite dans Google Agenda" className="mt-0.5 text-muted-foreground">
                       <CalendarCheck className="h-4 w-4" />
                     </span>
                   )}
+                  <button
+                    type="button"
+                    title="Set de numéros"
+                    onClick={() => setActsOpenId(actsOpenId === d.id ? null : d.id)}
+                    className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-[#9d50dd]"
+                  >
+                    <Sparkles className="h-4 w-4" />
+                  </button>
                   <button
                     type="button"
                     title="Modifier"
@@ -153,6 +165,20 @@ export function PerformanceDatesSection({ dealId, missionId }: { dealId?: string
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
+                </div>
+                {actsOpenId === d.id && (
+                  <div className="mt-3">
+                    <ActSetEditor
+                      dateId={d.id}
+                      initial={d.acts ?? []}
+                      onCancel={() => setActsOpenId(null)}
+                      onSaved={(acts) => {
+                        setDates((list) => list.map((x) => (x.id === d.id ? { ...x, acts } : x)));
+                        setActsOpenId(null);
+                      }}
+                    />
+                  </div>
+                )}
                 </div>
               )
             )}

@@ -23,6 +23,7 @@ import {
   type PerformanceDate,
   type PerformanceDateInput,
 } from './format';
+import { copyPreviousSet, listSets } from './acts';
 
 const COLUMNS = 'id, deal_id, mission_id, performance_date, start_time, location, note, google_event_id';
 
@@ -89,7 +90,9 @@ export async function listPerformanceDates(
     .select(COLUMNS)
     .eq('user_id', userId)
     .or(filters.join(','));
-  return sortPerformanceDates((data ?? []) as PerformanceDate[]);
+  const dates = sortPerformanceDates((data ?? []) as PerformanceDate[]);
+  const sets = await listSets(supabase, userId, dates.map(d => d.id));
+  return dates.map(d => ({ ...d, acts: sets[d.id] ?? [] }));
 }
 
 /** Dates between two days (inclusive), with the deal or mission title and the client */
@@ -179,6 +182,8 @@ export async function createPerformanceDate(
     .select(COLUMNS)
     .single();
   if (error || !data) return { error: 'Impossible d’enregistrer la date' };
+
+  await copyPreviousSet(supabase, userId, data as PerformanceDate).catch(() => undefined);
 
   const sync = await syncToCalendar(supabase, userId, data as PerformanceDate, parent);
   let date = data as PerformanceDate;
