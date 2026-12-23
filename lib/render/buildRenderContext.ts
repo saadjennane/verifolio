@@ -327,8 +327,9 @@ async function fetchClient(
     id: data.id,
     nom: data.nom,
     email: data.email,
-    phone: data.phone,
-    address: data.address,
+    // The client form fills telephone / adresse; phone / address are older columns
+    phone: data.telephone || data.phone,
+    address: data.adresse || data.address,
     type: data.type || 'particulier',
     country: data.country,
   };

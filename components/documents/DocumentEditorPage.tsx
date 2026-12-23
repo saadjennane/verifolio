@@ -775,7 +775,10 @@ export function DocumentEditorPage({
               </div>
 
               {isInvoice && document.date_echeance !== undefined && (
-                <div className="flex justify-between text-[9pt]">
+                <div
+                  className={`flex justify-between text-[9pt] ${settings.showDueDate ? '' : 'opacity-40'}`}
+                  title={settings.showDueDate ? undefined : 'Masquée sur la facture (Paramètres)'}
+                >
                   <span className="text-gray-500">Date d&apos;échéance</span>
                   <input
                     type="date"

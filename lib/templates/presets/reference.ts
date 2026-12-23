@@ -96,7 +96,9 @@ function renderDocInfo(context: RenderContext, docLabel: string): string {
   if (document.bc_number) {
     rows.push(`<div><span class="meta-label">BC :</span> ${escapeHtml(document.bc_number)}</div>`);
   }
-  if (document.date_echeance) {
+  // Invoices: the due date can be hidden in the editor settings (company-wide)
+  const showDue = entityType === 'quote' || context.company?.template_show_doc_info_due_date !== false;
+  if (document.date_echeance && showDue) {
     const label = entityType === 'quote' ? 'Valable jusqu’au' : 'Échéance';
     rows.push(`<div><span class="meta-label">${label} :</span> ${escapeHtml(formatDateLong(document.date_echeance))}</div>`);
   }
@@ -110,9 +112,19 @@ function renderClient(context: RenderContext): string {
     return `<div class="zone zone-client" data-zone="client"><div class="client-empty">Client non défini</div></div>`;
   }
   const ice = getClientIce(context);
+  // Name + ICE by default; address, e-mail and phone only when switched on in
+  // the editor settings (company-wide, companies.template_show_client_*)
+  const company = context.company;
+  const address = company?.template_show_client_address === true ? (client.address || '').trim() : '';
+  const contact = [
+    company?.template_show_client_phone === true ? client.phone : '',
+    company?.template_show_client_email === true ? client.email : '',
+  ].map(v => (v || '').trim()).filter(Boolean);
   return `
     <div class="zone zone-client" data-zone="client">
       <div class="client-name"><span class="meta-label">Client :</span> ${escapeHtml(client.nom)}</div>
+      ${address ? `<div class="client-ice">${escapeHtml(address).replace(/\n/g, '<br>')}</div>` : ''}
+      ${contact.length ? `<div class="client-ice">${contact.map(escapeHtml).join(' · ')}</div>` : ''}
       ${ice ? `<div class="client-ice">ICE : ${escapeHtml(ice)}</div>` : ''}
     </div>
   `;

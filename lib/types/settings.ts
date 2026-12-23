@@ -58,6 +58,7 @@ export interface Company {
   template_show_client_address: boolean;
   template_show_client_email: boolean;
   template_show_client_phone: boolean;
+  template_show_doc_info_due_date?: boolean;
   // JSON array of custom field keys to hide
   template_hidden_client_fields: string[] | null;
   created_at: string;

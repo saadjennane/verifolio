@@ -106,3 +106,22 @@ describe('formatCurrency', () => {
     expect(formatCurrency(25000, CURRENCIES.MAD).replace(/ /g, ' ')).toBe('25 000,00 DH');
   });
 });
+
+describe('reference preset: display settings', () => {
+  it('shows client address and phone only when switched on (company-wide)', () => {
+    const client = { id: 'c', nom: 'UM6P', type: 'entreprise' as const, address: 'Ben Guerir', phone: '0522 00 00 00', email: 'x@um6p.ma' };
+    const company = { display_name: 'AS Media Group', template_show_client_address: true, template_show_client_phone: true, template_show_client_email: false } as never;
+    const t = text(renderReference(ctx({ client, company }), colors));
+    expect(t).toContain('Ben Guerir');
+    expect(t).toContain('0522 00 00 00');
+    expect(t).not.toContain('x@um6p.ma');
+    expect(t).toContain('ICE : 000189568000063');
+  });
+
+  it('hides the due date when switched off', () => {
+    const doc = { date_echeance: '2026-06-12' };
+    expect(text(renderReference(ctx({}, doc), colors))).toContain('Échéance');
+    const company = { display_name: 'AS Media Group', template_show_doc_info_due_date: false } as never;
+    expect(text(renderReference(ctx({ company }, doc), colors))).not.toContain('Échéance');
+  });
+});

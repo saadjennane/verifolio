@@ -91,6 +91,8 @@ export interface DocumentSettings {
   showClientAddress: boolean;
   showClientEmail: boolean;
   showClientPhone: boolean;
+  /** Invoices: print the due date */
+  showDueDate: boolean;
   showNotes: boolean;
   showTva: boolean;
   showSignature: boolean;
@@ -113,6 +115,7 @@ const DEFAULT_SETTINGS: DocumentSettings = {
   showClientAddress: true,
   showClientEmail: true,
   showClientPhone: true,
+  showDueDate: true,
   showNotes: true,
   showTva: true,
   showSignature: true,
@@ -171,6 +174,29 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
   const [clients, setClients] = useState<Client[]>([]);
   const [company, setCompany] = useState<Company | null>(null);
   const [settings, setSettings] = useState<DocumentSettings>(DEFAULT_SETTINGS);
+
+  // Client address / e-mail / phone and the due date are company-wide display
+  // settings (companies.template_show_*), read by the PDF: save them there.
+  const updateSettings = useCallback((next: DocumentSettings) => {
+    const prev = settings;
+    const patch: Record<string, boolean> = {};
+    if (next.showClientAddress !== prev.showClientAddress) patch.template_show_client_address = next.showClientAddress;
+    if (next.showClientEmail !== prev.showClientEmail) patch.template_show_client_email = next.showClientEmail;
+    if (next.showClientPhone !== prev.showClientPhone) patch.template_show_client_phone = next.showClientPhone;
+    if (next.showDueDate !== prev.showDueDate) patch.template_show_doc_info_due_date = next.showDueDate;
+    setSettings(next);
+    if (Object.keys(patch).length === 0) return;
+    fetch('/api/settings/company', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    })
+      .then(res => { if (!res.ok) throw new Error(String(res.status)); })
+      .catch(err => {
+        console.error('[DocumentEditor] display setting not saved:', err);
+        setSettings(prev);
+      });
+  }, [settings]);
   const [templateConfig, setTemplateConfig] = useState<Partial<TemplateConfig>>({});
   const [companyFields, setCompanyFields] = useState<{ key: string; label: string; value: string }[]>([]);
   const [clientFields, setClientFields] = useState<{ key: string; label: string; value: string }[]>([]);
@@ -278,6 +304,7 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
         showClientAddress: companyTemplateConfig.showClientAddress ?? true,
         showClientEmail: companyTemplateConfig.showClientEmail ?? true,
         showClientPhone: companyTemplateConfig.showClientPhone ?? true,
+        showDueDate: companyData?.template_show_doc_info_due_date ?? true,
         showTva: companyTemplateConfig.showTotalsTva ?? true,
         showNotes: companyTemplateConfig.showNotes ?? true,
         showSignature: companyTemplateConfig.showSignatureBlock ?? true,
@@ -1212,7 +1239,7 @@ export function DocumentEditor({ type, documentId, dealId: initialDealId, missio
         isOpen={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         settings={settings}
-        onUpdateSettings={setSettings}
+        onUpdateSettings={updateSettings}
         document={document}
         onUpdateDocument={updateDocument}
       />

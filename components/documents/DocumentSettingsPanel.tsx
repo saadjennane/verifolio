@@ -143,11 +143,22 @@ export function DocumentSettingsPanel({
                 checked={settings.showClientPhone}
                 onChange={(v) => updateSetting('showClientPhone', v)}
               />
+              {document.date_echeance !== undefined && (
+                <ToggleItem
+                  label="Afficher la date d'échéance"
+                  checked={settings.showDueDate}
+                  onChange={(v) => updateSetting('showDueDate', v)}
+                />
+              )}
+              <p className="text-xs text-gray-500">
+                Adresse, e-mail, téléphone et échéance : réglage général, appliqué à tous vos documents.
+              </p>
               <ToggleItem
                 label="Afficher l'ICE du client"
                 checked={document.show_client_ice !== false}
                 onChange={(v) => onUpdateDocument({ show_client_ice: v })}
               />
+              <p className="text-xs text-gray-500">ICE : ce document uniquement.</p>
             </div>
           </div>
         </div>
@@ -155,7 +166,7 @@ export function DocumentSettingsPanel({
         {/* Footer */}
         <div className="p-4 border-t border-gray-200">
           <p className="text-xs text-gray-500 text-center">
-            Ces paramètres s&apos;appliquent à ce document uniquement
+            Les autres paramètres s&apos;appliquent à ce document uniquement
           </p>
         </div>
       </div>

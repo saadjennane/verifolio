@@ -113,6 +113,7 @@ export interface Company {
   template_show_client_address: boolean | null;
   template_show_client_email: boolean | null;
   template_show_client_phone: boolean | null;
+  template_show_doc_info_due_date?: boolean | null;
   template_show_totals_tva: boolean | null;
   template_show_signature_block: boolean | null;
   template_payment_conditions_text: string | null;
