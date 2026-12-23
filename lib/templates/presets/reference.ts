@@ -19,7 +19,7 @@ import {
 
 /**
  * Reference layout - modelled on the user's historical invoice:
- * - Logo top-left, company name underneath
+ * - Logo top-left (it carries the company name); the name only without a logo
  * - Date / number / BC on the left, client (name + ICE) on the right
  * - Coloured table header: Désignation | Prix HT | TVA | Total TTC
  * - Totals table on the left, amount due + amount in words on the right
@@ -76,7 +76,7 @@ function renderHeader(context: RenderContext): string {
   return `
     <div class="zone zone-header" data-zone="header">
       ${logo}
-      ${name ? `<div class="company-name${logo ? '' : ' company-name-large'}">${escapeHtml(name)}</div>` : ''}
+      ${name && !logo ? `<div class="company-name company-name-large">${escapeHtml(name)}</div>` : ''}
     </div>
   `;
 }
